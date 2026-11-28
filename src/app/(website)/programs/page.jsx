@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import PageHeader from "../components/layout/PageHeader";
 import ProgramsListSection from "../components/programs/ProgramsListSection";
 import CtaSection from "../components/home/CtaSection";
@@ -17,7 +18,17 @@ export default function ProgramsPage() {
         breadcrumbs={[{ label: "Home", href: "/" }]}
         current="Coaching Programs"
       />
-      <ProgramsListSection />
+      <Suspense
+        fallback={
+          <div className="py-5 text-center">
+            <div className="spinner-border text-primary" role="status">
+              <span className="visually-hidden">Loading coaching programs...</span>
+            </div>
+          </div>
+        }
+      >
+        <ProgramsListSection />
+      </Suspense>
       <CtaSection />
     </>
   );

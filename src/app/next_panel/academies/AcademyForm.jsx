@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, useEffect } from "react";
-import { Image as ImageIcon, Upload, X } from "lucide-react";
+import { Eye, EyeOff, Image as ImageIcon, Upload, X } from "lucide-react";
 import { FormError } from "@/app/components/form";
 import { validateEmail, validatePhone, validatePinCode } from "@/app/components/form";
 
@@ -11,6 +11,7 @@ const emptyAcademy = {
     contact_person: "",
     email: "",
     phone: "",
+    password: "",
     website: "",
     address: "",
     city: "",
@@ -30,19 +31,23 @@ export function getEmptyAcademy() {
 export function buildAcademyFormData(values, logoFile) {
     const formData = new FormData();
 
-    formData.append("academy_name", values.academy_name.trim());
-    formData.append("academy_code", values.academy_code.trim());
-    formData.append("contact_person", values.contact_person.trim());
-    formData.append("email", values.email.trim());
-    formData.append("phone", values.phone.trim());
-    formData.append("website", values.website.trim());
-    formData.append("address", values.address.trim());
-    formData.append("city", values.city.trim());
-    formData.append("state", values.state.trim());
-    formData.append("pin_code", values.pin_code.trim());
-    formData.append("gst_no", values.gst_no.trim());
-    formData.append("pan_no", values.pan_no.trim());
-    formData.append("status", String(values.status));
+    formData.append("academy_name", (values.academy_name || "").trim());
+    formData.append("academy_code", (values.academy_code || "").trim());
+    formData.append("contact_person", (values.contact_person || "").trim());
+    formData.append("email", (values.email || "").trim());
+    formData.append("phone", (values.phone || "").trim());
+    formData.append("website", (values.website || "").trim());
+    formData.append("address", (values.address || "").trim());
+    formData.append("city", (values.city || "").trim());
+    formData.append("state", (values.state || "").trim());
+    formData.append("pin_code", (values.pin_code || "").trim());
+    formData.append("gst_no", (values.gst_no || "").trim());
+    formData.append("pan_no", (values.pan_no || "").trim());
+    formData.append("status", String(values.status ?? 1));
+
+    if (values.password) {
+        formData.append("password", values.password);
+    }
 
     if (logoFile) {
         formData.append("logo", logoFile);
@@ -60,10 +65,13 @@ export default function AcademyForm({
     loading = false,
     existingLogoUrl = null,
     onLogoFileChange,
+    hideStatus = false,
+    showAdminPassword = false,
 }) {
     const fileInputRef = useRef(null);
     const [logoPreview, setLogoPreview] = useState(existingLogoUrl);
     const [fieldErrors, setFieldErrors] = useState({});
+    const [showPassword, setShowPassword] = useState(false);
 
     useEffect(() => {
         if (!error) return;
@@ -75,6 +83,7 @@ export default function AcademyForm({
             else if (lower.includes("academy code")) setFieldErrors((prev) => ({ ...prev, academy_code: error }));
             else if (lower.includes("email")) setFieldErrors((prev) => ({ ...prev, email: error }));
             else if (lower.includes("phone")) setFieldErrors((prev) => ({ ...prev, phone: error }));
+            else if (lower.includes("password")) setFieldErrors((prev) => ({ ...prev, password: error }));
             else if (lower.includes("pin")) setFieldErrors((prev) => ({ ...prev, pin_code: error }));
         }
     }, [error]);
@@ -95,6 +104,12 @@ export default function AcademyForm({
             errors.phone = "Phone number is required.";
         } else if (validatePhone(values.phone)) {
             errors.phone = validatePhone(values.phone);
+        }
+
+        if (showAdminPassword) {
+            if (!values.password || values.password.length < 6) {
+                errors.password = "Admin login password must be at least 6 characters.";
+            }
         }
 
         if (!values.address?.trim()) errors.address = "Address is required.";
@@ -145,6 +160,11 @@ export default function AcademyForm({
         if (field === "phone") {
             if (!values.phone?.trim()) err = "Phone number is required.";
             else if (validatePhone(values.phone)) err = validatePhone(values.phone);
+        }
+        if (field === "password" && showAdminPassword) {
+            if (!values.password || values.password.length < 6) {
+                err = "Admin login password must be at least 6 characters.";
+            }
         }
         if (field === "address" && !values.address?.trim()) err = "Address is required.";
         if (field === "city" && !values.city?.trim()) err = "City is required.";
@@ -305,6 +325,9 @@ export default function AcademyForm({
                         onBlur={handleBlur("email")}
                         disabled={loading}
                     />
+                    {showAdminPassword && !fieldErrors.email && (
+                        <small className="text-muted d-block mt-1">Used as your Academy Admin login ID.</small>
+                    )}
                     <FormError error={fieldErrors.email} />
                 </div>
 
@@ -321,6 +344,42 @@ export default function AcademyForm({
                     />
                     <FormError error={fieldErrors.phone} />
                 </div>
+
+                {showAdminPassword && (
+                    <div className="col-12">
+                        <div className="p-3 rounded-3 bg-light border">
+                            <label className="form-label fw-semibold" htmlFor="password">
+                                Academy Admin Login Password <span className="text-danger ms-1">*</span>
+                            </label>
+                            <div className="input-group">
+                                <input
+                                    type={showPassword ? "text" : "password"}
+                                    id="password"
+                                    name="password"
+                                    className={`form-control ${fieldErrors.password ? "is-invalid border-danger" : ""}`}
+                                    placeholder="Minimum 6 characters for Academy Admin portal login"
+                                    value={values.password || ""}
+                                    onChange={handleChange("password")}
+                                    onBlur={handleBlur("password")}
+                                    disabled={loading}
+                                />
+                                <button
+                                    type="button"
+                                    className="btn btn-outline-secondary"
+                                    onClick={() => setShowPassword((prev) => !prev)}
+                                    tabIndex={-1}
+                                    aria-label={showPassword ? "Hide password" : "Show password"}
+                                >
+                                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                                </button>
+                            </div>
+                            <FormError error={fieldErrors.password} />
+                            <small className="text-muted d-block mt-1">
+                                Your Academy Admin account will be automatically created with your Contact Person name, Email ID, Phone, and this Password.
+                            </small>
+                        </div>
+                    </div>
+                )}
 
                 <div className="col-md-6">
                     <label className="form-label" htmlFor="website">Website</label>
@@ -384,23 +443,25 @@ export default function AcademyForm({
                     <FormError error={fieldErrors.state} />
                 </div>
 
-                <div className="col-md-4">
+                <div className={hideStatus ? "col-md-6" : "col-md-4"}>
                     <label className="form-label" htmlFor="gst_no">GST No.</label>
                     <input id="gst_no" name="gst_no" className="form-control text-uppercase" value={values.gst_no} onChange={handleChange("gst_no")} disabled={loading} />
                 </div>
 
-                <div className="col-md-4">
+                <div className={hideStatus ? "col-md-6" : "col-md-4"}>
                     <label className="form-label" htmlFor="pan_no">PAN No.</label>
                     <input id="pan_no" name="pan_no" className="form-control text-uppercase" value={values.pan_no} onChange={handleChange("pan_no")} disabled={loading} />
                 </div>
 
-                <div className="col-md-4">
-                    <label className="form-label" htmlFor="status">Status</label>
-                    <select id="status" name="status" className="form-select" value={values.status} onChange={handleChange("status")} disabled={loading}>
-                        <option value={1}>Active</option>
-                        <option value={0}>Inactive</option>
-                    </select>
-                </div>
+                {!hideStatus && (
+                    <div className="col-md-4">
+                        <label className="form-label" htmlFor="status">Status</label>
+                        <select id="status" name="status" className="form-select" value={values.status} onChange={handleChange("status")} disabled={loading}>
+                            <option value={1}>Active</option>
+                            <option value={0}>Inactive</option>
+                        </select>
+                    </div>
+                )}
             </div>
         </form>
     );

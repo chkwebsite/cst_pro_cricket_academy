@@ -42,19 +42,23 @@ export async function GET(request) {
         const params = [];
 
         const { user: authUser } = await getAuthenticatedUser(request);
+        const isPublicScope =
+            searchParams.get("scope") === "all" ||
+            searchParams.get("scope") === "public" ||
+            searchParams.get("public") === "true";
 
-        if (authUser) {
+        if (authUser && !isPublicScope) {
             if (!authUser.isSuperAdmin) {
                 sql += ` AND id = ?`;
                 params.push(authUser.academy_id);
-            } else if (id) {
+            } else if (id && id !== "all") {
                 sql += ` AND id = ?`;
                 params.push(id);
             }
         } else {
             // Public website access: list active, non-deleted academies
             sql += ` AND status = 1`;
-            if (id) {
+            if (id && id !== "all") {
                 sql += ` AND id = ?`;
                 params.push(id);
             }

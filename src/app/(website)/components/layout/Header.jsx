@@ -27,12 +27,75 @@ export default function Header({
   const [headerHeight, setHeaderHeight] = useState(72);
   const [navOpen, setNavOpen] = useState(false);
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
+  const [openDesktopMenu, setOpenDesktopMenu] = useState(null); // "academy" | "matches" | null
   const [openMobileSubmenu, setOpenMobileSubmenu] = useState(null);
   const [loggingOut, setLoggingOut] = useState(false);
   const userDropdownRef = useRef(null);
+  const desktopNavRef = useRef(null);
+  const dropdownTimeoutRef = useRef(null);
   const headerRef = useRef(null);
 
   const displayName = getDisplayName(user);
+
+  // Dropdown hover & focus handlers with smooth debounce
+  const handleDropdownEnter = (menuKey) => {
+    if (dropdownTimeoutRef.current) {
+      clearTimeout(dropdownTimeoutRef.current);
+      dropdownTimeoutRef.current = null;
+    }
+    setOpenDesktopMenu(menuKey);
+  };
+
+  const handleDropdownLeave = () => {
+    if (dropdownTimeoutRef.current) {
+      clearTimeout(dropdownTimeoutRef.current);
+    }
+    dropdownTimeoutRef.current = setTimeout(() => {
+      setOpenDesktopMenu(null);
+    }, 150);
+  };
+
+  const closeDesktopDropdown = () => {
+    if (dropdownTimeoutRef.current) {
+      clearTimeout(dropdownTimeoutRef.current);
+      dropdownTimeoutRef.current = null;
+    }
+    setOpenDesktopMenu(null);
+    if (typeof document !== "undefined" && document.activeElement && typeof document.activeElement.blur === "function") {
+      document.activeElement.blur();
+    }
+  };
+
+  // Close desktop dropdown on outside click or Escape key
+  useEffect(() => {
+    function handleGlobalClick(event) {
+      if (desktopNavRef.current && !desktopNavRef.current.contains(event.target)) {
+        closeDesktopDropdown();
+      }
+    }
+    function handleKeyDown(event) {
+      if (event.key === "Escape") {
+        closeDesktopDropdown();
+      }
+    }
+    if (openDesktopMenu) {
+      document.addEventListener("mousedown", handleGlobalClick);
+      document.addEventListener("keydown", handleKeyDown);
+    }
+    return () => {
+      document.removeEventListener("mousedown", handleGlobalClick);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [openDesktopMenu]);
+
+  // Cleanup timeout on unmount
+  useEffect(() => {
+    return () => {
+      if (dropdownTimeoutRef.current) {
+        clearTimeout(dropdownTimeoutRef.current);
+      }
+    };
+  }, []);
 
   // Close user dropdown on outside click
   useEffect(() => {
@@ -81,11 +144,24 @@ export default function Header({
     setNavOpen(false);
     setUserDropdownOpen(false);
     setOpenMobileSubmenu(null);
+    setOpenDesktopMenu(null);
   }
+
+  // Ensure active elements are blurred and timeout cleared when pathname changes
+  useEffect(() => {
+    if (dropdownTimeoutRef.current) {
+      clearTimeout(dropdownTimeoutRef.current);
+      dropdownTimeoutRef.current = null;
+    }
+    if (typeof document !== "undefined" && document.activeElement && typeof document.activeElement.blur === "function") {
+      document.activeElement.blur();
+    }
+  }, [pathname]);
 
   const closeNav = () => {
     setNavOpen(false);
     setOpenMobileSubmenu(null);
+    closeDesktopDropdown();
   };
 
   const toggleMobileSubmenu = (menu) => {
@@ -114,7 +190,8 @@ export default function Header({
     pathname.startsWith("/about") ||
     pathname.startsWith("/facilities") ||
     pathname.startsWith("/achievements") ||
-    pathname.startsWith("/coaches");
+    pathname.startsWith("/coaches") ||
+    pathname.startsWith("/gallery");
 
   const isMatchesActive =
     pathname.startsWith("/matches") ||
@@ -136,9 +213,9 @@ export default function Header({
             <a href={`mailto:${email}`}>{email}</a>
           </div>
           <div className="topbar__group">
-            <Link href="/contact">Admissions</Link>
-            <Link href="/book-free-trial">Book a Free Trial</Link>
-            <Link href="/contact">Contact Us</Link>
+            <Link href="/contact" onClick={closeDesktopDropdown}>Admissions</Link>
+            <Link href="/book-free-trial" onClick={closeDesktopDropdown}>Book a Free Trial</Link>
+            <Link href="/contact" onClick={closeDesktopDropdown}>Contact Us</Link>
           </div>
         </div>
       </div>
@@ -153,7 +230,12 @@ export default function Header({
           className={`header ${isSticky ? "is-stuck" : ""}`}
         >
         <div className="container header__inner">
-          <Link className="logo" href="/" aria-label="CST Cricket Academy home">
+          <Link
+            className="logo"
+            href="/"
+            onClick={closeDesktopDropdown}
+            aria-label="CST Cricket Academy home"
+          >
             <img
               src="/images/website/CSTCricketAcademyLogo.png"
               alt="CST Cricket Academy"
@@ -165,57 +247,166 @@ export default function Header({
           </Link>
 
           {/* Desktop Navigation */}
-          <ul className="nav" aria-label="Main navigation">
+          <ul className="nav" ref={desktopNavRef} aria-label="Main navigation">
             <li>
-              <Link href="/" className={pathname === "/" ? "is-active" : ""}>
+              <Link
+                href="/"
+                className={pathname === "/" ? "is-active" : ""}
+                onClick={closeDesktopDropdown}
+              >
                 Home
               </Link>
             </li>
-            <li className={isAcademyActive ? "is-active" : ""}>
-              <button aria-haspopup="true">
+            <li
+              className={`has-dropdown ${isAcademyActive ? "is-active" : ""} ${openDesktopMenu === "academy" ? "is-open" : ""}`}
+              onMouseEnter={() => handleDropdownEnter("academy")}
+              onMouseLeave={handleDropdownLeave}
+              onFocus={() => handleDropdownEnter("academy")}
+              onBlur={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget)) {
+                  handleDropdownLeave();
+                }
+              }}
+            >
+              <button
+                type="button"
+                aria-haspopup="true"
+                aria-expanded={openDesktopMenu === "academy"}
+                onClick={() => {
+                  setOpenDesktopMenu((prev) => (prev === "academy" ? null : "academy"));
+                }}
+              >
                 Academy{" "}
                 <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
                   <path d="m2 4 4 4 4-4" />
                 </svg>
               </button>
               <div className="dropdown">
-                <Link href="/about">About Us</Link>
-                <Link href="/facilities">Facilities &amp; Campus</Link>
-                <Link href="/coaches">Coach Profiles</Link>
-                <Link href="/achievements">Hall of Fame</Link>
+                <Link
+                  href="/about"
+                  className={pathname === "/about" ? "is-active" : ""}
+                  onClick={closeDesktopDropdown}
+                >
+                  About Us
+                </Link>
+                <Link
+                  href="/facilities"
+                  className={pathname === "/facilities" ? "is-active" : ""}
+                  onClick={closeDesktopDropdown}
+                >
+                  Facilities &amp; Campus
+                </Link>
+                <Link
+                  href="/coaches"
+                  className={pathname === "/coaches" ? "is-active" : ""}
+                  onClick={closeDesktopDropdown}
+                >
+                  Coach Profiles
+                </Link>
+                <Link
+                  href="/achievements"
+                  className={pathname === "/achievements" ? "is-active" : ""}
+                  onClick={closeDesktopDropdown}
+                >
+                  Hall of Fame
+                </Link>
+                <Link
+                  href="/gallery"
+                  className={pathname === "/gallery" ? "is-active" : ""}
+                  onClick={closeDesktopDropdown}
+                >
+                  Gallery
+                </Link>
               </div>
             </li>
             <li>
-              <Link href="/programs" className={pathname.startsWith("/programs") ? "is-active" : ""}>
+              <Link
+                href="/price"
+                className={pathname.startsWith("/price") || pathname.startsWith("/pricing") ? "is-active" : ""}
+                onClick={closeDesktopDropdown}
+              >
+                Price
+              </Link>
+            </li>
+            <li>
+              <Link
+                href="/programs"
+                className={pathname.startsWith("/programs") ? "is-active" : ""}
+                onClick={closeDesktopDropdown}
+              >
                 Coaching
               </Link>
             </li>
-            <li className={isMatchesActive ? "is-active" : ""}>
-              <button aria-haspopup="true">
+            <li
+              className={`has-dropdown ${isMatchesActive ? "is-active" : ""} ${openDesktopMenu === "matches" ? "is-open" : ""}`}
+              onMouseEnter={() => handleDropdownEnter("matches")}
+              onMouseLeave={handleDropdownLeave}
+              onFocus={() => handleDropdownEnter("matches")}
+              onBlur={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget)) {
+                  handleDropdownLeave();
+                }
+              }}
+            >
+              <button
+                type="button"
+                aria-haspopup="true"
+                aria-expanded={openDesktopMenu === "matches"}
+                onClick={() => {
+                  setOpenDesktopMenu((prev) => (prev === "matches" ? null : "matches"));
+                }}
+              >
                 Matches &amp; Events{" "}
                 <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
                   <path d="m2 4 4 4 4-4" />
                 </svg>
               </button>
               <div className="dropdown">
-                <Link href="/matches">Live Matches &amp; Fixtures</Link>
-                <Link href="/tournaments">Tournaments &amp; Cups</Link>
-                <Link href="/ground-booking">Ground Booking</Link>
-                <Link href="/my-bookings">My Slot Bookings</Link>
+                <Link
+                  href="/matches"
+                  className={pathname === "/matches" ? "is-active" : ""}
+                  onClick={closeDesktopDropdown}
+                >
+                  Live Matches &amp; Fixtures
+                </Link>
+                <Link
+                  href="/tournaments"
+                  className={pathname === "/tournaments" ? "is-active" : ""}
+                  onClick={closeDesktopDropdown}
+                >
+                  Tournaments &amp; Cups
+                </Link>
+                <Link
+                  href="/ground-booking"
+                  className={pathname === "/ground-booking" ? "is-active" : ""}
+                  onClick={closeDesktopDropdown}
+                >
+                  Ground Booking
+                </Link>
+                <Link
+                  href="/my-bookings"
+                  className={pathname === "/my-bookings" ? "is-active" : ""}
+                  onClick={closeDesktopDropdown}
+                >
+                  My Slot Bookings
+                </Link>
               </div>
             </li>
             <li>
-              <Link href="/branches" className={pathname.startsWith("/branches") ? "is-active" : ""}>
+              <Link
+                href="/branches"
+                className={pathname.startsWith("/branches") ? "is-active" : ""}
+                onClick={closeDesktopDropdown}
+              >
                 Branches
               </Link>
             </li>
             <li>
-              <Link href="/gallery" className={pathname.startsWith("/gallery") ? "is-active" : ""}>
-                Gallery
-              </Link>
-            </li>
-            <li>
-              <Link href="/shop" className={pathname.startsWith("/shop") ? "is-active" : ""}>
+              <Link
+                href="/shop"
+                className={pathname.startsWith("/shop") ? "is-active" : ""}
+                onClick={closeDesktopDropdown}
+              >
                 Pro Store
               </Link>
             </li>
@@ -333,7 +524,7 @@ export default function Header({
                 )}
               </div>
             ) : (
-              <Link className="login btn btn--sm btn--outline" href="/login">
+              <Link className="login btn btn--sm btn--outline" href="/login" onClick={closeDesktopDropdown}>
                 Login
               </Link>
             )}
@@ -427,9 +618,24 @@ export default function Header({
               >
                 Hall of Fame
               </Link>
+              <Link
+                className={`sub ${pathname === "/gallery" ? "is-active" : ""}`}
+                href="/gallery"
+                onClick={closeNav}
+              >
+                Gallery
+              </Link>
             </div>
           )}
         </div>
+
+        <Link
+          href="/price"
+          className={pathname.startsWith("/price") || pathname.startsWith("/pricing") ? "is-active" : ""}
+          onClick={closeNav}
+        >
+          Price
+        </Link>
 
         <Link
           href="/programs"
@@ -500,13 +706,6 @@ export default function Header({
           onClick={closeNav}
         >
           Branches
-        </Link>
-        <Link
-          href="/gallery"
-          className={pathname.startsWith("/gallery") ? "is-active" : ""}
-          onClick={closeNav}
-        >
-          Gallery
         </Link>
         <Link
           href="/shop"

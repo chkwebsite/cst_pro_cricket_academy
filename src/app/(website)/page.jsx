@@ -1,5 +1,6 @@
 import HeroSection from "./components/home/HeroSection";
 import StatsSection from "./components/home/StatsSection";
+import HowToCreateAcademySection from "./components/home/HowToCreateAcademySection";
 import AboutSection from "./components/home/AboutSection";
 import ProgramsSection from "./components/home/ProgramsSection";
 import WhyChooseUsSection from "./components/home/WhyChooseUsSection";
@@ -44,6 +45,9 @@ export default function HomePage() {
 
       {/* Stats Counter Section & Ticker */}
       <StatsSection />
+
+      {/* How to Create Academy Section */}
+      <HowToCreateAcademySection />
 
       {/* About Section */}
       <AboutSection />

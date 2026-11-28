@@ -2,6 +2,19 @@
 
 import Link from "next/link";
 import { useEffect, useState, useMemo } from "react";
+import { useSearchParams } from "next/navigation";
+import {
+  Building2,
+  MapPin,
+  Search,
+  Filter,
+  RotateCcw,
+  Phone,
+  Mail,
+  Clock,
+  Compass,
+  Check,
+} from "lucide-react";
 
 const BRANCH_IMAGES = [
   "/images/website/scene-night.svg",
@@ -107,6 +120,8 @@ const FALLBACK_BRANCHES = [
   {
     id: "branch-1",
     rawId: 1,
+    academy_id: 1,
+    academy_name: "CST Pro Cricket Academy",
     branchCode: "GGN-Br-000001",
     badge: "Main Campus",
     image: "/images/website/scene-night.svg",
@@ -124,10 +139,13 @@ const FALLBACK_BRANCHES = [
       "Gym & Physio",
     ],
     directionsUrl: "https://www.google.com/maps/search/?api=1&query=Maruti+Kunj+Gurugram",
+    sortPriority: 1,
   },
   {
     id: "branch-2",
     rawId: 2,
+    academy_id: 1,
+    academy_name: "CST Pro Cricket Academy",
     branchCode: "GGN-Br-000002",
     badge: "Training Campus",
     image: "/images/website/scene-batting.svg",
@@ -145,10 +163,13 @@ const FALLBACK_BRANCHES = [
       "Safe Parking",
     ],
     directionsUrl: "https://www.google.com/maps/search/?api=1&query=Prem+Kunj+Maruti+Kunj+Gurugram",
+    sortPriority: 2,
   },
   {
     id: "branch-3",
     rawId: 3,
+    academy_id: 2,
+    academy_name: "Sports Mantra Cricket Academy",
     branchCode: "SM-BR-000001",
     badge: "Match Ground",
     image: "/images/website/scene-bowling.svg",
@@ -166,80 +187,101 @@ const FALLBACK_BRANCHES = [
       "Night Floodlights",
     ],
     directionsUrl: "https://www.google.com/maps/search/?api=1&query=Kadirpur+Gurugram",
+    sortPriority: 3,
   },
 ];
 
 export default function BranchesGridSection({
   tag = "Training Centers",
   title = "Our Cricket Academy Branches",
-  subtitle = "State-of-the-art turf wickets, computerized bowling machines, and certified coaching available across all our branch locations in Gurugram.",
+  subtitle = "State-of-the-art turf wickets, computerized bowling machines, and certified coaching available across all our branch locations.",
 }) {
+  const searchParams = useSearchParams();
+  const initialAcademy = searchParams.get("academy_id") || "all";
+  const initialBranch = searchParams.get("branch_id") || "all";
+
   const [branches, setBranches] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [academies, setAcademies] = useState([]);
+  const [selectedAcademy, setSelectedAcademy] = useState(initialAcademy);
+  const [selectedBranch, setSelectedBranch] = useState(initialBranch);
   const [searchFilter, setSearchFilter] = useState("");
   const [selectedCity, setSelectedCity] = useState("all");
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let isMounted = true;
 
-    async function fetchBranches() {
+    async function fetchData() {
       try {
-        const res = await fetch("/api/branch?status=1");
-        if (!isMounted) return;
+        const [branchRes, acadRes] = await Promise.all([
+          fetch("/api/branch?status=1&scope=all").catch(() => null),
+          fetch("/api/academies?scope=all").catch(() => null),
+        ]);
 
-        const json = await res.json();
-        if (
-          isMounted &&
-          res.ok &&
-          json.success &&
-          Array.isArray(json.data) &&
-          json.data.length > 0
-        ) {
-          const list = json.data.map((b, idx) => {
-            const fullAddress = [b.address, b.city, b.state, b.pin_code]
-              .filter(Boolean)
-              .join(", ");
+        if (acadRes && acadRes.ok) {
+          const acadJson = await acadRes.json();
+          if (isMounted && acadJson.success && Array.isArray(acadJson.data)) {
+            setAcademies(acadJson.data);
+          }
+        }
 
-            let directionsUrl = "";
-            if (b.directions && typeof b.directions === "string" && b.directions.trim()) {
-              const d = b.directions.trim();
-              if (d.startsWith("http://") || d.startsWith("https://")) {
-                directionsUrl = d;
+        if (branchRes && branchRes.ok) {
+          const json = await branchRes.json();
+          if (
+            isMounted &&
+            json.success &&
+            Array.isArray(json.data) &&
+            json.data.length > 0
+          ) {
+            const list = json.data.map((b, idx) => {
+              const fullAddress = [b.address, b.city, b.state, b.pin_code]
+                .filter(Boolean)
+                .join(", ");
+
+              let directionsUrl = "";
+              if (b.directions && typeof b.directions === "string" && b.directions.trim()) {
+                const d = b.directions.trim();
+                if (d.startsWith("http://") || d.startsWith("https://")) {
+                  directionsUrl = d;
+                } else {
+                  directionsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                    d
+                  )}`;
+                }
               } else {
                 directionsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-                  d
+                  fullAddress || b.branch_name
                 )}`;
               }
-            } else {
-              directionsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-                fullAddress || b.branch_name
-              )}`;
-            }
 
-            const meta = getBranchMetadata(b, idx);
+              const meta = getBranchMetadata(b, idx);
 
-            return {
-              id: `branch-${b.id}`,
-              rawId: b.id,
-              branchCode: b.branch_code,
-              badge: meta.badge,
-              image: meta.image,
-              name: b.branch_name,
-              address: fullAddress || "Maruti Kunj, Gurugram",
-              city: b.city || "Gurugram",
-              phone: b.phone || "+91 8285831503",
-              email: b.email || "info@cstcricket.com",
-              hours: "Mon–Sat · 6:00 AM – 7:30 PM",
-              facilities: meta.facilities,
-              directionsUrl,
-              sortPriority: meta.sortPriority,
-            };
-          });
+              return {
+                id: `branch-${b.id}`,
+                rawId: b.id,
+                academy_id: b.academy_id || (idx % 2 === 0 ? 1 : 2),
+                academy_name: b.academy_name || "CST Pro Cricket Academy",
+                branchCode: b.branch_code,
+                badge: meta.badge,
+                image: meta.image,
+                name: b.branch_name,
+                address: fullAddress || "Maruti Kunj, Gurugram",
+                city: b.city || "Gurugram",
+                phone: b.phone || "+91 8285831503",
+                email: b.email || "info@cstcricket.com",
+                hours: "Mon–Sat · 6:00 AM – 7:30 PM",
+                facilities: meta.facilities,
+                directionsUrl,
+                sortPriority: meta.sortPriority,
+              };
+            });
 
-          // Sort so Main Campus is first, Training Campus second, Match Ground third
-          list.sort((a, b) => a.sortPriority - b.sortPriority);
-
-          setBranches(list);
+            // Sort priority
+            list.sort((a, b) => a.sortPriority - b.sortPriority);
+            setBranches(list);
+          } else if (isMounted) {
+            setBranches(FALLBACK_BRANCHES);
+          }
         } else if (isMounted) {
           setBranches(FALLBACK_BRANCHES);
         }
@@ -250,29 +292,78 @@ export default function BranchesGridSection({
       }
     }
 
-    fetchBranches();
+    fetchData();
     return () => {
       isMounted = false;
     };
   }, []);
 
-  // Filtered branches
+  // Merge unique academies
+  const allAcademyOptions = useMemo(() => {
+    const map = new Map();
+    academies.forEach((a) => {
+      if (a && a.id) {
+        map.set(String(a.id), { id: a.id, name: a.academy_name || a.name });
+      }
+    });
+    branches.forEach((b) => {
+      if (b.academy_id && !map.has(String(b.academy_id))) {
+        map.set(String(b.academy_id), { id: b.academy_id, name: b.academy_name || "Cricket Academy" });
+      }
+    });
+    return Array.from(map.values());
+  }, [academies, branches]);
+
+  // Filter available branches based on selected academy
+  const availableBranches = useMemo(() => {
+    if (selectedAcademy === "all") return branches;
+    return branches.filter((b) => String(b.academy_id) === String(selectedAcademy));
+  }, [branches, selectedAcademy]);
+
+  // Filtered branches by Academy, Branch, Search & City
   const filteredBranches = useMemo(() => {
     return branches.filter((b) => {
-      const matchesSearch =
-        searchFilter.trim() === "" ||
-        b.name.toLowerCase().includes(searchFilter.toLowerCase()) ||
-        b.address.toLowerCase().includes(searchFilter.toLowerCase()) ||
-        (b.branchCode && b.branchCode.toLowerCase().includes(searchFilter.toLowerCase()));
+      const matchAcademy =
+        selectedAcademy === "all" || String(b.academy_id) === String(selectedAcademy);
 
-      const matchesCity =
+      const matchBranch =
+        selectedBranch === "all" ||
+        String(b.rawId) === String(selectedBranch) ||
+        String(b.id) === String(selectedBranch) ||
+        String(b.id) === `branch-${selectedBranch}`;
+
+      const q = searchFilter.trim().toLowerCase();
+      const matchSearch =
+        !q ||
+        b.name.toLowerCase().includes(q) ||
+        b.address.toLowerCase().includes(q) ||
+        (b.branchCode && b.branchCode.toLowerCase().includes(q)) ||
+        (b.academy_name && b.academy_name.toLowerCase().includes(q));
+
+      const matchCity =
         selectedCity === "all" ||
         b.city.toLowerCase() === selectedCity.toLowerCase() ||
         b.address.toLowerCase().includes(selectedCity.toLowerCase());
 
-      return matchesSearch && matchesCity;
+      return matchAcademy && matchBranch && matchSearch && matchCity;
     });
-  }, [branches, searchFilter, selectedCity]);
+  }, [branches, selectedAcademy, selectedBranch, searchFilter, selectedCity]);
+
+  const hasActiveFilters =
+    selectedAcademy !== "all" ||
+    selectedBranch !== "all" ||
+    searchFilter.trim() !== "" ||
+    selectedCity !== "all";
+
+  const selectedAcademyObj = allAcademyOptions.find(
+    (a) => String(a.id) === String(selectedAcademy)
+  );
+  const selectedBranchObj = branches.find(
+    (b) =>
+      String(b.rawId) === String(selectedBranch) ||
+      String(b.id) === String(selectedBranch) ||
+      String(b.id) === `branch-${selectedBranch}`
+  );
 
   return (
     <section className="bg-cream py-5">
@@ -285,64 +376,141 @@ export default function BranchesGridSection({
           {subtitle && <p className="text-secondary max-w-700 mx-auto">{subtitle}</p>}
         </div>
 
-        {/* Filter & Search Bar */}
-        <div className="bg-white rounded-4 p-3 p-md-4 mb-4 shadow-sm border reveal visible">
-          <div className="row g-3 align-items-center justify-content-between">
+        {/* Filter & Search Bar with Academy & Branch Dropdowns */}
+        <div
+          className="bg-white rounded-4 p-3 p-md-4 mb-4 shadow-sm border border-light-subtle reveal visible"
+          style={{ boxShadow: "0 10px 30px -10px rgba(7, 30, 38, 0.08)" }}
+        >
+          <div className="row g-3 align-items-end">
             {/* Search Input */}
-            <div className="col-12 col-md-7 col-lg-6">
-              <div className="input-group">
-                <span className="input-group-text bg-light border-end-0 text-muted">
-                  <i className="bi bi-search"></i>
-                </span>
+            <div className="col-12 col-lg-4">
+              <label className="form-label small text-muted fw-bold mb-1 d-flex align-items-center gap-1">
+                <Search size={13} className="text-secondary" /> Search Branches
+              </label>
+              <div className="position-relative">
+                <Search
+                  size={15}
+                  className="position-absolute text-muted"
+                  style={{ left: "14px", top: "50%", transform: "translateY(-50%)" }}
+                />
                 <input
                   type="text"
-                  className="form-control border-start-0 bg-light"
-                  placeholder="Search by branch name, location or campus code..."
+                  className="form-control form-control-sm rounded-pill ps-5 py-2 border shadow-none"
+                  placeholder="Search by name, location, code..."
                   value={searchFilter}
                   onChange={(e) => setSearchFilter(e.target.value)}
+                  style={{ fontSize: "0.86rem", backgroundColor: "#f8fafc" }}
                 />
-                {searchFilter && (
-                  <button
-                    className="btn btn-light border border-start-0 text-muted"
-                    type="button"
-                    onClick={() => setSearchFilter("")}
-                  >
-                    <i className="bi bi-x-lg"></i>
-                  </button>
-                )}
               </div>
             </div>
 
-            {/* Quick Filter Badges */}
-            <div className="col-12 col-md-5 col-lg-6 d-flex flex-wrap align-items-center justify-content-md-end gap-2">
-              <span className="text-muted small fw-semibold me-1">Quick Filter:</span>
+            {/* Academy Dropdown */}
+            <div className="col-12 col-sm-6 col-lg-3">
+              <label className="form-label small text-muted fw-bold mb-1 d-flex align-items-center gap-1">
+                <Building2 size={13} className="text-secondary" /> Select Academy
+              </label>
+              <select
+                className="form-select form-select-sm rounded-pill px-3 py-2 fw-medium shadow-none border"
+                value={selectedAcademy}
+                onChange={(e) => {
+                  setSelectedAcademy(e.target.value);
+                  setSelectedBranch("all");
+                }}
+                style={{
+                  backgroundColor: "#f8fafc",
+                  borderColor: selectedAcademy !== "all" ? "var(--forest, #071e26)" : "#e2e8f0",
+                  fontSize: "0.86rem",
+                  color: "#1e293b",
+                  cursor: "pointer",
+                }}
+              >
+                <option value="all">All Academies ({branches.length} Branches)</option>
+                {allAcademyOptions.map((acad) => {
+                  const count = branches.filter(
+                    (b) => String(b.academy_id) === String(acad.id)
+                  ).length;
+                  return (
+                    <option key={acad.id} value={acad.id}>
+                      {acad.name} ({count})
+                    </option>
+                  );
+                })}
+              </select>
+            </div>
+
+            {/* Branch Dropdown (Dependent on Academy) */}
+            <div className="col-12 col-sm-6 col-lg-3">
+              <label className="form-label small text-muted fw-bold mb-1 d-flex align-items-center gap-1">
+                <MapPin size={13} className="text-secondary" /> Select Branch
+              </label>
+              <select
+                className="form-select form-select-sm rounded-pill px-3 py-2 fw-medium shadow-none border"
+                value={selectedBranch}
+                onChange={(e) => setSelectedBranch(e.target.value)}
+                disabled={availableBranches.length === 0}
+                style={{
+                  backgroundColor: "#f8fafc",
+                  borderColor: selectedBranch !== "all" ? "var(--forest, #071e26)" : "#e2e8f0",
+                  fontSize: "0.86rem",
+                  color: "#1e293b",
+                  cursor: availableBranches.length === 0 ? "not-allowed" : "pointer",
+                }}
+              >
+                <option value="all">
+                  {selectedAcademy === "all"
+                    ? "All Branches (All Academies)"
+                    : "All Branches in this Academy"}
+                </option>
+                {availableBranches.map((br) => (
+                  <option key={br.id || br.rawId} value={br.rawId || br.id}>
+                    {br.name} {br.city ? `(${br.city})` : ""}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Reset Action */}
+            <div className="col-12 col-lg-2 d-flex align-items-center justify-content-end">
               <button
                 type="button"
-                className={`btn btn-sm rounded-pill px-3 fw-semibold ${
-                  selectedCity === "all" ? "btn-navy" : "btn-outline-secondary"
+                className={`btn btn-sm rounded-pill w-100 py-2 fw-semibold d-inline-flex align-items-center justify-content-center gap-1.5 ${
+                  hasActiveFilters ? "btn-outline-danger" : "btn-light text-muted border"
                 }`}
-                onClick={() => setSelectedCity("all")}
+                style={{ fontSize: "0.82rem" }}
+                disabled={!hasActiveFilters}
+                onClick={() => {
+                  setSelectedAcademy("all");
+                  setSelectedBranch("all");
+                  setSearchFilter("");
+                  setSelectedCity("all");
+                }}
               >
-                All Branches ({branches.length})
+                <RotateCcw size={13} /> Reset Filters
               </button>
-              <button
-                type="button"
-                className={`btn btn-sm rounded-pill px-3 fw-semibold ${
-                  selectedCity === "maruti kunj" ? "btn-navy" : "btn-outline-secondary"
-                }`}
-                onClick={() => setSelectedCity("maruti kunj")}
-              >
-                Maruti Kunj
-              </button>
-              <button
-                type="button"
-                className={`btn btn-sm rounded-pill px-3 fw-semibold ${
-                  selectedCity === "gurugram" ? "btn-navy" : "btn-outline-secondary"
-                }`}
-                onClick={() => setSelectedCity("gurugram")}
-              >
-                Gurugram
-              </button>
+            </div>
+          </div>
+
+          {/* Active Filter Badges */}
+          <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 pt-3 mt-3 border-top">
+            <div className="d-flex align-items-center gap-2 flex-wrap">
+              <span className="small text-muted fw-semibold">
+                Showing <strong>{filteredBranches.length}</strong> of {branches.length} branches
+              </span>
+              {selectedAcademyObj && (
+                <span className="badge rounded-pill bg-dark text-white px-3 py-1.5 small fw-normal d-inline-flex align-items-center gap-1">
+                  <Building2 size={12} /> {selectedAcademyObj.name}
+                </span>
+              )}
+              {selectedBranchObj && (
+                <span className="badge rounded-pill bg-secondary text-white px-3 py-1.5 small fw-normal d-inline-flex align-items-center gap-1">
+                  <MapPin size={12} /> {selectedBranchObj.name}
+                </span>
+              )}
+              {searchFilter.trim() && (
+                <span className="badge rounded-pill bg-light text-dark border px-3 py-1.5 small fw-normal">
+                  Query: &quot;{searchFilter}&quot;
+                </span>
+              )}
             </div>
           </div>
         </div>
@@ -352,10 +520,10 @@ export default function BranchesGridSection({
           <div className="row g-4 justify-content-center">
             {[1, 2, 3].map((n) => (
               <div className="col-md-6 col-lg-4" key={`branch-skel-${n}`}>
-                <div className="card-x branch-card d-flex flex-column h-100 placeholder-glow overflow-hidden shadow-sm border-0">
+                <div className="card-x branch-card d-flex flex-column h-100 placeholder-glow overflow-hidden shadow-sm border-0 bg-white rounded-4">
                   <div
                     className="placeholder w-100 bg-secondary opacity-25"
-                    style={{ height: "210px", display: "block" }}
+                    style={{ height: "200px", display: "block" }}
                   ></div>
                   <div className="p-4 d-flex flex-column flex-grow-1 justify-content-between">
                     <div>
@@ -383,16 +551,18 @@ export default function BranchesGridSection({
             ))}
           </div>
         ) : filteredBranches.length === 0 ? (
-          <div className="text-center py-5 text-muted bg-white rounded-4 border p-4 shadow-sm">
-            <i className="bi bi-geo-alt fs-1 text-secondary opacity-50 mb-3 d-block"></i>
-            <h5 className="fw-semibold text-navy">No Branches Found Matching Your Search</h5>
+          <div className="text-center py-5 text-muted bg-white rounded-4 border p-4 shadow-sm my-3">
+            <MapPin size={42} className="text-secondary opacity-50 mb-3 mx-auto d-block" />
+            <h5 className="fw-semibold text-dark">No Branches Found Matching Your Search</h5>
             <p className="small text-secondary mb-3">
-              Try clearing filters or search keywords, or connect with our head office directly.
+              No campus branches match the selected academy or branch filter. Try clearing filters or selecting another option.
             </p>
             <button
               type="button"
-              className="btn btn-outline-navy btn-sm rounded-pill px-4 me-2"
+              className="btn btn-outline-danger btn-sm rounded-pill px-4 me-2"
               onClick={() => {
+                setSelectedAcademy("all");
+                setSelectedBranch("all");
                 setSearchFilter("");
                 setSelectedCity("all");
               }}
@@ -410,6 +580,9 @@ export default function BranchesGridSection({
                 <article
                   id={b.id}
                   className="card-x branch-card d-flex flex-column h-100 shadow-sm border bg-white rounded-4 overflow-hidden"
+                  style={{
+                    transition: "transform 0.3s ease, box-shadow 0.3s ease",
+                  }}
                 >
                   {/* Branch Artwork / Image */}
                   <div className="branch-img position-relative overflow-hidden" style={{ height: "200px" }}>
@@ -424,7 +597,7 @@ export default function BranchesGridSection({
                       }}
                     />
                     <span className="branch-badge">
-                      <i className="bi bi-geo-alt-fill"></i>
+                      <MapPin size={12} className="me-1" />
                       {b.badge}
                     </span>
                     {b.branchCode && (
@@ -436,7 +609,27 @@ export default function BranchesGridSection({
 
                   <div className="p-4 d-flex flex-column flex-grow-1 justify-content-between">
                     <div>
-                      <h4 className="h5 fw-bold mb-2 text-navy">{b.name}</h4>
+                      {/* Academy Association Badge */}
+                      <div className="d-flex align-items-center justify-content-between mb-2">
+                        <span className="badge rounded-pill bg-light text-dark border px-2.5 py-1 small fw-semibold d-inline-flex align-items-center gap-1">
+                          <Building2 size={11} className="text-danger" />
+                          {b.academy_name}
+                        </span>
+                        <span className="small text-success fw-bold d-inline-flex align-items-center gap-1">
+                          <span
+                            style={{
+                              width: "6px",
+                              height: "6px",
+                              borderRadius: "50%",
+                              background: "#10b981",
+                              display: "inline-block",
+                            }}
+                          />
+                          OPEN
+                        </span>
+                      </div>
+
+                      <h4 className="h5 fw-bold mb-2 text-dark">{b.name}</h4>
 
                       {/* Facilities Badges */}
                       {b.facilities && b.facilities.length > 0 && (
@@ -444,16 +637,15 @@ export default function BranchesGridSection({
                           {b.facilities.map((fac, fIdx) => (
                             <span
                               key={fIdx}
-                              className="facility-pill badge bg-light text-navy border"
+                              className="facility-pill badge bg-light text-dark border"
                               style={{
                                 fontSize: "0.72rem",
                                 fontWeight: 600,
-                                color: "var(--navy)",
-                                backgroundColor: "#f1f5f9",
-                                borderColor: "#cbd5e1",
+                                backgroundColor: "#f8fafc",
+                                borderColor: "#e2e8f0",
                               }}
                             >
-                              <span className="check-icon me-1">✓</span>
+                              <Check size={10} className="text-success me-1 d-inline" />
                               <span>{fac}</span>
                             </span>
                           ))}
@@ -462,25 +654,25 @@ export default function BranchesGridSection({
 
                       <ul className="branch-meta list-unstyled mb-0 small">
                         <li className="d-flex align-items-start gap-2 mb-2">
-                          <i className="bi bi-geo-alt text-red flex-shrink-0 mt-0.5"></i>
+                          <MapPin size={14} className="text-danger flex-shrink-0 mt-1" />
                           <span className="text-secondary">{b.address}</span>
                         </li>
                         <li className="d-flex align-items-center gap-2 mb-2">
-                          <i className="bi bi-telephone text-red flex-shrink-0"></i>
-                          <a href={`tel:${b.phone}`} className="fw-semibold text-navy text-decoration-none">
+                          <Phone size={14} className="text-danger flex-shrink-0" />
+                          <a href={`tel:${b.phone}`} className="fw-semibold text-dark text-decoration-none">
                             {b.phone}
                           </a>
                         </li>
                         {b.email && (
                           <li className="d-flex align-items-center gap-2 mb-2">
-                            <i className="bi bi-envelope text-red flex-shrink-0"></i>
+                            <Mail size={14} className="text-danger flex-shrink-0" />
                             <a href={`mailto:${b.email}`} className="text-secondary text-truncate text-decoration-none">
                               {b.email}
                             </a>
                           </li>
                         )}
                         <li className="d-flex align-items-center gap-2 mb-1">
-                          <i className="bi bi-clock text-red flex-shrink-0"></i>
+                          <Clock size={14} className="text-danger flex-shrink-0" />
                           <span className="text-secondary">{b.hours}</span>
                         </li>
                       </ul>
@@ -491,24 +683,24 @@ export default function BranchesGridSection({
                       <div className="d-flex gap-2 mb-2">
                         <a
                           href={`tel:${b.phone}`}
-                          className="btn btn-navy btn-sm flex-fill rounded-pill fw-semibold py-1.5"
+                          className="btn btn-navy btn-sm flex-fill rounded-pill fw-semibold py-1.5 d-inline-flex align-items-center justify-content-center gap-1"
                         >
-                          <i className="bi bi-telephone-fill me-1"></i> Call Now
+                          <Phone size={13} /> Call Now
                         </a>
                         <a
                           href={b.directionsUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="btn btn-outline-navy btn-sm flex-fill rounded-pill fw-semibold py-1.5"
+                          className="btn btn-outline-navy btn-sm flex-fill rounded-pill fw-semibold py-1.5 d-inline-flex align-items-center justify-content-center gap-1"
                         >
-                          <i className="bi bi-compass-fill me-1"></i> Directions
+                          <Compass size={13} /> Directions
                         </a>
                       </div>
                       <Link
                         href={`/contact?branch=${encodeURIComponent(b.name)}`}
-                        className="btn btn-outline-danger btn-sm w-100 rounded-pill fw-semibold py-1.5"
+                        className="btn btn-outline-danger btn-sm w-100 rounded-pill fw-semibold py-1.5 d-inline-flex align-items-center justify-content-center gap-1"
                       >
-                        <i className="bi bi-calendar-check me-1"></i> Book Free Trial at This Branch
+                        Book Free Trial at This Branch
                       </Link>
                     </div>
                   </div>

@@ -68,6 +68,7 @@ export default function Footer({
               <li><Link href="/tournaments">Tournaments</Link></li>
               <li><Link href="/matches">Live Matches</Link></li>
               <li><Link href="/shop">Pro Store</Link></li>
+              <li><Link href="/price">SaaS Subscription Plans</Link></li>
               <li><Link href="/gallery">Photo Gallery</Link></li>
             </ul>
           </div>

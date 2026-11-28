@@ -102,8 +102,13 @@ export async function GET(request) {
 
         const values = [];
 
+        const isPublicScope =
+            searchParams.get("scope") === "all" ||
+            searchParams.get("scope") === "public" ||
+            searchParams.get("public") === "true";
+
         // Tenant Isolation
-        if (authUser) {
+        if (authUser && !isPublicScope) {
             if (!authUser.isSuperAdmin) {
                 sql += ` AND p.academy_id = ? `;
                 values.push(authUser.academy_id);
@@ -125,39 +130,41 @@ export async function GET(request) {
                     }
                 } else {
                     // Academy Admin can view all or filter by branch
-                    if (branch_id) {
+                    if (branch_id && branch_id !== "all") {
                         sql += ` AND (p.branch_id = ? OR p.branch_id IS NULL) `;
                         values.push(branch_id);
                     }
                 }
             } else {
                 // Super Admin
-                if (academy_id) {
+                if (academy_id && academy_id !== "all") {
                     sql += ` AND p.academy_id = ? `;
                     values.push(academy_id);
                 }
-                if (branch_id) {
+                if (branch_id && branch_id !== "all") {
                     sql += ` AND (p.branch_id = ? OR p.branch_id IS NULL) `;
                     values.push(branch_id);
                 }
             }
         } else {
-            // Public website access
-            sql += ` AND p.status = 1`;
-            if (academy_id) {
+            // Public website access or scope=all: list all academies' active programs
+            if (academy_id && academy_id !== "all") {
                 sql += ` AND p.academy_id = ? `;
                 values.push(Number(academy_id));
             }
-            if (branch_id) {
+            if (branch_id && branch_id !== "all") {
                 sql += ` AND (p.branch_id = ? OR p.branch_id IS NULL) `;
                 values.push(Number(branch_id));
             }
         }
 
         // Status filter
-        if (status !== null && status !== "") {
+        if (status !== null && status !== "" && status !== "all") {
             sql += ` AND p.status = ? `;
             values.push(status);
+        } else if (!authUser || isPublicScope) {
+            // For public website, show active programs by default
+            sql += ` AND p.status = 1 `;
         }
 
         sql += ` ORDER BY p.id DESC`;

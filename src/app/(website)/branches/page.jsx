@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import PageHeader from "../components/layout/PageHeader";
 import BranchesGridSection from "../components/branches/BranchesGridSection";
 import BranchFacilitiesSection from "../components/branches/BranchFacilitiesSection";
@@ -35,7 +36,17 @@ export default function BranchesPage() {
       />
 
       {/* 1. Branch Locator & Cards Grid */}
-      <BranchesGridSection />
+      <Suspense
+        fallback={
+          <div className="py-5 text-center bg-cream">
+            <div className="spinner-border text-primary" role="status">
+              <span className="visually-hidden">Loading branches...</span>
+            </div>
+          </div>
+        }
+      >
+        <BranchesGridSection />
+      </Suspense>
 
       {/* 2. World-Class Infrastructure & Amenities */}
       <BranchFacilitiesSection />

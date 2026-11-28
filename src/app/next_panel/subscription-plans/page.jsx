@@ -259,13 +259,18 @@ export default function SubscriptionPlansPage() {
                                 <div className="card-body px-4 pt-3 pb-4 d-flex flex-column">
                                     {/* Price & Duration */}
                                     <div className="p-3 rounded-3 bg-light border mb-3">
-                                        <div className="d-flex align-items-baseline gap-1">
-                                            <span className="h3 fw-bold text-primary mb-0">
-                                                {formatINR(plan.price)}
+                                        <div className="d-flex align-items-baseline gap-2 flex-wrap">
+                                            <span className={`h3 fw-bold mb-0 ${Number(plan.price) === 0 ? "text-success" : "text-primary"}`}>
+                                                {Number(plan.price) === 0 ? "FREE" : formatINR(plan.price)}
                                             </span>
                                             <span className="text-muted small">
                                                 / {plan.duration_months} mo{plan.duration_months > 1 ? "s" : ""}
                                             </span>
+                                            {Number(plan.price) === 0 && (
+                                                <span className="badge bg-success-subtle text-success border border-success-subtle rounded-pill">
+                                                    ₹0 Trial
+                                                </span>
+                                            )}
                                         </div>
                                         <div className="text-muted d-flex align-items-center gap-1 mt-1" style={{ fontSize: "0.8rem" }}>
                                             <Calendar size={13} />

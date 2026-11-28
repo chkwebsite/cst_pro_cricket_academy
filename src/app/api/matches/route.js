@@ -262,7 +262,12 @@ export async function GET(request) {
             values.push(filters.id);
         }
 
-        if (authUser) {
+        const isPublicScope =
+            searchParams.get("scope") === "all" ||
+            searchParams.get("scope") === "public" ||
+            searchParams.get("public") === "true";
+
+        if (authUser && !isPublicScope) {
             if (authUser.isUmpire || String(authUser.user_type || "").toLowerCase().includes("umpire")) {
                 if (currentUmpireId) {
                     sql += ` AND (
@@ -309,12 +314,12 @@ export async function GET(request) {
                     authUser.academy_id, authUser.academy_id, authUser.academy_id, authUser.academy_id, authUser.academy_id
                 );
             } else {
-                if (filters.academy_id) { sql += " AND m.academy_id = ?"; values.push(filters.academy_id); }
-                if (filters.branch_id) { sql += " AND m.branch_id = ?"; values.push(filters.branch_id); }
+                if (filters.academy_id && filters.academy_id !== "all" && filters.academy_id !== "ALL") { sql += " AND m.academy_id = ?"; values.push(filters.academy_id); }
+                if (filters.branch_id && filters.branch_id !== "all" && filters.branch_id !== "ALL") { sql += " AND m.branch_id = ?"; values.push(filters.branch_id); }
             }
         } else {
-            if (filters.academy_id) { sql += " AND m.academy_id = ?"; values.push(filters.academy_id); }
-            if (filters.branch_id) { sql += " AND m.branch_id = ?"; values.push(filters.branch_id); }
+            if (filters.academy_id && filters.academy_id !== "all" && filters.academy_id !== "ALL") { sql += " AND m.academy_id = ?"; values.push(filters.academy_id); }
+            if (filters.branch_id && filters.branch_id !== "all" && filters.branch_id !== "ALL") { sql += " AND m.branch_id = ?"; values.push(filters.branch_id); }
         }
 
         if (filters.tournament_id) {

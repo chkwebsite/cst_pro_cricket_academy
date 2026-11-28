@@ -38,6 +38,14 @@ export async function GET(
                 u.phone,
                 u.profile_image,
                 u.user_type,
+                (
+                    SELECT r.role_name
+                    FROM cst_user_roles ur
+                    JOIN cst_roles r ON r.id = ur.role_id
+                    WHERE ur.user_id = u.id
+                    ORDER BY ur.id DESC
+                    LIMIT 1
+                ) AS role_name,
                 u.status,
                 u.is_deleted,
                 u.last_login_at,
@@ -420,13 +428,20 @@ export async function PUT(request, { params }) {
 
         if (existingUser.profile_image) {
 
-            oldImagePath =
-                path.join(
+            const normalizedOldImg = existingUser.profile_image.replace(/^\/+/, "");
+            oldImagePath = normalizedOldImg.includes("/")
+                ? path.join(
                     process.cwd(),
                     "public",
-                    existingUser.profile_image
-                        .replace(/^\/+/, "")
-                        .replace(/\//g, path.sep)
+                    normalizedOldImg.replace(/\//g, path.sep)
+                )
+                : path.join(
+                    process.cwd(),
+                    "public",
+                    "images",
+                    "uploads",
+                    "users",
+                    normalizedOldImg
                 );
 
         }
@@ -516,6 +531,7 @@ export async function PUT(request, { params }) {
         // =====================================================
 
         let playerId = null;
+        let hasStaffRecord = false;
 
 
         if (isPlayer) {
@@ -604,41 +620,58 @@ export async function PUT(request, { params }) {
                 );
 
 
-            if (staffRows.length === 0) {
+            if (staffRows.length > 0) {
 
-                return NextResponse.json(
-                    {
-                        success: false,
-                        message:
-                            "Staff record not found"
-                    },
-                    {
-                        status: 404
-                    }
-                );
+                hasStaffRecord = true;
 
-            }
+                // -------------------------------------------------
+                // Check another user is already linked
+                // -------------------------------------------------
 
+                if (
+                    staffRows[0].user_id !== null &&
+                    Number(staffRows[0].user_id) !== userId
+                ) {
 
-            // -------------------------------------------------
-            // Check another user is already linked
-            // -------------------------------------------------
+                    return NextResponse.json(
+                        {
+                            success: false,
+                            message:
+                                "This staff is already linked with another user"
+                        },
+                        {
+                            status: 409
+                        }
+                    );
 
-            if (
-                staffRows[0].user_id !== null &&
-                Number(staffRows[0].user_id) !== userId
-            ) {
+                }
 
-                return NextResponse.json(
-                    {
-                        success: false,
-                        message:
-                            "This staff is already linked with another user"
-                    },
-                    {
-                        status: 409
-                    }
-                );
+            } else {
+
+                // Academy Admins (e.g. self-registered ACAD-* accounts), Super Admins,
+                // and direct admin accounts do not have a cst_staff HR row.
+                const isAdminAccount =
+                    /^ACAD-/i.test(appointment_no) ||
+                    /admin/i.test(String(user_type || "")) ||
+                    /admin/i.test(String(existingUser.user_type || ""));
+
+                const isUnchangedAppointment =
+                    String(existingUser.appointment_no || "").trim() === appointment_no;
+
+                if (!isAdminAccount && !isUnchangedAppointment) {
+
+                    return NextResponse.json(
+                        {
+                            success: false,
+                            message:
+                                "Staff record not found"
+                        },
+                        {
+                            status: 404
+                        }
+                    );
+
+                }
 
             }
 
@@ -771,7 +804,7 @@ export async function PUT(request, { params }) {
             // No spaces
             // -------------------------------------------------
 
-            imageName =
+            const fileName =
                 `${Date.now()}-${Math.round(
                     Math.random() * 1000000
                 )}${extension.toLowerCase()}`;
@@ -780,7 +813,7 @@ export async function PUT(request, { params }) {
             newUploadedFilePath =
                 path.join(
                     uploadDir,
-                    imageName
+                    fileName
                 );
 
 
@@ -800,6 +833,8 @@ export async function PUT(request, { params }) {
                 newUploadedFilePath,
                 buffer
             );
+
+            imageName = `/images/uploads/users/${fileName}`;
 
         }
 
@@ -1004,40 +1039,56 @@ export async function PUT(request, { params }) {
             // =================================================
 
             // -------------------------------------------------
-            // UPDATE STAFF
+            // UPDATE STAFF (only when a cst_staff record exists)
             // -------------------------------------------------
 
-            const [staffUpdate] =
-                await connection.query(
-                    `
-                    UPDATE cst_staff
-                    SET user_id = ?
-                    WHERE appointment_no = ?
-                    AND is_deleted = 0
-                    `,
-                    [
-                        userId,
-                        appointment_no
-                    ]
-                );
+            if (hasStaffRecord) {
+
+                const [staffUpdate] =
+                    await connection.query(
+                        `
+                        UPDATE cst_staff
+                        SET user_id = ?
+                        WHERE appointment_no = ?
+                        AND is_deleted = 0
+                        `,
+                        [
+                            userId,
+                            appointment_no
+                        ]
+                    );
 
 
-            if (
-                staffUpdate.affectedRows === 0
-            ) {
+                if (
+                    staffUpdate.affectedRows === 0
+                ) {
 
-                throw new Error(
-                    "Staff user mapping failed"
-                );
+                    throw new Error(
+                        "Staff user mapping failed"
+                    );
+
+                }
 
             }
 
 
             // -------------------------------------------------
-            // UPDATE USER BRANCH
+            // UPDATE USER BRANCH (only when cst_user_branches rows exist)
             // -------------------------------------------------
 
-            const [branchUpdate] =
+            const [existingUserBranches] =
+                await connection.query(
+                    `
+                    SELECT id
+                    FROM cst_user_branches
+                    WHERE appointment_no = ?
+                    LIMIT 1
+                    `,
+                    [appointment_no]
+                );
+
+            if (existingUserBranches.length > 0) {
+
                 await connection.query(
                     `
                     UPDATE cst_user_branches
@@ -1048,15 +1099,6 @@ export async function PUT(request, { params }) {
                         userId,
                         appointment_no
                     ]
-                );
-
-
-            if (
-                branchUpdate.affectedRows === 0
-            ) {
-
-                throw new Error(
-                    "User branch mapping failed"
                 );
 
             }
@@ -1071,16 +1113,44 @@ export async function PUT(request, { params }) {
             const trimmedUserType = String(user_type || "").trim();
             const baseUserType = trimmedUserType.replace(/\s*\([^)]*\)/g, "").trim();
             const isNum = /^\d+$/.test(trimmedUserType);
-            const [matchedRoles] = await connection.query(
-                `SELECT id FROM cst_roles 
-                 WHERE role_name = ? 
-                    OR LOWER(role_name) = LOWER(?) 
-                    OR id = ? 
-                    OR LOWER(role_name) LIKE LOWER(?) 
-                 ORDER BY (role_name = ?) DESC, (LOWER(role_name) = LOWER(?)) DESC 
-                 LIMIT 1`,
-                [trimmedUserType, trimmedUserType, isNum ? Number(trimmedUserType) : -1, `%${baseUserType}%`, trimmedUserType, trimmedUserType]
-            );
+            const roleSql = academy_id
+                ? `SELECT id FROM cst_roles
+                   WHERE (academy_id = ? OR academy_id IS NULL)
+                     AND (
+                         role_name = ?
+                         OR LOWER(role_name) = LOWER(?)
+                         OR id = ?
+                         OR LOWER(role_name) LIKE LOWER(?)
+                     )
+                   ORDER BY (role_name = ?) DESC, (LOWER(role_name) = LOWER(?)) DESC, (academy_id = ?) DESC
+                   LIMIT 1`
+                : `SELECT id FROM cst_roles
+                   WHERE role_name = ?
+                      OR LOWER(role_name) = LOWER(?)
+                      OR id = ?
+                      OR LOWER(role_name) LIKE LOWER(?)
+                   ORDER BY (role_name = ?) DESC, (LOWER(role_name) = LOWER(?)) DESC
+                   LIMIT 1`;
+            const roleParams = academy_id
+                ? [
+                      Number(academy_id),
+                      trimmedUserType,
+                      trimmedUserType,
+                      isNum ? Number(trimmedUserType) : -1,
+                      `%${baseUserType}%`,
+                      trimmedUserType,
+                      trimmedUserType,
+                      Number(academy_id),
+                  ]
+                : [
+                      trimmedUserType,
+                      trimmedUserType,
+                      isNum ? Number(trimmedUserType) : -1,
+                      `%${baseUserType}%`,
+                      trimmedUserType,
+                      trimmedUserType,
+                  ];
+            const [matchedRoles] = await connection.query(roleSql, roleParams);
             if (matchedRoles.length > 0) {
                 const roleId = matchedRoles[0].id;
                 await connection.query(`DELETE FROM cst_user_roles WHERE user_id = ?`, [userId]);
@@ -1170,7 +1240,7 @@ export async function PUT(request, { params }) {
 
                     profile_image:
                         imageName
-                            ? `/images/uploads/users/${imageName}`
+                            ? (imageName.startsWith("/") ? imageName : `/images/uploads/users/${imageName}`)
                             : null
                 }
             },

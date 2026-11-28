@@ -81,7 +81,12 @@ export async function GET(request) {
 
         const { user: authUser } = await getAuthenticatedUser(request);
 
-        if (authUser) {
+        const isPublicScope =
+            searchParams.get("scope") === "all" ||
+            searchParams.get("scope") === "public" ||
+            searchParams.get("public") === "true";
+
+        if (authUser && !isPublicScope) {
             if (authUser.isBranchAdmin && authUser.branch_id) {
                 // Branch Admin: strictly their assigned branch
                 where += ` AND b.id = ? AND b.academy_id = ? `;
@@ -102,7 +107,7 @@ export async function GET(request) {
                 } else {
                     where += ` AND 1 = 0 `;
                 }
-            } else if (academyId) {
+            } else if (academyId && academyId !== "all") {
                 const academyIdNumber = Number(academyId);
                 if (!Number.isInteger(academyIdNumber) || academyIdNumber <= 0) {
                     return NextResponse.json(
@@ -119,7 +124,7 @@ export async function GET(request) {
         } else {
             // Public website access: list active, non-deleted branches
             where += ` AND b.status = 1`;
-            if (academyId) {
+            if (academyId && academyId !== "all") {
                 const academyIdNumber = Number(academyId);
                 if (Number.isInteger(academyIdNumber) && academyIdNumber > 0) {
                     where += ` AND b.academy_id = ? `;

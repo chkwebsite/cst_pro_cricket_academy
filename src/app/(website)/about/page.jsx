@@ -1,29 +1,92 @@
 import Link from "next/link";
 import PageHeader from "../components/layout/PageHeader";
-import CtaSection from "../components/home/CtaSection";
+import {
+  Building2,
+  Users,
+  CreditCard,
+  Calendar,
+  ShieldCheck,
+  Layers,
+  Trophy,
+  Activity,
+  CheckCircle2,
+  Zap,
+  BarChart3,
+  Lock,
+  ArrowRight,
+  Sparkles,
+  Server,
+  Clock,
+  UserCheck,
+} from "lucide-react";
 
 export const metadata = {
-  title: "About Us | CST Cricket Academy",
+  title: "About Us | CST Sports Academy Management System",
   description:
-    "Discover the vision, journey, and facilities of CST Cricket Academy. Dedicated to nurturing grassroots talent into professional cricketers with world-class facilities and expert mentorship.",
+    "Learn about CST Sports — India's premier cloud-based Sports Academy Management SaaS Platform. Empowering cricket academies, clubs, coaches, and administrators with multi-tenant architecture, automated fee matrices, and real-time operations.",
 };
 
-const COACHES = [
-  { name: "Rajneesh Kumar", role: "Batting Coach", img: "/assets/img/about-2.jpg" },
-  { name: "Deepak Walia", role: "Batting & Fitness Coach", img: "/assets/img/about-3.jpg" },
+const MODULE_PILLARS = [
+  {
+    icon: Users,
+    title: "Player & Admission Lifecycle",
+    desc: "Complete digital student enrollment, official admission numbers, age-group categorization, parent contact records, and read-only official profiles.",
+  },
+  {
+    icon: Calendar,
+    title: "Batch & Attendance Engine",
+    desc: "Real-time batch capacity controls, morning/evening slot scheduling, coach assignments, and quick daily digital roll-call attendance.",
+  },
+  {
+    icon: CreditCard,
+    title: "12-Month Fee Collection Matrix",
+    desc: "End-to-end fee tracking across months with clear paid, partial, and overdue statuses, automated digital receipts, and cash/UPI reconciliations.",
+  },
+  {
+    icon: Trophy,
+    title: "Ground Booking & Scorecards",
+    desc: "Instant turf pitch slot reservation with automated conflict resolution, tournament bracket tracking, and live match batting/bowling scorecards.",
+  },
+];
+
+const STAKEHOLDER_ROLES = [
+  {
+    role: "Academy Admin & Directors",
+    tagline: "Total Governance & Multi-Branch Oversight",
+    desc: "Oversee all academy branches, monitor daily fee collections, manage staff and coaches, track grounds, and configure organizational master data.",
+    features: ["Branch & Ground Management", "12-Month Financial Matrix", "Staff & Coach Allocations", "Academy SaaS Subscriptions"],
+  },
+  {
+    role: "Coaches & Fitness Trainers",
+    tagline: "Batch Rosters & Player Development",
+    desc: "Access dedicated coach workspaces to review enrolled players, mark batch attendance, organize 1:1 training drills, and monitor players with fee dues.",
+    features: ["Assigned Batch Rosters", "Daily Attendance Marking", "1:1 Training Schedules", "Player Dues Insights"],
+  },
+  {
+    role: "Accounts & Financial Staff",
+    tagline: "Seamless Payment Operations",
+    desc: "Generate instant PDF receipts, record multi-mode fee payments (Cash, UPI, NEFT, Cheque), monitor collection trends, and audit outstanding dues.",
+    features: ["Digital Fee Invoices", "Multi-Mode Payment Logging", "Monthly Collection Matrices", "Audit Trails & History"],
+  },
+  {
+    role: "Players & Parents",
+    tagline: "Dedicated Player Dashboard",
+    desc: "Cadets and parents get dedicated, mobile-friendly portals to view enrolled batches, verify attendance records, check match fixtures, and review fee receipts.",
+    features: ["Personal Attendance Record", "Match & Fixture Scorecards", "Official Digital Receipts", "Primary Academy Details"],
+  },
 ];
 
 export default function AboutPage() {
   return (
     <>
       <PageHeader
-        title="About CST Cricket Academy"
-        eyebrow="The Academy"
+        title="About CST Sports Platform"
+        eyebrow="The SaaS Academy Management Cloud"
         breadcrumbs={[{ label: "Home", href: "/" }]}
         current="About Us"
       />
 
-      {/* Our Story */}
+      {/* Our Story / Platform Origin */}
       <section className="section">
         <div className="container split">
           <div
@@ -33,44 +96,51 @@ export default function AboutPage() {
           >
             <img
               src="/assets/img/about-1.jpg"
-              alt="Players training on the CST Cricket Academy ground"
+              alt="CST Sports Academy Management System in action"
               loading="lazy"
               width="1000"
               height="670"
             />
           </div>
           <div className="prose" data-reveal="right">
-            <span className="eyebrow">Our Story</span>
+            <span className="eyebrow">Our Vision &amp; Platform</span>
             <h2 className="title">
-              25+ YEARS OF <em>CRAFTING CRICKETERS</em>
+              THE OPERATING SYSTEM FOR <em>MODERN SPORTS ACADEMIES</em>
             </h2>
             <p>
-              CST Cricket Academy blends traditional technique with modern sports science. From first grip to first-class ambition, every player follows a clear development pathway with regular assessments and personal feedback.
+              Traditional cricket academies and sports clubs have long struggled with paper admission registers, manual cash diaries, untracked monthly fee dues, and conflicting ground bookings.
             </p>
             <p>
-              Founded with the belief that champions are built through discipline, technique, and high-quality coaching, our academy has trained more than 1,150 players across Gurugram and Delhi NCR. Our alumni represent state teams, university squads, and top-tier clubs across India.
+              <strong>CST Sports</strong> was engineered to solve this challenge. Built as an enterprise-grade, cloud-native Sports Academy Management SaaS Platform, it unifies admissions, coaching batches, financial collections, ground scheduling, and tournament scoring into one intuitive, secure workspace.
+            </p>
+            <p>
+              Whether operating a single coaching facility or managing multi-city branch networks, CST Sports provides academy owners, coaches, and administrators with the tools to run professional, scalable, and data-driven sports organizations.
             </p>
           </div>
         </div>
       </section>
 
-      {/* Technique & Coaching Spotlight */}
+      {/* Architectural Capabilities Spotlight */}
       <section className="section" style={{ paddingTop: 0 }}>
         <div className="container grid grid--2">
           <figure className="card" style={{ margin: 0, overflow: "hidden" }} data-reveal>
             <div className="media ratio-43">
               <img
                 src="/assets/img/about-2.jpg"
-                alt="Coach correcting a batter's stance at the stumps"
+                alt="Structured batch coaching and player progress monitoring"
                 loading="lazy"
                 width="1000"
                 height="746"
               />
             </div>
-            <figcaption style={{ padding: "20px 24px" }}>
-              <b>Technique, up close</b>
-              <p style={{ color: "var(--muted)", fontSize: "14px", marginTop: "4px" }}>
-                Hands-on correction of stance, bat flow, and grip by certified coaches.
+            <figcaption style={{ padding: "24px 28px" }}>
+              <div className="d-flex align-items-center gap-2 mb-2 text-primary fw-bold small">
+                <Building2 size={16} />
+                <span>Multi-Tenant Architecture</span>
+              </div>
+              <b style={{ fontSize: "1.15rem" }}>Multi-Branch Data Isolation</b>
+              <p style={{ color: "var(--muted)", fontSize: "14px", marginTop: "8px", lineHeight: "1.6" }}>
+                Strict tenant isolation guarantees that each academy and branch operates with complete data confidentiality. Branch admins manage local operations, while academy directors maintain centralized control.
               </p>
             </figcaption>
           </figure>
@@ -79,148 +149,190 @@ export default function AboutPage() {
             <div className="media ratio-43">
               <img
                 src="/assets/img/about-3.jpg"
-                alt="Coach guiding a young batter in the nets"
+                alt="Coach guiding young cricketer with performance metrics"
                 loading="lazy"
                 width="1000"
                 height="746"
               />
             </div>
-            <figcaption style={{ padding: "20px 24px" }}>
-              <b>One-on-one coaching</b>
-              <p style={{ color: "var(--muted)", fontSize: "14px", marginTop: "4px" }}>
-                Personal feedback, video swing breakdown, and match-style net simulations.
+            <figcaption style={{ padding: "24px 28px" }}>
+              <div className="d-flex align-items-center gap-2 mb-2 text-danger fw-bold small">
+                <CreditCard size={16} />
+                <span>Smart Financial Intelligence</span>
+              </div>
+              <b style={{ fontSize: "1.15rem" }}>12-Month Program Fee Matrix</b>
+              <p style={{ color: "var(--muted)", fontSize: "14px", marginTop: "8px", lineHeight: "1.6" }}>
+                Say goodbye to missed dues. Our real-time matrix visualizes paid, partial, and overdue fees for every student month-by-month, complete with instant PDF receipts and automated collection logging.
               </p>
             </figcaption>
           </figure>
         </div>
       </section>
 
-      {/* Facilities Section */}
-      <section className="section section--cream" id="facilities">
+      {/* Platform Pillars / Core Modules */}
+      <section className="section section--cream" id="modules">
         <div className="container">
           <div className="section-head" data-reveal>
-            <span className="eyebrow">Facilities &amp; Campus</span>
+            <span className="eyebrow">Platform Capabilities</span>
             <h2 className="title">
-              WORLD-CLASS <em>FACILITIES</em>
+              BUILT FOR <em>ACADEMY EXCELLENCE</em>
             </h2>
+            <p className="lead text-muted" style={{ maxWidth: "680px", margin: "0 auto" }}>
+              Everything your coaching academy, club, or sports institution needs to run smoothly every single day.
+            </p>
           </div>
           <div className="grid grid--4">
-            <div className="feature" data-reveal style={{ "--d": 0 }}>
-              <div className="feature__icon">
-                <svg viewBox="0 0 24 24">
-                  <rect x="3" y="3" width="18" height="18" rx="2" />
-                  <path d="M3 12h18" />
-                </svg>
-              </div>
-              <h3>Turf Wickets</h3>
-              <p>Natural match-quality curated turf pitches with genuine bounce and seam movement.</p>
-            </div>
-            <div className="feature" data-reveal style={{ "--d": 1 }}>
-              <div className="feature__icon">
-                <svg viewBox="0 0 24 24">
-                  <path d="M4 4v16M20 4v16M4 8h16M4 14h16" />
-                </svg>
-              </div>
-              <h3>Practice Nets</h3>
-              <p>Dedicated astro, concrete, and grass nets for intense batting and bowling drills.</p>
-            </div>
-            <div className="feature" data-reveal style={{ "--d": 2 }}>
-              <div className="feature__icon">
-                <svg viewBox="0 0 24 24">
-                  <circle cx="12" cy="12" r="9" />
-                  <path d="M12 7v5l3 2" />
-                </svg>
-              </div>
-              <h3>Bowling Machines</h3>
-              <p>Dual-wheel automated speed machines up to 150 km/h with swing and spin variations.</p>
-            </div>
-            <div className="feature" data-reveal style={{ "--d": 3 }}>
-              <div className="feature__icon">
-                <svg viewBox="0 0 24 24">
-                  <path d="M12 3v3M5 6l2 2M19 6l-2 2M12 22V10" />
-                </svg>
-              </div>
-              <h3>Floodlights</h3>
-              <p>High-intensity 800-lux LED masts enabling evening and post-work cricket matches.</p>
-            </div>
+            {MODULE_PILLARS.map((m, idx) => {
+              const IconComp = m.icon;
+              return (
+                <div className="feature" data-reveal style={{ "--d": idx }} key={idx}>
+                  <div className="feature__icon" style={{ display: "flex", alignItems: "center", justifyContent: "center" }}>
+                    <IconComp size={24} />
+                  </div>
+                  <h3>{m.title}</h3>
+                  <p>{m.desc}</p>
+                </div>
+              );
+            })}
           </div>
         </div>
       </section>
 
-      {/* Coaches Section */}
-      <section className="section section--dark" id="coaches">
+      {/* Multi-Role Stakeholder Workspaces */}
+      <section className="section section--dark" id="roles">
         <div className="container">
           <div className="section-head" data-reveal>
-            <span className="eyebrow">Coach Profiles</span>
+            <span className="eyebrow">Dedicated Experiences</span>
             <h2 className="title">
-              LEARN FROM THE <em>BEST</em>
+              DESIGNED FOR <em>EVERY STAKEHOLDER</em>
             </h2>
+            <p className="lead text-white-50" style={{ maxWidth: "680px", margin: "0 auto" }}>
+              Customized role-based interfaces with precise permissions for administrators, coaches, accountants, and cadets.
+            </p>
           </div>
+
           <div className="grid grid--2">
-            {COACHES.map((coach, idx) => (
-              <article className="coach" data-reveal style={{ "--d": idx }} key={idx}>
-                <div className="media">
-                  <img
-                    src={coach.img}
-                    alt={coach.name}
-                    loading="lazy"
-                    width="800"
-                    height="600"
-                  />
+            {STAKEHOLDER_ROLES.map((st, idx) => (
+              <div
+                key={idx}
+                className="card p-4 p-md-5 rounded-4 border-0 d-flex flex-column justify-content-between"
+                style={{ background: "rgba(255, 255, 255, 0.05)", border: "1px solid rgba(255, 255, 255, 0.12)" }}
+                data-reveal
+                style={{ "--d": idx }}
+              >
+                <div>
+                  <div className="d-flex align-items-center justify-content-between mb-3">
+                    <span
+                      className="badge px-3 py-1.5 rounded-pill"
+                      style={{
+                        background: "rgba(0, 188, 212, 0.15)",
+                        color: "#00bcd4",
+                        fontSize: "0.75rem",
+                        fontWeight: 700,
+                        letterSpacing: "0.06em",
+                      }}
+                    >
+                      {st.role}
+                    </span>
+                    <span className="text-white-50 font-monospace small">0{idx + 1}</span>
+                  </div>
+                  <h3 className="fw-bold text-white mb-2" style={{ fontSize: "1.3rem" }}>
+                    {st.tagline}
+                  </h3>
+                  <p className="text-white-50 mb-4" style={{ fontSize: "0.9rem", lineHeight: 1.6 }}>
+                    {st.desc}
+                  </p>
                 </div>
-                <span className="coach__no">0{idx + 1}</span>
-                <div className="coach__info">
-                  <small>{coach.role}</small>
-                  <h3>{coach.name}</h3>
-                  <Link className="btn btn--red btn--sm" href="/coaches">
-                    View Profile
-                  </Link>
+
+                <div className="pt-3 border-top border-white-50">
+                  <span className="text-uppercase small fw-bold text-white-50 d-block mb-2" style={{ fontSize: "0.7rem", letterSpacing: "0.08em" }}>
+                    Key Modules
+                  </span>
+                  <div className="row g-2">
+                    {st.features.map((f, i) => (
+                      <div key={i} className="col-6 d-flex align-items-center gap-1.5 text-white-50 small" style={{ fontSize: "0.78rem" }}>
+                        <CheckCircle2 size={13} style={{ color: "#00bcd4", flexShrink: 0 }} />
+                        <span className="text-truncate">{f}</span>
+                      </div>
+                    ))}
+                  </div>
                 </div>
-              </article>
+              </div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* Hall of Fame Section */}
-      <section className="section" id="hall">
+      {/* Enterprise Security & Cloud Guarantees */}
+      <section className="section" id="security">
         <div className="container">
           <div className="section-head" data-reveal>
-            <span className="eyebrow">Hall of Fame</span>
+            <span className="eyebrow">Cloud Infrastructure</span>
             <h2 className="title">
-              OUR <em>ACHIEVERS</em>
+              ENTERPRISE <em>RELIABILITY &amp; TRUST</em>
             </h2>
             <p className="lead">
-              Celebrating academy cadets who have excelled in district, state, and national tournaments.
+              Rest easy knowing your academy&apos;s data, financial records, and student rosters are protected by modern cloud engineering.
             </p>
           </div>
+
           <div className="grid grid--3">
-            <div className="card feature" data-reveal style={{ "--d": 0, background: "#fff" }}>
-              <div className="feature__icon">
-                <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="7"/><path d="M8.21 13.89L7 23l5-3 5 3-1.21-9.12"/></svg>
+            <div className="card feature" data-reveal style={{ "--d": 0, background: "#fff", padding: "32px 24px" }}>
+              <div className="feature__icon" style={{ display: "flex", alignItems: "center", justifyContent: "center" }}>
+                <Server size={24} />
               </div>
-              <h3>State U-19 Championship</h3>
-              <p>Gold medal winners in the State Inter-Club Championship 2025.</p>
+              <h3>99.9% Cloud Uptime</h3>
+              <p>Reliable cloud infrastructure with automated database backups, 256-bit SSL encryption, and high availability.</p>
             </div>
-            <div className="card feature" data-reveal style={{ "--d": 1, background: "#fff" }}>
-              <div className="feature__icon">
-                <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="7"/><path d="M8.21 13.89L7 23l5-3 5 3-1.21-9.12"/></svg>
+
+            <div className="card feature" data-reveal style={{ "--d": 1, background: "#fff", padding: "32px 24px" }}>
+              <div className="feature__icon" style={{ display: "flex", alignItems: "center", justifyContent: "center" }}>
+                <Clock size={24} />
               </div>
-              <h3>District Cricket League</h3>
-              <p>Champions of District Junior League across U-14 and U-16 divisions.</p>
+              <h3>5-Day Grace Period</h3>
+              <p>Built-in expiration safeguards ensuring your daily academy sessions and pitch bookings proceed smoothly without sudden cut-offs.</p>
             </div>
-            <div className="card feature" data-reveal style={{ "--d": 2, background: "#fff" }}>
-              <div className="feature__icon">
-                <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="7"/><path d="M8.21 13.89L7 23l5-3 5 3-1.21-9.12"/></svg>
+
+            <div className="card feature" data-reveal style={{ "--d": 2, background: "#fff", padding: "32px 24px" }}>
+              <div className="feature__icon" style={{ display: "flex", alignItems: "center", justifyContent: "center" }}>
+                <Zap size={24} />
               </div>
-              <h3>Ranji Trophy Selections</h3>
-              <p>3 academy alumni represented state senior squads in Ranji &amp; Vijay Hazare Trophy.</p>
+              <h3>Zero Hardware Overhead</h3>
+              <p>100% web &amp; mobile responsive cloud application. Access your academy from any desktop, laptop, tablet, or smartphone without installations.</p>
             </div>
           </div>
         </div>
       </section>
 
-      <CtaSection />
+      {/* Call to Action: Subscription Plans & Demo */}
+      <section className="section" style={{ background: "linear-gradient(135deg, #062f38 0%, #0a4a55 100%)", color: "#ffffff", padding: "75px 0" }}>
+        <div className="container text-center" data-reveal="zoom">
+          <div className="d-inline-flex p-3 rounded-circle bg-white text-primary mb-3 shadow">
+            <Sparkles size={28} />
+          </div>
+          <h2 className="display-6 fw-bold text-white mb-2">
+            Ready to Digitize Your Sports Academy?
+          </h2>
+          <p className="text-white-50 mb-4" style={{ maxWidth: "620px", margin: "0 auto", fontSize: "1.05rem" }}>
+            Join forward-thinking sports academies across India. Pick a flexible SaaS subscription plan or speak with our platform onboarding team today.
+          </p>
+          <div className="d-flex flex-wrap gap-3 justify-content-center">
+            <Link
+              href="/price"
+              className="btn btn-light fw-bold px-4 py-2.5 rounded-pill shadow-sm d-inline-flex align-items-center gap-2 text-dark"
+            >
+              <span>View SaaS Plans &amp; Pricing</span>
+              <ArrowRight size={16} />
+            </Link>
+            <Link
+              href="/contact"
+              className="btn btn-outline-light fw-bold px-4 py-2.5 rounded-pill d-inline-flex align-items-center gap-2"
+            >
+              <span>Schedule Live Demo</span>
+            </Link>
+          </div>
+        </div>
+      </section>
     </>
   );
 }

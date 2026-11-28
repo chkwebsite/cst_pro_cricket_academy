@@ -87,10 +87,15 @@ export default function UserForm({ id = null, redirectPath = "/next_panel/users"
                     email: data.email || "",
                     phone: data.phone || "",
                     password: "",
-                    user_type: data.user_type || "",
+                    user_type: data.role_name || data.user_type || "",
                     status: data.status ?? 1,
                 });
-                setExistingImageUrl(data.profile_image || null);
+                const rawImg = data.profile_image || null;
+                setExistingImageUrl(
+                    rawImg && !rawImg.startsWith("/") && !rawImg.startsWith("http")
+                        ? `/images/uploads/users/${rawImg}`
+                        : rawImg
+                );
             } catch (error) {
                 setError(error.message);
             } finally {
