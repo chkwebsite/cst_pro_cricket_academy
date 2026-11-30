@@ -144,6 +144,8 @@ export default function FeeStatusPage() {
     const [search, setSearch] = useState(""); // client-side only
     const [feeType, setFeeType] = useState("");
     const [status, setStatus] = useState("");
+    const [matchId, setMatchId] = useState("");
+    const [matches, setMatches] = useState([]);
     const [batchId, setBatchId] = useState("");
     const [batches, setBatches] = useState([]);
     const [academyId, setAcademyId] = useState("");
@@ -209,6 +211,33 @@ export default function FeeStatusPage() {
         })();
     }, [hasSessionUser]);
 
+    // Matches (scoped by selected academy when applicable)
+    useEffect(() => {
+        if (!hasSessionUser) return;
+        let cancelled = false;
+        (async () => {
+            try {
+                const params = new URLSearchParams();
+                if (effectiveAcademyId) params.set("academy_id", effectiveAcademyId);
+                const query = params.toString();
+                const res = await fetch(`/api/matches${query ? `?${query}` : ""}`);
+                const json = await res.json();
+                if (!cancelled && res.ok && json.success) {
+                    const list = Array.isArray(json.data) ? json.data : [];
+                    setMatches(list);
+                    setMatchId((prev) =>
+                        prev && !list.some((m) => String(m.id) === String(prev)) ? "" : prev
+                    );
+                }
+            } catch {
+                /* filter just stays empty */
+            }
+        })();
+        return () => {
+            cancelled = true;
+        };
+    }, [hasSessionUser, effectiveAcademyId]);
+
     useEffect(() => {
         if (!hasSessionUser) return;
 
@@ -221,6 +250,7 @@ export default function FeeStatusPage() {
                 if (effectiveAcademyId) params.set("academy_id", effectiveAcademyId);
                 if (feeType) params.set("fee_type", feeType);
                 if (status) params.set("status", status);
+                if (matchId) params.set("match_id", matchId);
                 if (batchId) params.set("batch_id", batchId);
                 if (isPlayer) {
                     params.set("exclude_team_fees", "true");
@@ -248,7 +278,7 @@ export default function FeeStatusPage() {
             clearTimeout(timer);
             controller.abort();
         };
-    }, [hasSessionUser, effectiveAcademyId, feeType, status, batchId, isPlayer, user?.id, refreshIndex]);
+    }, [hasSessionUser, effectiveAcademyId, feeType, status, matchId, batchId, isPlayer, user?.id, refreshIndex]);
 
     // The API has no text search, so this filters the loaded rows
     const needle = search.trim().toLowerCase();
@@ -299,6 +329,7 @@ export default function FeeStatusPage() {
         setSearch("");
         setFeeType("");
         setStatus("");
+        setMatchId("");
         setBatchId("");
         setAcademyId("");
     };
@@ -364,7 +395,19 @@ export default function FeeStatusPage() {
                             <input type="text" className="form-control" placeholder="Payer, tournament, match" value={search} onChange={(e) => setSearch(e.target.value)} />
                         </div>
 
-                        <select className="form-select" value={feeType} onChange={(e) => { setFeeType(e.target.value); setPage(1); }} style={{ maxWidth: "200px" }}>
+                        <select
+                            className="form-select"
+                            value={feeType}
+                            onChange={(e) => {
+                                const val = e.target.value;
+                                setFeeType(val);
+                                if (val === "Program Fee") {
+                                    setMatchId("");
+                                }
+                                setPage(1);
+                            }}
+                            style={{ maxWidth: "200px" }}
+                        >
                             <option value="">Choose Fee Type</option>
                             {availableFeeTypes.map((t) => (
                                 <option key={t} value={t}>{t}</option>
@@ -376,6 +419,34 @@ export default function FeeStatusPage() {
                             {FEE_STATUSES.map((s) => (
                                 <option key={s} value={s}>{s}</option>
                             ))}
+                        </select>
+
+                        <select
+                            className="form-select"
+                            value={matchId}
+                            onChange={(e) => {
+                                const val = e.target.value;
+                                setMatchId(val);
+                                if (val && feeType === "Program Fee") {
+                                    setFeeType("");
+                                }
+                                setPage(1);
+                            }}
+                            style={{ maxWidth: "280px" }}
+                        >
+                            <option value="">All Matches</option>
+                            {matches.map((m) => {
+                                const teamsLabel = [m.team_a_name, m.team_b_name].filter(Boolean).join(" vs ");
+                                const dateLabel = m.match_date ? ` (${formatDate(m.match_date)})` : "";
+                                const optionLabel = [m.match_no || `Match #${m.id}`, teamsLabel]
+                                    .filter(Boolean)
+                                    .join(" · ");
+                                return (
+                                    <option key={m.id} value={m.id}>
+                                        {optionLabel}{dateLabel}
+                                    </option>
+                                );
+                            })}
                         </select>
 
                         <select

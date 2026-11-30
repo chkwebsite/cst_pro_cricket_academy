@@ -40,8 +40,8 @@ export default function Header({ onToggleSidebar, isMobileOpen = false }) {
         userRole.toLowerCase().includes("super")
     );
     const academyTitle = isSuperAdmin
-        ? "CST Pro Cricket Academy"
-        : (user?.academy_name || "CST Pro Cricket Academy");
+        ? "SCT SPORTS"
+        : (user?.academy_name || "SCT SPORTS");
     const portalTagTitle = isSuperAdmin
         ? "Super Admin Portal"
         : (user?.branch_name ? `${user.branch_name} • Management Panel` : "Management Panel");

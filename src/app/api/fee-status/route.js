@@ -369,6 +369,9 @@ export async function GET(request) {
                 if (field === "user_id") {
                     conditions.push("(fs.user_id = ? OR ttp.user_id = ? OR mp.user_id = ?)");
                     values.push(Number(value), Number(value), Number(value));
+                } else if (field === "match_id") {
+                    conditions.push("(fs.match_id = ? OR mp.match_id = ?)");
+                    values.push(Number(value), Number(value));
                 } else if (field === "academy_id" || field === "branch_id") {
                     // Already handled above
                 } else {
@@ -521,9 +524,22 @@ export async function GET(request) {
             rows = fsRows;
         }
 
-        // Query cst_player_program_fees if fee_type is empty or "Program Fee"
+        // Query cst_player_program_fees only when not filtering by match/tournament/ground-booking
+        const hasSpecificEntityFilter = [
+            "tournament_id",
+            "tournament_team_id",
+            "tournament_team_player_id",
+            "match_id",
+            "match_team_id",
+            "match_player_id",
+            "ground_booking_id",
+        ].some((field) => {
+            const val = searchParams.get(field);
+            return val !== null && val !== "";
+        });
+
         let ppfRows = [];
-        if (!feeType || feeType === "Program Fee") {
+        if ((!feeType || feeType === "Program Fee") && !hasSpecificEntityFilter) {
             const ppfConditions = ["up.is_deleted = 0", "ap.is_deleted = 0", "p.is_deleted = 0"];
             const ppfValues = [];
 
