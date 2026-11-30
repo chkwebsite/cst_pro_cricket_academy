@@ -1,6 +1,6 @@
 export const metadata = {
-  title: "My Profile & Account Settings | CST Cricket Academy",
-  description: "Manage your CST Cricket Academy member profile, contact info, and security settings.",
+  title: "My Profile & Account Settings",
+  description: "Manage your CST Cricket Academy MIS member profile, contact info, and account security settings.",
   robots: {
     index: false,
     follow: false,

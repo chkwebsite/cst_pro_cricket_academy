@@ -52,12 +52,19 @@ async function saveProgramImage(file) {
 // GET ALL PROGRAMS
 // =====================================================
 export async function GET(request) {
-    const { user: authUser } = await getAuthenticatedUser(request);
-
-    const connection = await pool.getConnection();
+    let connection = null;
 
     try {
         const { searchParams } = new URL(request.url);
+
+        const isPublicScope =
+            searchParams.get("scope") === "all" ||
+            searchParams.get("scope") === "public" ||
+            searchParams.get("public") === "true";
+
+        const authUser = isPublicScope ? null : (await getAuthenticatedUser(request)).user;
+
+        connection = await pool.getConnection();
 
         const academy_id = searchParams.get("academy_id");
         const branch_id = searchParams.get("branch_id");
@@ -101,11 +108,6 @@ export async function GET(request) {
         `;
 
         const values = [];
-
-        const isPublicScope =
-            searchParams.get("scope") === "all" ||
-            searchParams.get("scope") === "public" ||
-            searchParams.get("public") === "true";
 
         // Tenant Isolation
         if (authUser && !isPublicScope) {
@@ -186,7 +188,7 @@ export async function GET(request) {
         }, { status: 500 });
 
     } finally {
-        connection.release();
+        if (connection) connection.release();
     }
 }
 
@@ -577,6 +579,6 @@ export async function POST(request) {
         }, { status: 500 });
 
     } finally {
-        connection.release();
+        if (connection) connection.release();
     }
 }

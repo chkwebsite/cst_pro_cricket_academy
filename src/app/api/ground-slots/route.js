@@ -4,11 +4,17 @@ import { getAuthenticatedUser } from "@/app/components/lib/tenant-isolation.js";
 
 
 export async function GET(request) {
-    const connection = await pool.getConnection();
+    let connection = null;
 
     try {
-        const { user: authUser } = await getAuthenticatedUser(request);
         const { searchParams } = new URL(request.url);
+        const isPublicScope =
+            searchParams.get("scope") === "all" ||
+            searchParams.get("scope") === "public" ||
+            searchParams.get("public") === "true";
+
+        const authUser = isPublicScope ? null : (await getAuthenticatedUser(request)).user;
+        connection = await pool.getConnection();
 
         const ground_id = searchParams.get("ground_id");
         const academy_id = searchParams.get("academy_id");
@@ -62,7 +68,7 @@ export async function GET(request) {
             values.push(Number(ground_id));
         }
 
-        if (authUser) {
+        if (authUser && !isPublicScope) {
             if (authUser.isBranchAdmin && authUser.branch_id) {
                 sql += " AND g.branch_id = ? AND g.academy_id = ?";
                 values.push(authUser.branch_id, authUser.academy_id);
@@ -82,7 +88,7 @@ export async function GET(request) {
         // ACADEMY FILTER
         // =====================================================
 
-        if (!authUser && academy_id !== null && academy_id !== "") {
+        if ((!authUser || isPublicScope) && academy_id !== null && academy_id !== "" && academy_id !== "all") {
 
             if (isNaN(academy_id)) {
                 return NextResponse.json(
@@ -102,7 +108,7 @@ export async function GET(request) {
         // BRANCH FILTER
         // =====================================================
 
-        if (branch_id !== null && branch_id !== "") {
+        if (branch_id !== null && branch_id !== "" && branch_id !== "all") {
 
             if (isNaN(branch_id)) {
                 return NextResponse.json(
@@ -197,7 +203,7 @@ export async function GET(request) {
         );
 
     } finally {
-        connection.release();
+        if (connection) connection.release();
     }
 }
 
@@ -464,6 +470,6 @@ export async function POST(request) {
         );
 
     } finally {
-        connection.release();
+        if (connection) connection.release();
     }
 }

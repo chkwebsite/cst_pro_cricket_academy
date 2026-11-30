@@ -4,9 +4,33 @@ import ProgramsListSection from "../components/programs/ProgramsListSection";
 import CtaSection from "../components/home/CtaSection";
 
 export const metadata = {
-  title: "Coaching Programs | CST Cricket Academy",
+  title: "Coaching Programs, Batches & Fee Structure Management",
   description:
-    "Junior, beginner, residential and camp cricket coaching programs with fees at CST Cricket Academy in Gurugram.",
+    "Explore structured cricket coaching programs, age-group batches, and program fee management powered by CST Cricket Academy MIS — covering beginner, junior, high-performance, and 1-on-1 training.",
+  keywords: [
+    "Cricket Coaching Programs",
+    "Cricket Batch Management",
+    "Cricket Academy Program Fees",
+    "Junior Cricket Training Batches",
+    "Age Group Cricket Programs",
+    "Academy Admission and Batch Software",
+    "1 on 1 Cricket Coaching",
+  ],
+  alternates: {
+    canonical: "/programs",
+  },
+  openGraph: {
+    title: "Coaching Programs, Batches & Fee Structure Management | CST Cricket Academy MIS",
+    description:
+      "Explore cricket coaching programs, age-group batches, and digital program fee tracking managed through CST Sports Cloud MIS.",
+    url: `${process.env.NEXT_PUBLIC_SITE_URL || "https://cstsports.in"}/programs`,
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Coaching Programs & Batch Management | CST Cricket Academy MIS",
+    description:
+      "Structured cricket coaching programs, batch scheduling, and fee management.",
+  },
 };
 
 export default function ProgramsPage() {

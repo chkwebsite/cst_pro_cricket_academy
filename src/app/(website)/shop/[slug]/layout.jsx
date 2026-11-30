@@ -24,7 +24,7 @@ export async function generateMetadata({ params }) {
 
   if (!product) {
     return {
-      title: "Product Not Found | CST Cricket Academy Pro Shop",
+      title: "Product Not Found — Pro Shop",
     };
   }
 
@@ -32,22 +32,28 @@ export async function generateMetadata({ params }) {
   const categoryName = product.category_name || "Cricket Gear";
   const desc = product.description
     ? product.description.replace(/<[^>]*>?/gm, "").slice(0, 160)
-    : `Buy ${productName} online at CST Cricket Academy Pro Shop. Authentic quality cricket equipment.`;
+    : `Buy ${productName} online at CST Cricket Academy MIS Pro Shop. Authentic quality cricket equipment.`;
 
   return {
-    title: `${productName} | CST Cricket Academy Pro Shop`,
+    title: `${productName} — Pro Shop`,
     description: desc,
     keywords: [
       productName,
       categoryName,
       "Buy Cricket Gear Online",
       "Cricket Equipment",
-      "CST Cricket Academy Shop",
+      "CST Cricket Academy MIS Shop",
     ],
     openGraph: {
-      title: `${productName} | CST Cricket Academy Pro Shop`,
+      title: `${productName} | CST Cricket Academy MIS Pro Shop`,
       description: desc,
       images: product.primary_image ? [{ url: product.primary_image }] : [],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: `${productName} | CST Cricket Academy MIS Pro Shop`,
+      description: desc,
+      images: product.primary_image ? [product.primary_image] : [],
     },
   };
 }

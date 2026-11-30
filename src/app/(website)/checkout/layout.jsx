@@ -1,6 +1,6 @@
 export const metadata = {
-  title: "Secure Checkout | CST Cricket Academy Pro Shop",
-  description: "Complete your cricket gear order securely with CST Cricket Academy.",
+  title: "Secure Checkout — Pro Shop",
+  description: "Complete your cricket equipment order securely with CST Cricket Academy MIS.",
   robots: {
     index: false,
     follow: false,

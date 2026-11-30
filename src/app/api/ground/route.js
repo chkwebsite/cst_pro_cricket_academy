@@ -40,6 +40,10 @@ export async function GET(request) {
         const status = searchParams.get("status");
         const academyId = searchParams.get("academy_id")?.trim() || "";
         const branchId = searchParams.get("branch_id")?.trim() || "";
+        const isPublicScope =
+            searchParams.get("scope") === "all" ||
+            searchParams.get("scope") === "public" ||
+            searchParams.get("public") === "true";
 
         let sql = `
             SELECT
@@ -47,6 +51,10 @@ export async function GET(request) {
                 g.academy_id,
                 g.branch_id,
                 a.academy_name,
+                a.academy_code,
+                b.branch_name,
+                b.branch_code,
+                b.city AS branch_city,
                 g.ground_name,
                 g.ground_code,
                 g.contact_person,
@@ -61,6 +69,7 @@ export async function GET(request) {
                 g.updated_at
             FROM cst_ground g
             LEFT JOIN cst_academy a ON a.id = g.academy_id
+            LEFT JOIN cst_branch b ON b.id = g.branch_id
             WHERE g.is_deleted = 0
         `;
 
@@ -97,8 +106,8 @@ export async function GET(request) {
         }
 
         // Academy & Branch role-based scoping
-        const { user: authUser } = await getAuthenticatedUser(request);
-        if (authUser) {
+        const authUser = isPublicScope ? null : (await getAuthenticatedUser(request)).user;
+        if (authUser && !isPublicScope) {
             if (authUser.isUmpire || String(authUser.user_type || "").toLowerCase().includes("umpire")) {
                 let umpireId = authUser.umpire_id;
                 if (!umpireId) {
@@ -155,13 +164,13 @@ export async function GET(request) {
                 }
             }
         } else {
-            // Public website browsing: show only active grounds
-            sql += " AND g.status = 1";
-            if (academyId && !isNaN(academyId)) {
+            // Public website browsing: show only active grounds of active academies/branches
+            sql += " AND g.status = 1 AND (a.id IS NULL OR (a.is_deleted = 0 AND a.status = 1)) AND (b.id IS NULL OR (b.is_deleted = 0 AND b.status = 1))";
+            if (academyId && academyId !== "all" && !isNaN(academyId)) {
                 sql += ` AND g.academy_id = ?`;
-                values.push(academyId);
+                values.push(Number(academyId));
             }
-            if (branchId && Number.isInteger(Number(branchId))) {
+            if (branchId && branchId !== "all" && Number.isInteger(Number(branchId))) {
                 sql += ` AND g.branch_id = ?`;
                 values.push(Number(branchId));
             }

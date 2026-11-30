@@ -18,51 +18,61 @@ import MobileBar from "./components/layout/MobileBar";
 import ScrollRevealInit from "./components/layout/ScrollRevealInit";
 import ScrollProgressBar from "./components/layout/ScrollProgressBar";
 
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://cstsports.in";
+
 export const metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://cstsports.in"),
+  metadataBase: new URL(siteUrl),
+  applicationName: "CST Cricket Academy MIS",
   title: {
-    default: "CST Cricket Academy | Professional Cricket Coaching & Training",
-    template: "%s | CST Cricket Academy",
+    default: "CST Cricket Academy Management System (MIS) | All-in-One Cricket Academy Software",
+    template: "%s | CST Cricket Academy MIS",
   },
   description:
-    "CST Cricket Academy offers professional cricket coaching for all ages with BCCI-certified coaches, natural turf pitches, modern indoor nets, and structured player development programs.",
+    "Register your cricket academy on CST Sports Cloud MIS. Manage players, admissions, 12-month fees, coaches, batches, ground bookings, live matches, and tournaments in one platform.",
   keywords: [
-    "Cricket Academy",
-    "Professional Cricket Coaching",
-    "Cricket Academy Near Me",
-    "Turf Pitch Cricket Booking",
-    "Junior Cricket Academy",
-    "Cricket Batting Coaching",
-    "Fast Bowling Masterclass",
-    "Cricket Ground Rental",
-    "Cricket Tournaments",
-    "Cricket Academy Admission",
+    "Cricket Academy Management System",
+    "Cricket Academy MIS",
+    "Cricket Academy Software",
+    "Sports Academy Management System",
+    "Cricket Academy Registration Online",
+    "Player Management System",
+    "Cricket Match Management Software",
+    "Cricket Tournament Management System",
+    "Cricket Ground Booking Management",
+    "Academy Fee Management Software",
+    "12 Month Fee Collection Matrix",
+    "Cricket Batch and Attendance Management",
+    "Multi Branch Cricket Academy SaaS",
+    "Live Cricket Scorecard Software",
+    "CST Cricket Academy",
+    "CST Sports",
   ],
-  authors: [{ name: "CST Cricket Academy" }],
-  creator: "CST Cricket Academy",
-  publisher: "CST Cricket Academy",
+  authors: [{ name: "CST Sports Academy Management System" }],
+  creator: "CST Sports",
+  publisher: "CST Sports",
+  category: "Sports Academy Management Software",
   openGraph: {
     type: "website",
     locale: "en_IN",
-    url: process.env.NEXT_PUBLIC_SITE_URL || "https://cstsports.in",
-    siteName: "CST Cricket Academy",
-    title: "CST Cricket Academy | Professional Cricket Coaching & Training",
+    url: siteUrl,
+    siteName: "CST Cricket Academy MIS",
+    title: "CST Cricket Academy Management System (MIS) | Register & Manage Your Academy",
     description:
-      "CST Cricket Academy offers professional cricket coaching for all ages with BCCI-certified coaches, natural turf pitches, modern indoor nets, and structured player development programs.",
+      "All-in-one cloud MIS for cricket academies: academy registration, player admissions, 12-month fee matrix, ground slot booking, live match scorecards, and tournament management.",
     images: [
       {
         url: "/images/website/CSTCricketAcademyLogo.png",
         width: 1200,
         height: 630,
-        alt: "CST Cricket Academy",
+        alt: "CST Cricket Academy Management System (MIS)",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "CST Cricket Academy | Professional Cricket Coaching & Training",
+    title: "CST Cricket Academy Management System (MIS) | All-in-One Academy Software",
     description:
-      "CST Cricket Academy offers professional cricket coaching for all ages with BCCI-certified coaches, natural turf pitches, modern indoor nets, and structured player development programs.",
+      "Register your cricket academy online and manage players, fees, grounds, coaches, live matches, and tournaments from one cloud MIS portal.",
     images: ["/images/website/CSTCricketAcademyLogo.png"],
   },
   robots: {

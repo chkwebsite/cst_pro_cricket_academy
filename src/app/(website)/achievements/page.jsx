@@ -15,22 +15,31 @@ import {
 } from "lucide-react";
 
 export const metadata = {
-    title: "Achievements & Hall of Fame | CST Cricket Academy",
+    title: "Player Performance Tracking, Achievements & Hall of Fame",
     description:
-        "Celebrate the remarkable milestones, state selections, Ranji & IPL prodigies, championship trophies, and player honors at CST Cricket Academy's Hall of Fame.",
+        "Track player milestones, district and state selections, tournament trophies, and cricket academy performance highlights powered by CST Cricket Academy MIS.",
     keywords: [
+        "Cricket Player Performance Tracking",
         "Cricket Academy Achievements",
         "Cricket Hall of Fame",
         "State Level Cricket Selections",
-        "Ranji Trophy Selections",
-        "Cricket Championship Trophies",
-        "Youth Cricket Prodigies",
-        "Cricket Talent Records",
+        "Tournament Trophy Records",
+        "Player Assessment and Stats",
     ],
+    alternates: {
+        canonical: "/achievements",
+    },
     openGraph: {
-        title: "Achievements & Hall of Fame | CST Cricket Academy",
+        title: "Player Performance Tracking & Hall of Fame | CST Cricket Academy MIS",
         description:
-            "Celebrate the remarkable milestones, state selections, trophies, and player honors at CST Cricket Academy.",
+            "Celebrate player selections, championship trophies, and performance milestones tracked in CST Cricket Academy MIS.",
+        url: `${process.env.NEXT_PUBLIC_SITE_URL || "https://cstsports.in"}/achievements`,
+    },
+    twitter: {
+        card: "summary_large_image",
+        title: "Player Performance & Academy Achievements | CST Cricket Academy MIS",
+        description:
+            "State selections, championship trophies, and player performance milestones.",
     },
 };
 

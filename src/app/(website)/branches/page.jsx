@@ -8,21 +8,31 @@ import BranchFaqSection from "../components/branches/BranchFaqSection";
 import BranchCtaSection from "../components/branches/BranchCtaSection";
 
 export const metadata = {
-  title: "Our Branches & Training Centers | CST Cricket Academy",
+  title: "Multi-Branch Cricket Academy Management & Training Centers",
   description:
-    "Find CST Cricket Academy training centers and campus branches. World-class turf pitches, bowling machines, floodlit nets, certified coaches, and hostel facilities.",
+    "Discover registered cricket academy branches and manage multi-branch operations in CST Sports MIS — centralized branch control, turf pitches, batch schedules, coaches, and fee collections.",
   keywords: [
+    "Multi Branch Cricket Academy Management",
     "Cricket Academy Branches",
-    "Cricket Training Center Near Me",
-    "Cricket Academy Campus",
-    "Turf Pitch Center",
-    "Cricket Coaching Centers",
-    "Cricket Academy Locations",
+    "Cricket Training Centers",
+    "Academy Branch MIS Software",
+    "Cricket Academy Campus Directory",
+    "Multi Location Academy Operations",
   ],
+  alternates: {
+    canonical: "/branches",
+  },
   openGraph: {
-    title: "Our Branches & Training Centers | CST Cricket Academy",
+    title: "Multi-Branch Cricket Academy Management & Training Centers | CST Cricket Academy MIS",
     description:
-      "Find CST Cricket Academy training centers and campus branches with world-class facilities.",
+      "Explore cricket academy branches and multi-location operations powered by CST Sports Cloud MIS.",
+    url: `${process.env.NEXT_PUBLIC_SITE_URL || "https://cstsports.in"}/branches`,
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Multi-Branch Academy Management & Centers | CST Cricket Academy MIS",
+    description:
+      "Manage multiple cricket academy branches, grounds, batches, and staff from one cloud MIS.",
   },
 };
 

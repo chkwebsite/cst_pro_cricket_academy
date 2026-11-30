@@ -2,8 +2,8 @@ import Link from "next/link";
 import { ArrowLeft, Home, Package, Trophy, Calendar } from "lucide-react";
 
 export const metadata = {
-    title: "Page Not Found (404) | CST Cricket Academy",
-    description: "The page you are looking for does not exist.",
+    title: "Page Not Found (404) | CST Cricket Academy MIS",
+    description: "The requested page could not be found on CST Cricket Academy MIS.",
 };
 
 export default function NotFound() {

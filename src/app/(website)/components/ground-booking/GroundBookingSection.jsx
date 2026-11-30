@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useUser } from "@/app/next_panel/components/UserContext";
 import {
     AlertCircle,
+    Building2,
     Check,
     CheckCircle2,
     ChevronLeft,
@@ -117,8 +118,12 @@ const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 export default function GroundBookingSection() {
     // -----------------------------------------------------------------
-    // Grounds & Bookings Data State
+    // Academies, Branches, Grounds & Bookings Data State
     // -----------------------------------------------------------------
+    const [academies, setAcademies] = useState([]);
+    const [branches, setBranches] = useState([]);
+    const [selectedAcademyId, setSelectedAcademyId] = useState("all");
+    const [selectedBranchId, setSelectedBranchId] = useState("all");
     const [grounds, setGrounds] = useState([]);
     const [selectedGroundId, setSelectedGroundId] = useState(1);
     const [bookingRequests, setBookingRequests] = useState([]);
@@ -196,21 +201,30 @@ export default function GroundBookingSection() {
     }, [user]);
 
     // -----------------------------------------------------------------
-    // 1. Fetch Grounds & Bookings
+    // 1. Fetch Public Academies, Branches, Grounds, Slots & Availability
     // -----------------------------------------------------------------
     const refreshData = useCallback(async () => {
         try {
-            const [groundsRes, requestsRes, bookingsRes, slotsRes] = await Promise.all([
-                fetch("/api/ground?status=1").catch(() => null),
-                fetch("/api/ground-booking-requests").catch(() => null),
-                fetch("/api/ground-bookings").catch(() => null),
-                fetch("/api/ground-slots?status=1").catch(() => null),
+            const [academiesRes, branchesRes, groundsRes, availabilityRes, slotsRes] = await Promise.all([
+                fetch("/api/academies?status=1&scope=public", { cache: "no-store" }).catch(() => null),
+                fetch("/api/branch?status=1&scope=public", { cache: "no-store" }).catch(() => null),
+                fetch("/api/ground?status=1&scope=public", { cache: "no-store" }).catch(() => null),
+                fetch("/api/public/ground-availability", { cache: "no-store" }).catch(() => null),
+                fetch("/api/ground-slots?status=1&scope=public", { cache: "no-store" }).catch(() => null),
             ]);
 
-            const groundsJson = groundsRes?.ok ? await groundsRes.json() : null;
-            const requestsJson = requestsRes?.ok ? await requestsRes.json() : null;
-            const bookingsJson = bookingsRes?.ok ? await bookingsRes.json() : null;
-            const slotsJson = slotsRes?.ok ? await slotsRes.json() : null;
+            const academiesJson = academiesRes?.ok ? await academiesRes.json().catch(() => null) : null;
+            const branchesJson = branchesRes?.ok ? await branchesRes.json().catch(() => null) : null;
+            const groundsJson = groundsRes?.ok ? await groundsRes.json().catch(() => null) : null;
+            const availabilityJson = availabilityRes?.ok ? await availabilityRes.json().catch(() => null) : null;
+            const slotsJson = slotsRes?.ok ? await slotsRes.json().catch(() => null) : null;
+
+            if (academiesJson?.success && Array.isArray(academiesJson.data)) {
+                setAcademies(academiesJson.data);
+            }
+            if (branchesJson?.success && Array.isArray(branchesJson.data)) {
+                setBranches(branchesJson.data);
+            }
 
             const loadedGrounds =
                 groundsJson?.success && Array.isArray(groundsJson.data) && groundsJson.data.length > 0
@@ -218,11 +232,13 @@ export default function GroundBookingSection() {
                     : FALLBACK_GROUNDS;
 
             setGrounds(loadedGrounds);
-            if (requestsJson?.success && Array.isArray(requestsJson.data)) {
-                setBookingRequests(requestsJson.data);
-            }
-            if (bookingsJson?.success && Array.isArray(bookingsJson.data)) {
-                setConfirmedBookings(bookingsJson.data);
+            if (availabilityJson?.success) {
+                if (Array.isArray(availabilityJson.bookingRequests)) {
+                    setBookingRequests(availabilityJson.bookingRequests);
+                }
+                if (Array.isArray(availabilityJson.confirmedBookings)) {
+                    setConfirmedBookings(availabilityJson.confirmedBookings);
+                }
             }
             if (slotsJson?.success && Array.isArray(slotsJson.data)) {
                 setAllSlots(slotsJson.data);
@@ -232,13 +248,15 @@ export default function GroundBookingSection() {
         }
     }, []);
 
-    // Fetch slots from api/ground-slots
+    // Fetch slots from api/ground-slots (public scope)
     const loadGroundSlots = useCallback(async (groundId) => {
         if (!groundId) return;
         try {
             setLoadingSlots(true);
-            const res = await fetch(`/api/ground-slots?ground_id=${groundId}&status=1`).catch(() => null);
-            const json = res?.ok ? await res.json() : null;
+            const res = await fetch(`/api/ground-slots?ground_id=${encodeURIComponent(groundId)}&status=1&scope=public`, {
+                cache: "no-store",
+            }).catch(() => null);
+            const json = res?.ok ? await res.json().catch(() => null) : null;
             if (json?.success && Array.isArray(json.data) && json.data.length > 0) {
                 setGroundSlots(json.data);
             } else {
@@ -257,19 +275,28 @@ export default function GroundBookingSection() {
 
         async function initLoad() {
             try {
-                const [groundsRes, requestsRes, bookingsRes, slotsRes] = await Promise.all([
-                    fetch("/api/ground?status=1").catch(() => null),
-                    fetch("/api/ground-booking-requests").catch(() => null),
-                    fetch("/api/ground-bookings").catch(() => null),
-                    fetch("/api/ground-slots?status=1").catch(() => null),
+                const [academiesRes, branchesRes, groundsRes, availabilityRes, slotsRes] = await Promise.all([
+                    fetch("/api/academies?status=1&scope=public", { cache: "no-store" }).catch(() => null),
+                    fetch("/api/branch?status=1&scope=public", { cache: "no-store" }).catch(() => null),
+                    fetch("/api/ground?status=1&scope=public", { cache: "no-store" }).catch(() => null),
+                    fetch("/api/public/ground-availability", { cache: "no-store" }).catch(() => null),
+                    fetch("/api/ground-slots?status=1&scope=public", { cache: "no-store" }).catch(() => null),
                 ]);
 
-                const groundsJson = groundsRes?.ok ? await groundsRes.json() : null;
-                const requestsJson = requestsRes?.ok ? await requestsRes.json() : null;
-                const bookingsJson = bookingsRes?.ok ? await bookingsRes.json() : null;
-                const slotsJson = slotsRes?.ok ? await slotsRes.json() : null;
+                const academiesJson = academiesRes?.ok ? await academiesRes.json().catch(() => null) : null;
+                const branchesJson = branchesRes?.ok ? await branchesRes.json().catch(() => null) : null;
+                const groundsJson = groundsRes?.ok ? await groundsRes.json().catch(() => null) : null;
+                const availabilityJson = availabilityRes?.ok ? await availabilityRes.json().catch(() => null) : null;
+                const slotsJson = slotsRes?.ok ? await slotsRes.json().catch(() => null) : null;
 
                 if (!isMounted) return;
+
+                if (academiesJson?.success && Array.isArray(academiesJson.data)) {
+                    setAcademies(academiesJson.data);
+                }
+                if (branchesJson?.success && Array.isArray(branchesJson.data)) {
+                    setBranches(branchesJson.data);
+                }
 
                 const loadedGrounds =
                     groundsJson?.success && Array.isArray(groundsJson.data) && groundsJson.data.length > 0
@@ -280,12 +307,13 @@ export default function GroundBookingSection() {
                 const initialGId = loadedGrounds.length > 0 ? loadedGrounds[0].id : 1;
                 setSelectedGroundId(initialGId);
 
-                if (requestsJson?.success && Array.isArray(requestsJson.data)) {
-                    setBookingRequests(requestsJson.data);
-                }
-
-                if (bookingsJson?.success && Array.isArray(bookingsJson.data)) {
-                    setConfirmedBookings(bookingsJson.data);
+                if (availabilityJson?.success) {
+                    if (Array.isArray(availabilityJson.bookingRequests)) {
+                        setBookingRequests(availabilityJson.bookingRequests);
+                    }
+                    if (Array.isArray(availabilityJson.confirmedBookings)) {
+                        setConfirmedBookings(availabilityJson.confirmedBookings);
+                    }
                 }
 
                 if (slotsJson?.success && Array.isArray(slotsJson.data)) {
@@ -309,14 +337,71 @@ export default function GroundBookingSection() {
         };
     }, [loadGroundSlots]);
 
+    // Filtered branches by selected Academy
+    const filteredBranches = useMemo(() => {
+        if (selectedAcademyId === "all") return branches;
+        return branches.filter((b) => String(b.academy_id) === String(selectedAcademyId));
+    }, [branches, selectedAcademyId]);
+
+    // Filtered grounds by selected Academy & Branch
+    const filteredGrounds = useMemo(() => {
+        return grounds.filter((g) => {
+            if (selectedAcademyId !== "all" && String(g.academy_id) !== String(selectedAcademyId)) {
+                return false;
+            }
+            if (selectedBranchId !== "all" && String(g.branch_id) !== String(selectedBranchId)) {
+                return false;
+            }
+            return true;
+        });
+    }, [grounds, selectedAcademyId, selectedBranchId]);
+
+    // Ensure selectedGroundId stays valid inside filteredGrounds
+    const handleAcademyFilterChange = (nextAcademyId) => {
+        setSelectedAcademyId(nextAcademyId);
+        setSelectedBranchId("all");
+        setBookingAlertMessage("");
+
+        const nextGrounds = grounds.filter(
+            (g) => nextAcademyId === "all" || String(g.academy_id) === String(nextAcademyId)
+        );
+        if (nextGrounds.length > 0) {
+            const nextId = nextGrounds[0].id;
+            setSelectedGroundId(nextId);
+            loadGroundSlots(nextId);
+        }
+    };
+
+    const handleBranchFilterChange = (nextBranchId) => {
+        setSelectedBranchId(nextBranchId);
+        setBookingAlertMessage("");
+
+        const nextGrounds = grounds.filter((g) => {
+            if (selectedAcademyId !== "all" && String(g.academy_id) !== String(selectedAcademyId)) {
+                return false;
+            }
+            if (nextBranchId !== "all" && String(g.branch_id) !== String(nextBranchId)) {
+                return false;
+            }
+            return true;
+        });
+        if (nextGrounds.length > 0) {
+            const nextId = nextGrounds[0].id;
+            setSelectedGroundId(nextId);
+            loadGroundSlots(nextId);
+        }
+    };
+
     // Active Ground Object
     const activeGround = useMemo(() => {
         return (
+            filteredGrounds.find((g) => String(g.id) === String(selectedGroundId)) ||
+            filteredGrounds[0] ||
             grounds.find((g) => String(g.id) === String(selectedGroundId)) ||
             grounds[0] ||
             FALLBACK_GROUNDS[0]
         );
-    }, [grounds, selectedGroundId]);
+    }, [filteredGrounds, grounds, selectedGroundId]);
 
     // -----------------------------------------------------------------
     // 2. Calendar Computations
@@ -477,7 +562,11 @@ export default function GroundBookingSection() {
         (dateKey, targetGroundId) => {
             const gId = targetGroundId || selectedGroundId;
             const slotsForGround = allSlots.filter((s) => String(s.ground_id) === String(gId));
-            const activeSlots = slotsForGround.length > 0 ? slotsForGround : (groundSlots.length > 0 ? groundSlots : PRESET_SLOTS.slice(0, 2));
+            const fallbackSlots =
+                String(gId) === String(selectedGroundId) && groundSlots.length > 0
+                    ? groundSlots
+                    : PRESET_SLOTS.slice(0, 2);
+            const activeSlots = slotsForGround.length > 0 ? slotsForGround : fallbackSlots;
 
             const totalSlots = activeSlots.length;
             const bookedSlots = activeSlots.filter((slot) => checkSlotBooked(slot, dateKey, gId));
@@ -516,9 +605,10 @@ export default function GroundBookingSection() {
     const handleDateClick = (dayCell) => {
         if (dayCell.isPast) return;
 
+        setSelectedDate(dayCell.dateKey);
         const slotStatus = getDateSlotStatus(dayCell.dateKey);
 
-        // Agar kisi date ko dono slot booked ho: date par click na ho aur message dede ki already booked
+        // Agar kisi date ko sabhi slot booked ho: date select ho jaaye taaki details dikhe, par booking modal na khule
         if (slotStatus.isFullyBooked) {
             setBookingAlertMessage(
                 `Already Booked: All playing slots for ${activeGround.ground_name} on ${dayCell.dateKey} are already booked! Please select another date.`
@@ -526,12 +616,10 @@ export default function GroundBookingSection() {
             return;
         }
 
-        setSelectedDate(dayCell.dateKey);
-
         // Clear alert if date has available slots
         setBookingAlertMessage("");
 
-        // Agar date completely free hai (dono slot available), automatically open modal
+        // Agar date completely free hai (sabhi slot available), automatically open modal
         if (slotStatus.isAvailable) {
             openBookingModal(dayCell.dateKey);
         }
@@ -755,7 +843,9 @@ export default function GroundBookingSection() {
             setTrackerError("");
             setTrackerResult(null);
 
-            const res = await fetch(`/api/ground-booking-requests?search=${encodeURIComponent(trackerQuery.trim())}`);
+            const res = await fetch(`/api/public/ground-availability?track=${encodeURIComponent(trackerQuery.trim())}`, {
+                cache: "no-store",
+            });
             const data = await res.json();
 
             if (res.ok && data.success && Array.isArray(data.data) && data.data.length > 0) {
@@ -784,40 +874,111 @@ export default function GroundBookingSection() {
                     </p>
                 </div>
 
-                {/* Ground Selector Dropdown */}
+                {/* Academy, Branch & Ground Filter Panel */}
                 <div className="bg-light rounded-4 p-3 p-md-4 mb-4 shadow-sm border">
-                    <div className="row g-3 align-items-center justify-content-between">
-                        <div className="col-12 col-md-6 col-lg-5">
-                            <label htmlFor="ground-select-dropdown" className="form-label fw-bold text-navy small text-uppercase mb-1 d-flex align-items-center gap-2">
-                                <Trophy size={16} className="text-primary" />
-                                Select Cricket Ground:
+                    <div className="row g-3 align-items-end">
+                        {/* 1. Academy Filter */}
+                        <div className="col-12 col-md-4">
+                            <label htmlFor="academy-filter-dropdown" className="form-label fw-bold text-navy small text-uppercase mb-1 d-flex align-items-center gap-2">
+                                <Building2 size={15} className="text-red" />
+                                1. Academy:
                             </label>
                             <select
-                                id="ground-select-dropdown"
+                                id="academy-filter-dropdown"
                                 className="form-select form-select-md border-2 shadow-sm rounded-3 fw-semibold text-dark"
-                                value={selectedGroundId}
-                                onChange={(e) => {
-                                    const newGrdId = Number(e.target.value);
-                                    setSelectedGroundId(newGrdId);
-                                    loadGroundSlots(newGrdId);
-                                }}
+                                value={selectedAcademyId}
+                                onChange={(e) => handleAcademyFilterChange(e.target.value)}
                             >
-                                {grounds.map((g) => (
-                                    <option key={`grd-${g.id}`} value={g.id}>
-                                        {g.ground_name} {g.ground_code ? `(${g.ground_code})` : ""}
+                                <option value="all">All Academies ({academies.length || "All"})</option>
+                                {academies.map((a) => (
+                                    <option key={`acad-${a.id}`} value={a.id}>
+                                        {a.academy_name} {a.city ? `(${a.city})` : ""}
                                     </option>
                                 ))}
                             </select>
                         </div>
 
-                        {/* Ground Quick Stats */}
-                        <div className="col-12 col-md-6 col-lg-7 text-muted small d-flex flex-wrap align-items-center justify-content-md-end gap-3 pt-md-3">
-                            <span className="d-inline-flex align-items-center gap-1 bg-white px-3 py-2 rounded-3 border">
-                                <MapPin size={15} className="text-red flex-shrink-0" />
+                        {/* 2. Branch Filter */}
+                        <div className="col-12 col-md-4">
+                            <label htmlFor="branch-filter-dropdown" className="form-label fw-bold text-navy small text-uppercase mb-1 d-flex align-items-center gap-2">
+                                <MapPin size={15} className="text-red" />
+                                2. Branch / Campus:
+                            </label>
+                            <select
+                                id="branch-filter-dropdown"
+                                className="form-select form-select-md border-2 shadow-sm rounded-3 fw-semibold text-dark"
+                                value={selectedBranchId}
+                                onChange={(e) => handleBranchFilterChange(e.target.value)}
+                            >
+                                <option value="all">
+                                    {selectedAcademyId === "all"
+                                        ? `All Branches (${filteredBranches.length || "All"})`
+                                        : `All Branches in Academy (${filteredBranches.length})`}
+                                </option>
+                                {filteredBranches.map((b) => (
+                                    <option key={`br-${b.id}`} value={b.id}>
+                                        {b.branch_name} {b.city ? `(${b.city})` : ""}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+
+                        {/* 3. Ground Selector */}
+                        <div className="col-12 col-md-4">
+                            <label htmlFor="ground-select-dropdown" className="form-label fw-bold text-navy small text-uppercase mb-1 d-flex align-items-center gap-2">
+                                <Trophy size={15} className="text-primary" />
+                                3. Cricket Ground:
+                            </label>
+                            <select
+                                id="ground-select-dropdown"
+                                className="form-select form-select-md border-2 shadow-sm rounded-3 fw-semibold text-dark"
+                                value={activeGround?.id || selectedGroundId}
+                                onChange={(e) => {
+                                    const newGrdId = Number(e.target.value);
+                                    setSelectedGroundId(newGrdId);
+                                    setBookingAlertMessage("");
+                                    loadGroundSlots(newGrdId);
+                                }}
+                                disabled={filteredGrounds.length === 0}
+                            >
+                                {filteredGrounds.length === 0 ? (
+                                    <option value="">No grounds found for this filter</option>
+                                ) : (
+                                    filteredGrounds.map((g) => (
+                                        <option key={`grd-${g.id}`} value={g.id}>
+                                            {g.ground_name}
+                                            {g.branch_name ? ` — ${g.branch_name}` : ""}
+                                            {g.ground_code ? ` (${g.ground_code})` : ""}
+                                        </option>
+                                    ))
+                                )}
+                            </select>
+                        </div>
+                    </div>
+
+                    {/* Active Ground Academy, Branch & Quick Stats */}
+                    <div className="mt-3 pt-3 border-top d-flex flex-wrap align-items-center justify-content-between gap-2 text-muted small">
+                        <div className="d-flex flex-wrap align-items-center gap-2">
+                            {activeGround.academy_name && (
+                                <span className="d-inline-flex align-items-center gap-1 bg-white px-3 py-1 rounded-pill border text-navy fw-semibold">
+                                    <Building2 size={14} className="text-red flex-shrink-0" />
+                                    <span>{activeGround.academy_name}</span>
+                                </span>
+                            )}
+                            {activeGround.branch_name && (
+                                <span className="d-inline-flex align-items-center gap-1 bg-white px-3 py-1 rounded-pill border text-dark fw-semibold">
+                                    <MapPin size={14} className="text-success flex-shrink-0" />
+                                    <span>{activeGround.branch_name}</span>
+                                </span>
+                            )}
+                        </div>
+                        <div className="d-flex flex-wrap align-items-center gap-2">
+                            <span className="d-inline-flex align-items-center gap-1 bg-white px-3 py-1 rounded-3 border">
+                                <MapPin size={14} className="text-red flex-shrink-0" />
                                 <span>{activeGround.address || "Main Complex"}</span>
                             </span>
-                            <span className="d-inline-flex align-items-center gap-1 bg-white px-3 py-2 rounded-3 border">
-                                <Phone size={15} className="text-primary flex-shrink-0" />
+                            <span className="d-inline-flex align-items-center gap-1 bg-white px-3 py-1 rounded-3 border">
+                                <Phone size={14} className="text-primary flex-shrink-0" />
                                 <span>{activeGround.phone || "+91 8285831503"}</span>
                             </span>
                         </div>
@@ -1003,9 +1164,24 @@ export default function GroundBookingSection() {
                                     })}
                                 </h4>
 
-                                <p className="text-secondary small mb-4">
+                                <p className="text-secondary small mb-2">
                                     {activeGround.ground_name}
                                 </p>
+
+                                {(activeGround.academy_name || activeGround.branch_name) && (
+                                    <div className="d-flex flex-wrap gap-2 mb-3">
+                                        {activeGround.academy_name && (
+                                            <span className="badge bg-light text-navy border">
+                                                Academy: {activeGround.academy_name}
+                                            </span>
+                                        )}
+                                        {activeGround.branch_name && (
+                                            <span className="badge bg-light text-dark border">
+                                                Branch: {activeGround.branch_name}
+                                            </span>
+                                        )}
+                                    </div>
+                                )}
 
                                 {/* Availability State Card */}
                                 {selectedDateStatus.isFullyBooked ? (
@@ -1178,6 +1354,109 @@ export default function GroundBookingSection() {
                         </div>
                     </div>
                 </div>
+
+                {/* 1B. ACADEMY & BRANCH-WISE GROUND AVAILABILITY ON SELECTED DATE */}
+                {filteredGrounds.length > 0 && (
+                    <div className="bg-light rounded-4 p-3 p-md-4 mb-5 border shadow-sm">
+                        <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                            <div>
+                                <h5 className="fw-bold text-navy mb-0">
+                                    All Grounds Availability on {selectedDate}
+                                </h5>
+                                <span className="text-muted small">
+                                    Live public schedule across academies &amp; branches (click any ground to inspect slots or book)
+                                </span>
+                            </div>
+                            <span className="badge bg-white text-navy border px-3 py-2">
+                                {filteredGrounds.length} Ground{filteredGrounds.length === 1 ? "" : "s"} Shown
+                            </span>
+                        </div>
+
+                        <div className="row g-3">
+                            {filteredGrounds.map((g) => {
+                                const gStatus = getDateSlotStatus(selectedDate, g.id);
+                                const isCurrent = String(g.id) === String(activeGround.id);
+
+                                return (
+                                    <div key={`ov-grd-${g.id}`} className="col-12 col-md-6 col-lg-4">
+                                        <div
+                                            className={`bg-white rounded-4 p-3 border h-100 d-flex flex-column justify-content-between ${
+                                                isCurrent ? "border-primary border-2 shadow-sm" : ""
+                                            }`}
+                                        >
+                                            <div>
+                                                <div className="d-flex justify-content-between align-items-start gap-2 mb-2">
+                                                    <div>
+                                                        <h6 className="fw-bold text-navy mb-1">
+                                                            {g.ground_name}
+                                                        </h6>
+                                                        <div className="small text-muted">
+                                                            {g.academy_name || "Academy"}
+                                                            {g.branch_name ? ` • ${g.branch_name}` : ""}
+                                                        </div>
+                                                    </div>
+                                                    {gStatus.isFullyBooked ? (
+                                                        <span className="badge bg-danger text-white flex-shrink-0">
+                                                            Booked
+                                                        </span>
+                                                    ) : gStatus.isPartiallyBooked ? (
+                                                        <span className="badge bg-warning text-dark flex-shrink-0">
+                                                            {gStatus.availableCount} Slot Left
+                                                        </span>
+                                                    ) : (
+                                                        <span className="badge bg-success text-white flex-shrink-0">
+                                                            Available
+                                                        </span>
+                                                    )}
+                                                </div>
+
+                                                <div className="small text-secondary mb-3">
+                                                    {gStatus.bookedCount > 0 ? (
+                                                        <span>
+                                                            {gStatus.bookedCount} of {gStatus.totalSlots} slot{gStatus.totalSlots === 1 ? "" : "s"} reserved
+                                                        </span>
+                                                    ) : (
+                                                        <span>
+                                                            All {gStatus.totalSlots} playing slot{gStatus.totalSlots === 1 ? "" : "s"} open
+                                                        </span>
+                                                    )}
+                                                </div>
+                                            </div>
+
+                                            <div className="d-flex gap-2">
+                                                <button
+                                                    type="button"
+                                                    className={`btn btn-sm flex-grow-1 rounded-pill ${
+                                                        isCurrent ? "btn-primary" : "btn-outline-secondary"
+                                                    }`}
+                                                    onClick={() => {
+                                                        setSelectedGroundId(g.id);
+                                                        setBookingAlertMessage("");
+                                                        loadGroundSlots(g.id);
+                                                    }}
+                                                >
+                                                    {isCurrent ? "Selected on Calendar" : "View Calendar"}
+                                                </button>
+                                                {!gStatus.isFullyBooked && selectedDate >= todayStr && (
+                                                    <button
+                                                        type="button"
+                                                        className="btn btn-sm btn-success rounded-pill px-3"
+                                                        onClick={() => {
+                                                            setSelectedGroundId(g.id);
+                                                            openBookingModal(selectedDate, g.id);
+                                                        }}
+                                                    >
+                                                        Book
+                                                    </button>
+                                                )}
+                                            </div>
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    </div>
+                )}
 
                 {/* 2. GROUND FEATURES & AMENITIES BANNER */}
                 <div className="row g-4 mb-5">

@@ -19,23 +19,32 @@ import {
 } from "lucide-react";
 
 export const metadata = {
-    title: "World-Class Cricket Facilities & Campus | CST Cricket Academy",
+    title: "Cricket Facilities, Turf Pitches & Ground Infrastructure Management",
     description:
-        "Explore international-standard turf wickets, computerized bowling machines, floodlit grounds, high-tech video analysis labs, indoor practice nets, and athlete fitness gym at CST Cricket Academy.",
+        "Manage and showcase cricket academy facilities — natural turf wickets, bowling machines, 800-lux floodlit grounds, video analysis labs, indoor nets, and athlete fitness zones in CST Sports MIS.",
     keywords: [
-        "Cricket Facilities",
-        "Turf Wickets Cricket",
+        "Cricket Ground and Facility Management",
+        "Turf Wickets Cricket Academy",
         "Bowling Machine Practice Nets",
-        "Floodlight Cricket Ground",
+        "Floodlight Cricket Ground Management",
         "Video Analysis Cricket Coaching",
-        "Indoor Cricket Nets",
-        "Cricket Fitness Gym",
-        "Cricket Academy Campus",
+        "Indoor Cricket Nets Software",
+        "Cricket Academy Infrastructure",
     ],
+    alternates: {
+        canonical: "/facilities",
+    },
     openGraph: {
-        title: "World-Class Cricket Facilities & Campus | CST Cricket Academy",
+        title: "Cricket Facilities & Ground Infrastructure Management | CST Cricket Academy MIS",
         description:
-            "International-standard turf wickets, computerized bowling machines, floodlit grounds, and video analysis labs.",
+            "Natural turf wickets, bowling machines, floodlit grounds, and digital facility scheduling managed through CST Cricket Academy MIS.",
+        url: `${process.env.NEXT_PUBLIC_SITE_URL || "https://cstsports.in"}/facilities`,
+    },
+    twitter: {
+        card: "summary_large_image",
+        title: "Cricket Facilities & Infrastructure Management | CST Cricket Academy MIS",
+        description:
+            "Turf wickets, bowling machines, floodlit grounds, and facility scheduling in CST Sports MIS.",
     },
 };
 

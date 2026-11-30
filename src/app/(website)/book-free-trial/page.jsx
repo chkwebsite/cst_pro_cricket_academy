@@ -54,24 +54,24 @@ function BookFreeTrialContent() {
         async function fetchInitialOptions() {
             try {
                 const [aRes, bRes] = await Promise.all([
-                    fetch("/api/academies?status=1"),
-                    fetch("/api/branch?status=1"),
+                    fetch("/api/academies?status=1&scope=public", { cache: "no-store" }),
+                    fetch("/api/branch?status=1&scope=public", { cache: "no-store" }),
                 ]);
 
-                const aJson = await aRes.json();
-                const bJson = await bRes.json();
+                const aJson = await aRes.json().catch(() => null);
+                const bJson = await bRes.json().catch(() => null);
 
                 if (!isMounted) return;
 
                 let loadedAcademies = [];
                 let loadedBranches = [];
 
-                if (aRes.ok && aJson.success && Array.isArray(aJson.data)) {
+                if (aRes.ok && aJson?.success && Array.isArray(aJson.data)) {
                     loadedAcademies = aJson.data;
                     setAcademies(loadedAcademies);
                 }
 
-                if (bRes.ok && bJson.success && Array.isArray(bJson.data)) {
+                if (bRes.ok && bJson?.success && Array.isArray(bJson.data)) {
                     loadedBranches = bJson.data;
                     setBranches(loadedBranches);
                 }
@@ -125,15 +125,15 @@ function BookFreeTrialContent() {
         let isMounted = true;
         setLoadingPrograms(true);
 
-        let url = `/api/programs?status=1&academy_id=${formData.academy_id}`;
+        let url = `/api/programs?status=1&scope=public&academy_id=${encodeURIComponent(formData.academy_id)}`;
         if (formData.branch_id) {
-            url += `&branch_id=${formData.branch_id}`;
+            url += `&branch_id=${encodeURIComponent(formData.branch_id)}`;
         }
 
-        fetch(url)
-            .then((res) => res.json())
+        fetch(url, { cache: "no-store" })
+            .then((res) => res.json().catch(() => null))
             .then((json) => {
-                if (isMounted && json.success && Array.isArray(json.data)) {
+                if (isMounted && json?.success && Array.isArray(json.data)) {
                     setPrograms(json.data);
 
                     // Reset program_id if previously selected program is not in the new list

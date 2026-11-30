@@ -35,7 +35,7 @@ export default function ContactFormSection({
     const fetchBranches = async () => {
       try {
         setBranchesLoading(true);
-        const res = await fetch(`/api/branch?academy_id=${ACADEMY_ID}&status=1`);
+        const res = await fetch(`/api/branch?academy_id=${ACADEMY_ID}&status=1&scope=public`, { cache: "no-store" });
         const json = await res.json();
         if (isMounted && res.ok && json.success) {
           setBranches(json.data || []);
@@ -49,7 +49,7 @@ export default function ContactFormSection({
 
     const fetchPrograms = async () => {
       try {
-        const res = await fetch(`/api/programs?academy_id=${ACADEMY_ID}&status=1`);
+        const res = await fetch(`/api/programs?academy_id=${ACADEMY_ID}&status=1&scope=public`, { cache: "no-store" });
         const json = await res.json();
         if (isMounted && res.ok && json.success) {
           setProgramsList(json.data || []);

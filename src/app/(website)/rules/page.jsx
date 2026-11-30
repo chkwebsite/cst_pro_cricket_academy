@@ -2,21 +2,31 @@ import PageHeader from "../components/layout/PageHeader";
 import RulesListSection from "../components/rules/RulesListSection";
 
 export const metadata = {
-  title: "Rules, Guidelines & Code of Conduct | CST Cricket Academy",
+  title: "Academy Rules, Attendance & Ground Governance Guidelines",
   description:
-    "Review official academy rules, student and parent code of conduct, kit and uniform guidelines, discipline standards, attendance rules, and ground safety policies at CST Cricket Academy.",
+    "Official cricket academy rules, player and parent code of conduct, attendance discipline, fee compliance, and ground safety policies for academies on CST Sports MIS.",
   keywords: [
     "Cricket Academy Rules",
+    "Academy Attendance Policy",
     "Cricket Code of Conduct",
-    "Academy Safety Guidelines",
-    "Cricket Uniform Policy",
-    "Student Discipline Policy",
     "Ground Usage Regulations",
+    "Player Discipline Guidelines",
+    "Academy Safety Standards",
   ],
+  alternates: {
+    canonical: "/rules",
+  },
   openGraph: {
-    title: "Rules, Guidelines & Code of Conduct | CST Cricket Academy",
+    title: "Academy Rules, Attendance & Ground Governance | CST Cricket Academy MIS",
     description:
-      "Review official academy rules, code of conduct, uniform guidelines, and safety policies at CST Cricket Academy.",
+      "Review official cricket academy rules, attendance discipline, code of conduct, and ground safety guidelines.",
+    url: `${process.env.NEXT_PUBLIC_SITE_URL || "https://cstsports.in"}/rules`,
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Academy Rules & Code of Conduct | CST Cricket Academy MIS",
+    description:
+      "Official academy discipline, attendance, uniform, and ground safety policies.",
   },
 };
 

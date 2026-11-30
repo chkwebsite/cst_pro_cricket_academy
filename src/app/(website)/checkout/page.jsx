@@ -87,7 +87,7 @@ export default function CheckoutPage() {
         let isMounted = true;
         async function fetchBranches() {
             try {
-                const res = await fetch("/api/branch?status=1");
+                const res = await fetch("/api/branch?status=1&scope=public", { cache: "no-store" });
                 const json = await res.json();
                 if (isMounted && res.ok && json.success && Array.isArray(json.data)) {
                     let branchList = json.data;

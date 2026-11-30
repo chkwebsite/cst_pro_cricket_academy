@@ -7,9 +7,7 @@ import { getAuthenticatedUser } from "@/app/components/lib/tenant-isolation";
 
 // GET ACADEMY LIST WITH FILTER
 export async function GET(request) {
-    const connection = await pool.getConnection();
     try {
-
         const { searchParams } = new URL(request.url);
         const id = searchParams.get("id");
         const search = searchParams.get("search");
@@ -17,7 +15,7 @@ export async function GET(request) {
 
         let sql = `
       SELECT
-       id,
+        id,
         academy_name,
         academy_code,
         logo,
@@ -27,7 +25,7 @@ export async function GET(request) {
         website,
         address,
         city,
-        state ,
+        state,
         pin_code,
         gst_no,
         pan_no,
@@ -41,11 +39,12 @@ export async function GET(request) {
 
         const params = [];
 
-        const { user: authUser } = await getAuthenticatedUser(request);
         const isPublicScope =
             searchParams.get("scope") === "all" ||
             searchParams.get("scope") === "public" ||
             searchParams.get("public") === "true";
+
+        const authUser = isPublicScope ? null : (await getAuthenticatedUser(request)).user;
 
         if (authUser && !isPublicScope) {
             if (!authUser.isSuperAdmin) {
@@ -55,6 +54,10 @@ export async function GET(request) {
                 sql += ` AND id = ?`;
                 params.push(id);
             }
+            if (status !== null && status !== "" && status !== "all") {
+                sql += ` AND status = ?`;
+                params.push(Number(status));
+            }
         } else {
             // Public website access: list active, non-deleted academies
             sql += ` AND status = 1`;
@@ -63,31 +66,34 @@ export async function GET(request) {
                 params.push(id);
             }
         }
+
         if (search) {
             sql += ` AND (academy_name LIKE ? OR phone LIKE ? OR email LIKE ? OR city LIKE ? OR state LIKE ?)`;
             const searchValue = `%${search}%`;
             params.push(searchValue, searchValue, searchValue, searchValue, searchValue);
         }
-        if (status) {
-            sql += ` AND status = ?`;
-            params.push(status);
-        }
+
         sql += ` ORDER BY id DESC`;
 
-        const [rows] = await connection.query(sql, params);
+        const [rows] = await pool.query(sql, params);
 
-        return NextResponse.json({
-            success: true,
-            message: "Academy list fetched successfully",
-            data: rows
-        }, { status: 200 })
+        return NextResponse.json(
+            {
+                success: true,
+                message: "Academy list fetched successfully",
+                data: rows,
+            },
+            { status: 200 }
+        );
     } catch (error) {
-        return NextResponse.json({
-            success: false,
-            message: error.message,
-        }, { status: 500 })
-    } finally {
-        connection.release();
+        console.error("GET ACADEMIES ERROR:", error);
+        return NextResponse.json(
+            {
+                success: false,
+                message: error.message || "Failed to load academies",
+            },
+            { status: 500 }
+        );
     }
 }
 

@@ -3,13 +3,22 @@ import Link from "next/link";
 import { FileCheck, AlertTriangle, Shield, CheckCircle, Scale, Clock } from "lucide-react";
 
 export const metadata = {
-    title: "Terms & Conditions | CST Cricket Academy",
+    title: "Terms & Conditions",
     description:
-        "Official terms and conditions governing coaching programs, ground slot bookings, facility rules, and pro shop orders at CST Cricket Academy.",
-    keywords: ["Terms and Conditions", "Academy Terms of Service", "Ground Booking Agreement", "Legal Terms"],
+        "Official terms and conditions governing cricket academy SaaS subscriptions, MIS portal usage, ground slot bookings, coaching programs, and pro shop orders on CST Sports.",
+    keywords: [
+        "Terms and Conditions",
+        "Cricket Academy MIS Terms of Service",
+        "SaaS Subscription Terms",
+        "Ground Booking Agreement",
+        "CST Sports Legal Terms",
+    ],
+    alternates: {
+        canonical: "/terms-conditions",
+    },
     openGraph: {
-        title: "Terms & Conditions | CST Cricket Academy",
-        description: "Official terms and conditions governing services at CST Cricket Academy.",
+        title: "Terms & Conditions | CST Cricket Academy MIS",
+        description: "Official terms and conditions governing CST Cricket Academy MIS and platform services.",
     },
 };
 

@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { useTrialModal } from "./TrialModalContext";
-import { Calendar, MapPin, Building2, ArrowRight, X, AlertCircle } from "lucide-react";
+import { Calendar, MapPin, Building2, ArrowRight, AlertCircle, RotateCcw } from "lucide-react";
 
 export default function TrialSelectionModal() {
     const { isOpen, closeModal } = useTrialModal();
@@ -17,79 +17,103 @@ export default function TrialSelectionModal() {
     const [loadingAcademies, setLoadingAcademies] = useState(false);
     const [loadingBranches, setLoadingBranches] = useState(false);
     const [errorMsg, setErrorMsg] = useState("");
+    const [academyLoadFailed, setAcademyLoadFailed] = useState(false);
+
+    const loadAcademies = useCallback(async (signal) => {
+        setLoadingAcademies(true);
+        setErrorMsg("");
+        setAcademyLoadFailed(false);
+
+        try {
+            const res = await fetch("/api/academies?status=1&scope=public", {
+                cache: "no-store",
+                signal,
+            });
+            const json = await res.json().catch(() => null);
+
+            if (!res.ok || !json?.success || !Array.isArray(json.data)) {
+                throw new Error(json?.message || "Unable to load academies.");
+            }
+
+            setAcademies(json.data);
+            setSelectedAcademy((prev) => {
+                const stillExists = json.data.some((a) => String(a.id) === String(prev));
+                if (stillExists) return prev;
+                return json.data.length > 0 ? String(json.data[0].id) : "";
+            });
+        } catch (err) {
+            if (err?.name === "AbortError") return;
+            setAcademyLoadFailed(true);
+            setAcademies([]);
+            setBranches([]);
+            setSelectedAcademy("");
+            setSelectedBranch("");
+            setErrorMsg("Unable to load academies. Please try again.");
+        } finally {
+            if (!signal?.aborted) {
+                setLoadingAcademies(false);
+            }
+        }
+    }, []);
 
     // Load active academies when modal opens
     useEffect(() => {
         if (!isOpen) return;
 
-        let isMounted = true;
-        setLoadingAcademies(true);
-        setErrorMsg("");
-
-        fetch("/api/academies?status=1")
-            .then((res) => res.json())
-            .then((json) => {
-                if (isMounted && json.success && Array.isArray(json.data)) {
-                    setAcademies(json.data);
-                    // Preselect first academy if none selected
-                    if (!selectedAcademy && json.data.length > 0) {
-                        setSelectedAcademy(String(json.data[0].id));
-                    }
-                }
-            })
-            .catch((err) => {
-                if (isMounted) {
-                    console.error("Error loading academies:", err);
-                    setErrorMsg("Unable to load academies. Please try again.");
-                }
-            })
-            .finally(() => {
-                if (isMounted) setLoadingAcademies(false);
-            });
+        const controller = new AbortController();
+        loadAcademies(controller.signal);
 
         return () => {
-            isMounted = false;
+            controller.abort();
         };
-    }, [isOpen]);
+    }, [isOpen, loadAcademies]);
 
     // Fetch branches whenever selectedAcademy changes
     useEffect(() => {
+        if (!isOpen) return;
+
         if (!selectedAcademy) {
             setBranches([]);
             setSelectedBranch("");
             return;
         }
 
-        let isMounted = true;
+        const controller = new AbortController();
         setLoadingBranches(true);
+        setErrorMsg("");
 
-        fetch(`/api/branch?status=1&academy_id=${selectedAcademy}`)
-            .then((res) => res.json())
-            .then((json) => {
-                if (isMounted && json.success && Array.isArray(json.data)) {
-                    setBranches(json.data);
-                    if (json.data.length > 0) {
-                        setSelectedBranch(String(json.data[0].id));
-                    } else {
-                        setSelectedBranch("");
-                    }
+        fetch(`/api/branch?status=1&scope=public&academy_id=${encodeURIComponent(selectedAcademy)}`, {
+            cache: "no-store",
+            signal: controller.signal,
+        })
+            .then(async (res) => {
+                const json = await res.json().catch(() => null);
+                if (!res.ok || !json?.success || !Array.isArray(json.data)) {
+                    throw new Error(json?.message || "Unable to load branches.");
                 }
+                setBranches(json.data);
+                setSelectedBranch((prev) => {
+                    const belongs = json.data.some((b) => String(b.id) === String(prev));
+                    if (belongs) return prev;
+                    return json.data.length > 0 ? String(json.data[0].id) : "";
+                });
             })
             .catch((err) => {
-                if (isMounted) {
-                    console.error("Error loading branches:", err);
-                    setBranches([]);
-                    setSelectedBranch("");
-                }
+                if (err?.name === "AbortError") return;
+                setBranches([]);
+                setSelectedBranch("");
+                setErrorMsg("Unable to load branches for the selected academy. Please try again.");
             })
             .finally(() => {
-                if (isMounted) setLoadingBranches(false);
+                if (!controller.signal.aborted) {
+                    setLoadingBranches(false);
+                }
             });
 
         return () => {
-            isMounted = false;
+            controller.abort();
         };
-    }, [selectedAcademy]);
+    }, [isOpen, selectedAcademy]);
 
     // Handle ESC key to close
     useEffect(() => {
@@ -196,9 +220,22 @@ export default function TrialSelectionModal() {
                 {/* Form Body */}
                 <form onSubmit={handleSubmit} className="p-4">
                     {errorMsg && (
-                        <div className="alert alert-danger py-2 px-3 small rounded-3 d-flex align-items-center gap-2 mb-3">
-                            <AlertCircle size={16} className="flex-shrink-0" />
-                            <span>{errorMsg}</span>
+                        <div className="alert alert-danger py-2 px-3 small rounded-3 d-flex align-items-center justify-content-between gap-2 mb-3">
+                            <div className="d-flex align-items-center gap-2">
+                                <AlertCircle size={16} className="flex-shrink-0" />
+                                <span>{errorMsg}</span>
+                            </div>
+                            {academyLoadFailed && (
+                                <button
+                                    type="button"
+                                    className="btn btn-sm btn-outline-danger py-1 px-2 d-inline-flex align-items-center gap-1 flex-shrink-0"
+                                    onClick={() => loadAcademies()}
+                                    disabled={loadingAcademies}
+                                >
+                                    <RotateCcw size={13} />
+                                    <span>Retry</span>
+                                </button>
+                            )}
                         </div>
                     )}
 

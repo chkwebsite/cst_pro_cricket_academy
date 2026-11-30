@@ -4,6 +4,9 @@ export default async function sitemap() {
   const staticRoutes = [
     "",
     "/about",
+    "/price",
+    "/register",
+    "/login",
     "/programs",
     "/facilities",
     "/achievements",
@@ -31,7 +34,17 @@ export default async function sitemap() {
         : route === "/matches" || route === "/tournaments"
         ? "daily"
         : "weekly",
-    priority: route === "" ? 1.0 : route === "/programs" || route === "/ground-booking" ? 0.9 : 0.8,
+    priority:
+      route === ""
+        ? 1.0
+        : route === "/price" ||
+          route === "/register" ||
+          route === "/programs" ||
+          route === "/ground-booking" ||
+          route === "/tournaments" ||
+          route === "/matches"
+        ? 0.9
+        : 0.8,
   }));
 
   return staticRoutes;

@@ -3,13 +3,22 @@ import Link from "next/link";
 import { ShieldCheck, Lock, Eye, FileText, Bell, Mail } from "lucide-react";
 
 export const metadata = {
-    title: "Privacy Policy | CST Cricket Academy",
+    title: "Privacy Policy",
     description:
-        "Read how CST Cricket Academy collects, uses, protects, and manages your personal information, registration data, and online booking records.",
-    keywords: ["Privacy Policy", "Data Protection", "User Privacy", "CST Cricket Academy Privacy"],
+        "Learn how CST Cricket Academy MIS collects, isolates, protects, and manages academy tenant records, player data, fee transactions, and ground booking details.",
+    keywords: [
+        "Privacy Policy",
+        "Cricket Academy MIS Data Security",
+        "Multi Tenant Data Isolation",
+        "Player Data Protection",
+        "CST Sports Privacy",
+    ],
+    alternates: {
+        canonical: "/privacy-policy",
+    },
     openGraph: {
-        title: "Privacy Policy | CST Cricket Academy",
-        description: "Official Privacy Policy regarding user data protection at CST Cricket Academy.",
+        title: "Privacy Policy | CST Cricket Academy MIS",
+        description: "Official Privacy Policy regarding academy, player, and user data protection on CST Sports MIS.",
     },
 };
 

@@ -1,6 +1,6 @@
 export const metadata = {
-  title: "Order Confirmed | CST Cricket Academy Pro Shop",
-  description: "Your cricket gear order has been confirmed successfully.",
+  title: "Order Confirmed — Pro Shop",
+  description: "Your cricket gear order has been confirmed on CST Cricket Academy MIS Pro Shop.",
   robots: {
     index: false,
     follow: false,

@@ -9,7 +9,6 @@ import { getAuthenticatedUser } from "@/app/components/lib/tenant-isolation";
 ===================================================== */
 
 export async function GET(request) {
-    const connection = await pool.getConnection();
     try {
         const { searchParams } = new URL(request.url);
 
@@ -70,6 +69,7 @@ export async function GET(request) {
 
         let where = `
             WHERE b.is_deleted = 0
+              AND a.is_deleted = 0
         `;
 
         const params = [];
@@ -79,12 +79,12 @@ export async function GET(request) {
            ACADEMY / BRANCH ROLE SCOPE FILTER
         ========================================= */
 
-        const { user: authUser } = await getAuthenticatedUser(request);
-
         const isPublicScope =
             searchParams.get("scope") === "all" ||
             searchParams.get("scope") === "public" ||
             searchParams.get("public") === "true";
+
+        const authUser = isPublicScope ? null : (await getAuthenticatedUser(request)).user;
 
         if (authUser && !isPublicScope) {
             if (authUser.isBranchAdmin && authUser.branch_id) {
@@ -122,8 +122,8 @@ export async function GET(request) {
                 params.push(academyIdNumber);
             }
         } else {
-            // Public website access: list active, non-deleted branches
-            where += ` AND b.status = 1`;
+            // Public website access: list active branches of active academies
+            where += ` AND b.status = 1 AND a.status = 1`;
             if (academyId && academyId !== "all") {
                 const academyIdNumber = Number(academyId);
                 if (Number.isInteger(academyIdNumber) && academyIdNumber > 0) {
@@ -252,7 +252,7 @@ export async function GET(request) {
         ========================================= */
 
         const [rows] =
-            await connection.query(
+            await pool.query(
                 `
                 SELECT
                     b.id,
@@ -341,8 +341,6 @@ export async function GET(request) {
             },
             { status: 500 }
         );
-    } finally {
-        connection.release();
     }
 }
 

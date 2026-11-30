@@ -1,6 +1,6 @@
 export const metadata = {
-  title: "Shopping Cart | CST Cricket Academy Pro Shop",
-  description: "View and manage your selected cricket gear and accessories in your cart.",
+  title: "Shopping Cart — Pro Shop",
+  description: "View and manage selected cricket gear and academy kits in your cart.",
   robots: {
     index: false,
     follow: false,

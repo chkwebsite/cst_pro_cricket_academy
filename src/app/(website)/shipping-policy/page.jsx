@@ -3,13 +3,22 @@ import Link from "next/link";
 import { Truck, MapPin, PackageCheck, Clock, ShieldCheck } from "lucide-react";
 
 export const metadata = {
-    title: "Shipping & Delivery Policy | CST Cricket Academy Pro Shop",
+    title: "Shipping & Delivery Policy — Pro Shop",
     description:
-        "Learn about shipping timelines, express courier delivery, tracking, and free academy branch pickup options for cricket bats, pads, and gear at CST Cricket Academy Pro Shop.",
-    keywords: ["Shipping Policy", "Cricket Gear Delivery", "Express Cricket Shipping", "Store Pickup"],
+        "Shipping timelines, order tracking, express delivery, and academy branch pickup options for cricket equipment ordered through the CST Cricket Academy MIS Pro Shop.",
+    keywords: [
+        "Shipping Policy",
+        "Cricket Gear Delivery",
+        "Express Cricket Shipping",
+        "Academy Branch Pickup",
+        "CST Cricket Academy Pro Shop",
+    ],
+    alternates: {
+        canonical: "/shipping-policy",
+    },
     openGraph: {
-        title: "Shipping & Delivery Policy | CST Cricket Academy Pro Shop",
-        description: "Shipping timelines and delivery details for CST Cricket Academy Pro Shop.",
+        title: "Shipping & Delivery Policy | CST Cricket Academy MIS Pro Shop",
+        description: "Shipping timelines and delivery details for CST Cricket Academy MIS Pro Shop.",
     },
 };
 

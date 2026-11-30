@@ -21,9 +21,34 @@ import {
 } from "lucide-react";
 
 export const metadata = {
-  title: "About Us | CST Sports Academy Management System",
+  title: "About CST Sports — Cloud Cricket Academy Management System (MIS)",
   description:
-    "Learn about CST Sports — India's premier cloud-based Sports Academy Management SaaS Platform. Empowering cricket academies, clubs, coaches, and administrators with multi-tenant architecture, automated fee matrices, and real-time operations.",
+    "Discover CST Sports Cloud MIS — India's multi-tenant Cricket Academy Management System for academy registration, player admissions, 12-month fee matrices, batch attendance, ground booking, and match scoring.",
+  keywords: [
+    "Cricket Academy Management System",
+    "Sports Academy MIS Platform",
+    "Multi Tenant Cricket Academy SaaS",
+    "Player and Admission Management",
+    "12 Month Fee Collection Matrix",
+    "Batch and Attendance Engine",
+    "Ground Booking and Scorecard System",
+    "CST Sports Platform",
+  ],
+  alternates: {
+    canonical: "/about",
+  },
+  openGraph: {
+    title: "About CST Sports — Cloud Cricket Academy Management System (MIS)",
+    description:
+      "Multi-tenant cloud MIS built for cricket academies: manage players, coaches, batches, fees, grounds, matches, and tournaments in one platform.",
+    url: `${process.env.NEXT_PUBLIC_SITE_URL || "https://cstsports.in"}/about`,
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "About CST Sports — Cloud Cricket Academy Management System (MIS)",
+    description:
+      "Multi-tenant cloud MIS built for cricket academies: manage players, coaches, batches, fees, grounds, matches, and tournaments.",
+  },
 };
 
 const MODULE_PILLARS = [
@@ -211,50 +236,65 @@ export default function AboutPage() {
             </p>
           </div>
 
-          <div className="grid grid--2">
+          <div className="row g-4">
             {STAKEHOLDER_ROLES.map((st, idx) => (
-              <div
-                key={idx}
-                className="card p-4 p-md-5 rounded-4 border-0 d-flex flex-column justify-content-between"
-                style={{ background: "rgba(255, 255, 255, 0.05)", border: "1px solid rgba(255, 255, 255, 0.12)" }}
-                data-reveal
-                style={{ "--d": idx }}
-              >
-                <div>
-                  <div className="d-flex align-items-center justify-content-between mb-3">
-                    <span
-                      className="badge px-3 py-1.5 rounded-pill"
-                      style={{
-                        background: "rgba(0, 188, 212, 0.15)",
-                        color: "#00bcd4",
-                        fontSize: "0.75rem",
-                        fontWeight: 700,
-                        letterSpacing: "0.06em",
-                      }}
-                    >
-                      {st.role}
-                    </span>
-                    <span className="text-white-50 font-monospace small">0{idx + 1}</span>
+              <div key={idx} className="col-12 col-md-6">
+                <div
+                  className="card p-4 p-md-5 rounded-4 d-flex flex-column justify-content-between h-100"
+                  data-reveal
+                  style={{
+                    "--d": idx,
+                    background: "rgba(255, 255, 255, 0.06)",
+                    backgroundColor: "rgba(255, 255, 255, 0.06)",
+                    border: "1px solid rgba(255, 255, 255, 0.14)",
+                    boxShadow: "0 12px 32px rgba(0, 0, 0, 0.18)",
+                  }}
+                >
+                  <div>
+                    <div className="d-flex align-items-center justify-content-between mb-3">
+                      <span
+                        className="badge px-3 py-2 rounded-pill"
+                        style={{
+                          background: "rgba(0, 188, 212, 0.16)",
+                          color: "#5ee6d0",
+                          fontSize: "0.75rem",
+                          fontWeight: 700,
+                          letterSpacing: "0.06em",
+                        }}
+                      >
+                        {st.role}
+                      </span>
+                      <span className="font-monospace small" style={{ color: "rgba(255, 255, 255, 0.55)" }}>
+                        0{idx + 1}
+                      </span>
+                    </div>
+                    <h3 className="fw-bold text-white mb-2" style={{ fontSize: "1.3rem" }}>
+                      {st.tagline}
+                    </h3>
+                    <p className="mb-4" style={{ fontSize: "0.92rem", lineHeight: 1.65, color: "rgba(255, 255, 255, 0.78)" }}>
+                      {st.desc}
+                    </p>
                   </div>
-                  <h3 className="fw-bold text-white mb-2" style={{ fontSize: "1.3rem" }}>
-                    {st.tagline}
-                  </h3>
-                  <p className="text-white-50 mb-4" style={{ fontSize: "0.9rem", lineHeight: 1.6 }}>
-                    {st.desc}
-                  </p>
-                </div>
 
-                <div className="pt-3 border-top border-white-50">
-                  <span className="text-uppercase small fw-bold text-white-50 d-block mb-2" style={{ fontSize: "0.7rem", letterSpacing: "0.08em" }}>
-                    Key Modules
-                  </span>
-                  <div className="row g-2">
-                    {st.features.map((f, i) => (
-                      <div key={i} className="col-6 d-flex align-items-center gap-1.5 text-white-50 small" style={{ fontSize: "0.78rem" }}>
-                        <CheckCircle2 size={13} style={{ color: "#00bcd4", flexShrink: 0 }} />
-                        <span className="text-truncate">{f}</span>
-                      </div>
-                    ))}
+                  <div className="pt-3" style={{ borderTop: "1px solid rgba(255, 255, 255, 0.14)" }}>
+                    <span
+                      className="text-uppercase small fw-bold d-block mb-2"
+                      style={{ fontSize: "0.7rem", letterSpacing: "0.08em", color: "rgba(255, 255, 255, 0.6)" }}
+                    >
+                      Key Modules
+                    </span>
+                    <div className="row g-2">
+                      {st.features.map((f, i) => (
+                        <div
+                          key={i}
+                          className="col-sm-6 d-flex align-items-center gap-2 small"
+                          style={{ fontSize: "0.82rem", color: "rgba(255, 255, 255, 0.85)" }}
+                        >
+                          <CheckCircle2 size={14} style={{ color: "#5ee6d0", flexShrink: 0 }} />
+                          <span>{f}</span>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 </div>
               </div>

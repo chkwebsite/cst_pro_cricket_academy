@@ -38,30 +38,37 @@ export async function generateMetadata({ params }) {
 
   if (!coach) {
     return {
-      title: "Coach Not Found | CST Cricket Academy",
+      title: "Coach Not Found",
     };
   }
 
+  const coachName = coach.coach_name || "Coach";
+  const specialization = coach.specialization || "Cricket Specialist";
+  const desc =
+    coach.bio ||
+    `View ${coachName}'s coaching profile, ${specialization} expertise, branch assignment, and certifications on CST Cricket Academy MIS.`;
+
   return {
-    title: `${coach.coach_name || "Coach"} - Profile | CST Cricket Academy`,
-    description:
-      coach.bio ||
-      `Learn more about ${coach.coach_name || "our coach"}, ${
-        coach.specialization || "Cricket Specialist"
-      } at CST Cricket Academy. Experience, certifications, and coaching philosophy.`,
+    title: `${coachName} — Coach Profile`,
+    description: desc,
     keywords: [
-      coach.coach_name,
-      coach.specialization,
+      coachName,
+      specialization,
+      coach.academy_name,
       "Cricket Coach Profile",
-      "CST Cricket Academy Coach",
-      "Professional Cricket Training",
+      "Cricket Academy Coach Management",
+      "CST Cricket Academy MIS",
     ].filter(Boolean),
     openGraph: {
-      title: `${coach.coach_name || "Coach"} - Profile | CST Cricket Academy`,
-      description:
-        coach.bio ||
-        `Learn more about ${coach.coach_name || "our coach"} at CST Cricket Academy.`,
+      title: `${coachName} — Coach Profile | CST Cricket Academy MIS`,
+      description: desc,
       images: coach.profile_image ? [{ url: coach.profile_image }] : [],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: `${coachName} — Coach Profile | CST Cricket Academy MIS`,
+      description: desc,
+      images: coach.profile_image ? [coach.profile_image] : [],
     },
   };
 }
