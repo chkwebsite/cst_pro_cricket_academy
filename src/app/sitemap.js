@@ -1,5 +1,5 @@
 export default async function sitemap() {
-  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://stcricketacademy.com";
+  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://cstsports.in";
 
   const staticRoutes = [
     "",

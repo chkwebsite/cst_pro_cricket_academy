@@ -14,7 +14,7 @@ export const metadata = {
     title: "Frequently Asked Questions (FAQ) | CST Cricket Academy",
     description:
       "Find answers to frequently asked questions about cricket admissions, fees, trial sessions, and facilities.",
-    url: "https://stcricketacademy.com/faq",
+    url: `${process.env.NEXT_PUBLIC_SITE_URL || "https://cstsports.in"}/faq`,
   },
 };
 

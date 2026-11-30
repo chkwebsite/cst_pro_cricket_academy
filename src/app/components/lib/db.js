@@ -5,9 +5,9 @@ const isRemoteHost =
     !['localhost', '127.0.0.1'].includes(process.env.DB_HOST.trim().toLowerCase());
 
 const useSsl =
-    process.env.DB_SSL === 'true' ||
-    process.env.DB_SSL === '1' ||
-    (isRemoteHost && process.env.DB_SSL !== 'false');
+    isRemoteHost &&
+    process.env.DB_SSL !== 'false' &&
+    process.env.DB_SSL !== '0';
 
 // Cache pool globally across Next.js dev reloads to prevent connection exhaustion
 const globalForDb = globalThis;

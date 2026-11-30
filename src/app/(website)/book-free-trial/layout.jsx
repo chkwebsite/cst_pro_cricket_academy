@@ -14,7 +14,7 @@ export const metadata = {
     title: "Book a Free Cricket Coaching Trial | CST Cricket Academy",
     description:
       "Register for a 1-day free cricket coaching trial session at CST Cricket Academy.",
-    url: "https://stcricketacademy.com/book-free-trial",
+    url: `${process.env.NEXT_PUBLIC_SITE_URL || "https://cstsports.in"}/book-free-trial`,
   },
 };
 

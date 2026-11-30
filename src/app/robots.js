@@ -1,5 +1,5 @@
 export default function robots() {
-  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://stcricketacademy.com";
+  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://cstsports.in";
 
   return {
     rules: [

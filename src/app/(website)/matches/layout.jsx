@@ -14,7 +14,7 @@ export const metadata = {
     title: "Live Cricket Matches, Fixtures & Scorecards | CST Cricket Academy",
     description:
       "Follow live cricket matches, view upcoming fixtures, results, and detailed team scorecards.",
-    url: "https://stcricketacademy.com/matches",
+    url: `${process.env.NEXT_PUBLIC_SITE_URL || "https://cstsports.in"}/matches`,
   },
 };
 

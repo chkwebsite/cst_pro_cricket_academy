@@ -19,7 +19,7 @@ import ScrollRevealInit from "./components/layout/ScrollRevealInit";
 import ScrollProgressBar from "./components/layout/ScrollProgressBar";
 
 export const metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://stcricketacademy.com"),
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://cstsports.in"),
   title: {
     default: "CST Cricket Academy | Professional Cricket Coaching & Training",
     template: "%s | CST Cricket Academy",
@@ -44,7 +44,7 @@ export const metadata = {
   openGraph: {
     type: "website",
     locale: "en_IN",
-    url: "https://stcricketacademy.com",
+    url: process.env.NEXT_PUBLIC_SITE_URL || "https://cstsports.in",
     siteName: "CST Cricket Academy",
     title: "CST Cricket Academy | Professional Cricket Coaching & Training",
     description:

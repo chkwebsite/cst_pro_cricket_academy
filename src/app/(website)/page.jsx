@@ -33,7 +33,7 @@ export const metadata = {
     title: "CST Cricket Academy | Premier Cricket Academy & Professional Coaching",
     description:
       "State-of-the-art turf pitches, bowling machines, BCCI-certified coaches, and comprehensive cricket training programs.",
-    url: "https://stcricketacademy.com",
+    url: process.env.NEXT_PUBLIC_SITE_URL || "https://cstsports.in",
   },
 };
 

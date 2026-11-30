@@ -15,7 +15,7 @@ export const metadata = {
     title: "Cricket Tournaments & League Cups | CST Cricket Academy",
     description:
       "Explore upcoming cricket tournaments, championship cups, schedules, and register your team online.",
-    url: "https://stcricketacademy.com/tournaments",
+    url: `${process.env.NEXT_PUBLIC_SITE_URL || "https://cstsports.in"}/tournaments`,
   },
 };
 
