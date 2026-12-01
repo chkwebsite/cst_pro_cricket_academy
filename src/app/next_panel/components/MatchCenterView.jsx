@@ -27,9 +27,11 @@ import {
     DISMISSAL_TYPES,
     INNINGS_STATUS_BADGE,
     INNINGS_STATUSES,
+    MIN_MATCH_PLAYERS_PER_TEAM,
     ballsToOvers,
     calculateEconomy,
     calculateStrikeRate,
+    evaluateMatchSquadReadiness,
     formatDate,
     getPlayerDisplayName,
     isMatchDateInFuture,
@@ -370,9 +372,16 @@ export default function MatchCenterView({ initialMatchId = null }) {
     const isInningsCompleted = activeInnings?.innings_status === "Completed";
     const isLockedForCurrentUser = isInningsCompleted && !canEditCompletedInnings;
     const isFutureMatch = Boolean(matchDetails?.match_date && isMatchDateInFuture(matchDetails.match_date));
-    const isScoringLocked = isLockedForCurrentUser || isFutureMatch;
+    const squadStatus = useMemo(
+        () => evaluateMatchSquadReadiness(matchDetails, loading ? null : matchPlayers, MIN_MATCH_PLAYERS_PER_TEAM),
+        [matchDetails, matchPlayers, loading]
+    );
+    const isSquadIncomplete = Boolean(matchDetails && !loading && !squadStatus.ready);
+    const isScoringLocked = isLockedForCurrentUser || isFutureMatch || isSquadIncomplete;
     const lockTooltip = isFutureMatch
         ? `Match scheduled for ${formatDate(matchDetails?.match_date)}. Scores and innings cannot be added or updated before the match date.`
+        : isSquadIncomplete
+        ? squadStatus.message
         : "Innings completed. Only Super Admin and Academy Admin can add or edit scores.";
 
     // Match Result Calculation when both innings are completed
@@ -489,6 +498,10 @@ export default function MatchCenterView({ initialMatchId = null }) {
     // Auto-Sync Innings Totals from Scorecard
     const handleSyncTotals = async () => {
         if (!activeInnings) return;
+        if (isSquadIncomplete) {
+            setError(squadStatus.message);
+            return;
+        }
         setSyncing(true);
         setError("");
         setNotice("");
@@ -807,6 +820,76 @@ export default function MatchCenterView({ initialMatchId = null }) {
                     </div>
                 )}
 
+                {/* Minimum 9 Players Per Team Gate */}
+                {matchDetails && !loading && (
+                    <div className="col-12">
+                        <div
+                            className={`alert ${
+                                isSquadIncomplete
+                                    ? "alert-danger border border-danger-subtle shadow-sm"
+                                    : "alert-success bg-success-subtle border border-success-subtle"
+                            } d-flex flex-wrap align-items-center justify-content-between gap-3 py-3 rounded-3 mb-0`}
+                        >
+                            <div className="d-flex align-items-start gap-3">
+                                {isSquadIncomplete ? (
+                                    <Lock size={22} className="text-danger flex-shrink-0 mt-1" />
+                                ) : (
+                                    <Users size={20} className="text-success flex-shrink-0 mt-1" />
+                                )}
+                                <div>
+                                    <div className="fw-bold d-flex flex-wrap align-items-center gap-2">
+                                        <span>
+                                            {isSquadIncomplete
+                                                ? `Scoring Locked — Minimum ${MIN_MATCH_PLAYERS_PER_TEAM} Match Players Required Per Team`
+                                                : "Match Squads Ready for Scoring"}
+                                        </span>
+                                        <span
+                                            className={`badge ${
+                                                squadStatus.teamACount >= MIN_MATCH_PLAYERS_PER_TEAM
+                                                    ? "bg-success"
+                                                    : "bg-danger"
+                                            }`}
+                                        >
+                                            {squadStatus.teamAName}: {squadStatus.teamACount}/{MIN_MATCH_PLAYERS_PER_TEAM}
+                                        </span>
+                                        <span
+                                            className={`badge ${
+                                                squadStatus.teamBCount >= MIN_MATCH_PLAYERS_PER_TEAM
+                                                    ? "bg-success"
+                                                    : "bg-danger"
+                                            }`}
+                                        >
+                                            {squadStatus.teamBName}: {squadStatus.teamBCount}/{MIN_MATCH_PLAYERS_PER_TEAM}
+                                        </span>
+                                    </div>
+                                    {isSquadIncomplete && (
+                                        <div className="small mt-1">{squadStatus.message}</div>
+                                    )}
+                                </div>
+                            </div>
+                            <div className="d-flex flex-wrap gap-2">
+                                {matchDetails?.tournament_id && (
+                                    <button
+                                        type="button"
+                                        className="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1"
+                                        onClick={handleSyncTournamentSquad}
+                                        disabled={syncingSquad}
+                                    >
+                                        <Users size={14} />
+                                        <span>{syncingSquad ? "Syncing..." : "Sync Tournament Squad"}</span>
+                                    </button>
+                                )}
+                                <Link
+                                    href={`/next_panel/match-players/new?match_id=${selectedMatchId}`}
+                                    className={`btn btn-sm ${isSquadIncomplete ? "btn-danger" : "btn-outline-success"}`}
+                                >
+                                    <PlusCircle size={14} className="me-1" /> Add Match Players
+                                </Link>
+                            </div>
+                        </div>
+                    </div>
+                )}
+
                 {/* Winner & Match Result Banner (When both innings are completed) */}
                 {matchResult && (
                     <div className="col-12">
@@ -902,12 +985,12 @@ export default function MatchCenterView({ initialMatchId = null }) {
                                     <span>Sync Tournament Squad</span>
                                 </button>
                             )}
-                            {isFutureMatch ? (
+                            {isFutureMatch || isSquadIncomplete ? (
                                 <button
                                     type="button"
                                     className="btn btn-sm btn-outline-secondary opacity-75"
                                     disabled
-                                    title={`Innings cannot be added before match date (${formatDate(matchDetails?.match_date)})`}
+                                    title={lockTooltip}
                                 >
                                     <Lock size={14} className="me-1" /> Add Innings (Locked)
                                 </button>
@@ -938,14 +1021,17 @@ export default function MatchCenterView({ initialMatchId = null }) {
                                 </span>
                             </div>
                             <p>To begin scoring, start by creating the first innings for this match.</p>
-                            {isFutureMatch ? (
+                            {isFutureMatch || isSquadIncomplete ? (
                                 <button
                                     type="button"
                                     className="btn btn-secondary"
                                     disabled
-                                    title={`Innings cannot be created before match date (${formatDate(matchDetails?.match_date)})`}
+                                    title={lockTooltip}
                                 >
-                                    <Lock size={16} className="me-1" /> Create 1st Innings (Locked until {formatDate(matchDetails?.match_date)})
+                                    <Lock size={16} className="me-1" />{" "}
+                                    {isFutureMatch
+                                        ? `Create 1st Innings (Locked until ${formatDate(matchDetails?.match_date)})`
+                                        : `Create 1st Innings (Need ${MIN_MATCH_PLAYERS_PER_TEAM}+ players per team)`}
                                 </button>
                             ) : (
                                 <Link
@@ -1010,11 +1096,24 @@ export default function MatchCenterView({ initialMatchId = null }) {
                                             <span>
                                                 <strong>CRR:</strong> {crr}
                                             </span>
-                                            {activeInnings.target_runs && (
-                                                <span className="text-primary fw-bold">
-                                                    Target: {activeInnings.target_runs} runs
-                                                </span>
-                                            )}
+                                            {(() => {
+                                                const innNo = Number(activeInnings.innings_no) || 1;
+                                                if (innNo !== 2) return null;
+                                                const inn1 = inningsList.find((i) => Number(i.innings_no) === 1);
+                                                const computedFromInn1 =
+                                                    inn1 && (inn1.innings_status === "Completed" || Number(inn1.total_runs) > 0)
+                                                        ? (Number(inn1.total_runs) || 0) + 1
+                                                        : null;
+                                                const displayTarget =
+                                                    computedFromInn1 ||
+                                                    (Number(activeInnings.target_runs) > 0 ? Number(activeInnings.target_runs) : null);
+                                                if (!displayTarget) return null;
+                                                return (
+                                                    <span className="text-primary fw-bold">
+                                                        Target: {displayTarget} runs
+                                                    </span>
+                                                );
+                                            })()}
                                             <span>
                                                 <strong>Extras:</strong> {activeInnings.extras} (w {activeInnings.wides}, nb {activeInnings.no_balls}, b {activeInnings.byes}, lb {activeInnings.leg_byes})
                                             </span>

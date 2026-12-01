@@ -17,11 +17,13 @@ import {
     Video,
     Zap,
 } from "lucide-react";
+import { createWebsiteMetadata } from "../components/lib/seo";
 
-export const metadata = {
+export const metadata = createWebsiteMetadata({
     title: "Cricket Facilities, Turf Pitches & Ground Infrastructure Management",
     description:
         "Manage and showcase cricket academy facilities — natural turf wickets, bowling machines, 800-lux floodlit grounds, video analysis labs, indoor nets, and athlete fitness zones in CST Sports MIS.",
+    path: "/facilities",
     keywords: [
         "Cricket Ground and Facility Management",
         "Turf Wickets Cricket Academy",
@@ -31,22 +33,13 @@ export const metadata = {
         "Indoor Cricket Nets Software",
         "Cricket Academy Infrastructure",
     ],
-    alternates: {
-        canonical: "/facilities",
-    },
-    openGraph: {
-        title: "Cricket Facilities & Ground Infrastructure Management | CST Cricket Academy MIS",
-        description:
-            "Natural turf wickets, bowling machines, floodlit grounds, and digital facility scheduling managed through CST Cricket Academy MIS.",
-        url: `${process.env.NEXT_PUBLIC_SITE_URL || "https://cstsports.in"}/facilities`,
-    },
-    twitter: {
-        card: "summary_large_image",
-        title: "Cricket Facilities & Infrastructure Management | CST Cricket Academy MIS",
-        description:
-            "Turf wickets, bowling machines, floodlit grounds, and facility scheduling in CST Sports MIS.",
-    },
-};
+    ogTitle: "Cricket Facilities & Ground Infrastructure Management | CST Cricket Academy MIS",
+    ogDescription:
+        "Natural turf wickets, bowling machines, floodlit grounds, and digital facility scheduling managed through CST Cricket Academy MIS.",
+    twitterTitle: "Cricket Facilities & Infrastructure Management | CST Cricket Academy MIS",
+    twitterDescription:
+        "Turf wickets, bowling machines, floodlit grounds, and facility scheduling in CST Sports MIS.",
+});
 
 const FACILITIES_DATA = [
     {

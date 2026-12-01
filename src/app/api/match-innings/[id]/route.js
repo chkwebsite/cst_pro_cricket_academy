@@ -3,6 +3,7 @@ import pool from "@/app/components/lib/db";
 import { getAuthenticatedUser, verifyRecordAccess } from "@/app/components/lib/tenant-isolation";
 import { checkAndUpdateInningsAndMatchCompletion } from "@/app/components/lib/match-completion-helper";
 import { validateMatchDateForScoring } from "@/app/components/lib/match-date-validator";
+import { validateMatchSquadMinPlayers } from "@/app/components/lib/match-squad-validator";
 
 // GET: Get single innings
 export async function GET(request, { params }) {
@@ -111,7 +112,7 @@ export async function PUT(request, { params }) {
         for (const field of allowedFields) {
             if (Object.prototype.hasOwnProperty.call(body, field)) {
                 updates.push(`${field} = ?`);
-                values.push(body[field]);
+                values.push(field === "target_runs" && body[field] === "" ? null : body[field]);
             }
         }
 
@@ -151,6 +152,22 @@ export async function PUT(request, { params }) {
             return NextResponse.json(
                 { success: false, message: dateCheck.message, errors: { match_id: dateCheck.message } },
                 { status: 400 }
+            );
+        }
+
+        // Rule: Both teams must have minimum 9 match players before updating innings/score
+        const squadCheck = await validateMatchSquadMinPlayers(connection, existing.match_id, "Match innings");
+        if (!squadCheck.allowed) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: squadCheck.message,
+                    errors: { match_id: squadCheck.message },
+                    team_a_players_count: squadCheck.teamACount,
+                    team_b_players_count: squadCheck.teamBCount,
+                    min_required_players: squadCheck.minRequired,
+                },
+                { status: squadCheck.status || 400 }
             );
         }
 
@@ -376,6 +393,17 @@ export async function PUT(request, { params }) {
                 },
                 { status: 400 }
             );
+        }
+
+        // Innings 1 never has a target_runs value; always clear to NULL
+        if (Number(updated.innings_no) === 1) {
+            const targetIdx = updates.findIndex((u) => u.startsWith("target_runs"));
+            if (targetIdx >= 0) {
+                values[targetIdx] = null;
+            } else {
+                updates.push("target_runs = ?");
+                values.push(null);
+            }
         }
 
         // Rule: If 10 wickets dismissed or overs limit reached, auto-mark Completed

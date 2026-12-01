@@ -1,11 +1,13 @@
 import PageHeader from "../components/layout/PageHeader";
 import Link from "next/link";
 import { Truck, MapPin, PackageCheck, Clock, ShieldCheck } from "lucide-react";
+import { createWebsiteMetadata } from "../components/lib/seo";
 
-export const metadata = {
+export const metadata = createWebsiteMetadata({
     title: "Shipping & Delivery Policy — Pro Shop",
     description:
         "Shipping timelines, order tracking, express delivery, and academy branch pickup options for cricket equipment ordered through the CST Cricket Academy MIS Pro Shop.",
+    path: "/shipping-policy",
     keywords: [
         "Shipping Policy",
         "Cricket Gear Delivery",
@@ -13,14 +15,10 @@ export const metadata = {
         "Academy Branch Pickup",
         "CST Cricket Academy Pro Shop",
     ],
-    alternates: {
-        canonical: "/shipping-policy",
-    },
-    openGraph: {
-        title: "Shipping & Delivery Policy | CST Cricket Academy MIS Pro Shop",
-        description: "Shipping timelines and delivery details for CST Cricket Academy MIS Pro Shop.",
-    },
-};
+    ogTitle: "Shipping & Delivery Policy | CST Cricket Academy MIS Pro Shop",
+    ogDescription:
+        "Shipping timelines and delivery details for CST Cricket Academy MIS Pro Shop.",
+});
 
 export default function ShippingPolicyPage() {
     return (

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import pool from "@/app/components/lib/db";
 import { getAuthenticatedUser } from "@/app/components/lib/tenant-isolation.js";
 import { validateMatchDateForScoring } from "@/app/components/lib/match-date-validator";
+import { validateMatchSquadMinPlayers } from "@/app/components/lib/match-squad-validator";
 
 /*
 |--------------------------------------------------------------------------
@@ -175,6 +176,25 @@ export async function POST(request, { params }) {
         );
 
         let importedPlayersCount = 0;
+        const [existingCountsRows] = await connection.query(
+            `SELECT team_id,
+                    SUM(CASE WHEN playing_11 = 1 AND status = 1 THEN 1 ELSE 0 END) AS playing_count,
+                    SUM(CASE WHEN captain = 1 AND status = 1 THEN 1 ELSE 0 END) AS captain_count,
+                    SUM(CASE WHEN vice_captain = 1 AND status = 1 THEN 1 ELSE 0 END) AS vc_count
+             FROM cst_match_players
+             WHERE match_id = ?
+             GROUP BY team_id`,
+            [matchId]
+        );
+        const playingByTeam = {};
+        const captainByTeam = {};
+        const vcByTeam = {};
+        for (const row of existingCountsRows) {
+            playingByTeam[Number(row.team_id)] = Number(row.playing_count) || 0;
+            captainByTeam[Number(row.team_id)] = (Number(row.captain_count) || 0) > 0;
+            vcByTeam[Number(row.team_id)] = (Number(row.vc_count) || 0) > 0;
+        }
+
         for (const p of registeredPlayers) {
             // Check if already in match squad
             const [exists] = await connection.query(
@@ -197,10 +217,17 @@ export async function POST(request, { params }) {
             );
 
             if (!exists.length) {
-                const isCaptain = String(p.player_role || "").toLowerCase().includes("captain") &&
-                    !String(p.player_role || "").toLowerCase().includes("vice");
-                const isViceCaptain = String(p.player_role || "").toLowerCase().includes("vice");
-                const isKeeper = String(p.player_role || "").toLowerCase().includes("keeper");
+                const tid = Number(p.team_id);
+                const currentPlaying = playingByTeam[tid] || 0;
+                const canBePlaying11 = currentPlaying < 11;
+                const roleStr = String(p.player_role || "").toLowerCase();
+                const wantsCaptain = canBePlaying11 && roleStr.includes("captain") && !roleStr.includes("vice") && !captainByTeam[tid];
+                const wantsVc = canBePlaying11 && roleStr.includes("vice") && !vcByTeam[tid];
+                const wantsKeeper = canBePlaying11 && roleStr.includes("keeper");
+
+                if (canBePlaying11) playingByTeam[tid] = currentPlaying + 1;
+                if (wantsCaptain) captainByTeam[tid] = true;
+                if (wantsVc) vcByTeam[tid] = true;
 
                 await connection.query(
                     `INSERT INTO cst_match_players (
@@ -219,30 +246,38 @@ export async function POST(request, { params }) {
                         player_fee,
                         paid_amount,
                         payment_status
-                    ) VALUES (?, ?, ?, ?, ?, ?, 1, 0, ?, ?, ?, 1, 0, 0, 'Paid')`,
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, 0, 'Paid')`,
                     [
                         matchId,
-                        Number(p.team_id),
+                        tid,
                         p.user_id ? Number(p.user_id) : null,
                         p.outside_player_id ? Number(p.outside_player_id) : null,
                         p.tournament_team_player_id,
                         p.jersey_no || null,
-                        isCaptain ? 1 : 0,
-                        isViceCaptain ? 1 : 0,
-                        isKeeper ? 1 : 0,
+                        canBePlaying11 ? 1 : 0,
+                        canBePlaying11 ? 0 : 1,
+                        wantsCaptain ? 1 : 0,
+                        wantsVc ? 1 : 0,
+                        wantsKeeper ? 1 : 0,
                     ]
                 );
                 importedPlayersCount++;
             }
         }
 
-        // 5. Ensure Innings 1 and Innings 2 exist in cst_match_innings
+        // 5. Only auto-initialize Innings 1 and Innings 2 if both teams have >= 9 match players
+        const squadCheck = await validateMatchSquadMinPlayers(
+            connection,
+            matchId,
+            "Tournament innings and scorecard"
+        );
+
         const [existingInnings] = await connection.query(
             `SELECT id, innings_no FROM cst_match_innings WHERE match_id = ? ORDER BY innings_no ASC`,
             [matchId]
         );
 
-        if (existingInnings.length === 0) {
+        if (existingInnings.length === 0 && squadCheck.allowed) {
             // Create Innings 1: Team A batting, Team B bowling
             await connection.query(
                 `INSERT INTO cst_match_innings (
@@ -270,7 +305,7 @@ export async function POST(request, { params }) {
                     tm.team_a_runs ? Number(tm.team_a_runs) : 0,
                     tm.team_a_wickets ? Number(tm.team_a_wickets) : 0,
                     tm.team_a_overs ? String(tm.team_a_overs) : "0.0",
-                    tm.status === "Completed" ? "completed" : "in_progress",
+                    tm.status === "Completed" ? "Completed" : "In Progress",
                 ]
             );
 
@@ -301,16 +336,22 @@ export async function POST(request, { params }) {
                     tm.team_b_runs ? Number(tm.team_b_runs) : 0,
                     tm.team_b_wickets ? Number(tm.team_b_wickets) : 0,
                     tm.team_b_overs ? String(tm.team_b_overs) : "0.0",
-                    tm.status === "Completed" ? "completed" : "scheduled",
+                    tm.status === "Completed" ? "Completed" : "Not Started",
                 ]
             );
         }
 
         return NextResponse.json({
             success: true,
-            message: "Tournament scorecard initialized successfully with squad players and innings.",
+            message: squadCheck.allowed
+                ? "Tournament scorecard initialized successfully with squad players and innings."
+                : squadCheck.message,
             match_id: matchId,
             imported_players: importedPlayersCount,
+            min_squad_ready: squadCheck.allowed,
+            team_a_players_count: squadCheck.teamACount ?? 0,
+            team_b_players_count: squadCheck.teamBCount ?? 0,
+            min_required_players: squadCheck.minRequired,
             redirect_url: `/next_panel/match-scorecard/center?match_id=${matchId}`,
         });
     } catch (error) {

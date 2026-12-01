@@ -105,6 +105,123 @@ export function calculateEconomy(runsConceded, ballsBowled) {
     return ((r * 6) / b).toFixed(2);
 }
 
+export const MIN_MATCH_PLAYERS_PER_TEAM = 9;
+
+/**
+ * Evaluates whether BOTH teams in a match/fixture have at least `minPerTeam` (9) active players.
+ * Prefers counting `matchPlayersList` when provided (non-null), otherwise uses
+ * `team_a_players_count` / `team_b_players_count` from match/fixture API payloads.
+ */
+export function evaluateMatchSquadReadiness(
+    matchObj,
+    matchPlayersList = null,
+    minPerTeam = MIN_MATCH_PLAYERS_PER_TEAM
+) {
+    if (!matchObj) {
+        return {
+            ready: false,
+            minRequired: minPerTeam,
+            teamACount: 0,
+            teamBCount: 0,
+            teamAName: "Team A",
+            teamBName: "Team B",
+            message: "Select a match first.",
+        };
+    }
+
+    const teamAId = Number(matchObj.team_a_id) || 0;
+    const teamBId = Number(matchObj.team_b_id) || 0;
+    const teamAName = matchObj.team_a_name || "Team A";
+    const teamBName = matchObj.team_b_name || "Team B";
+
+    let teamACount = Number(matchObj.team_a_players_count ?? 0);
+    let teamBCount = Number(matchObj.team_b_players_count ?? 0);
+
+    if (Array.isArray(matchPlayersList)) {
+        teamACount = matchPlayersList.filter(
+            (p) => Number(p.team_id) === teamAId && Number(p.status ?? 1) === 1
+        ).length;
+        teamBCount = matchPlayersList.filter(
+            (p) => Number(p.team_id) === teamBId && Number(p.status ?? 1) === 1
+        ).length;
+    }
+
+    const ready = teamAId > 0 && teamBId > 0 && teamACount >= minPerTeam && teamBCount >= minPerTeam;
+    const missing = [];
+    if (teamACount < minPerTeam) missing.push(`${teamAName} (${teamACount}/${minPerTeam})`);
+    if (teamBCount < minPerTeam) missing.push(`${teamBName} (${teamBCount}/${minPerTeam})`);
+
+    const message = ready
+        ? ""
+        : `Minimum ${minPerTeam} players required in BOTH teams before adding or updating scores. Pending: ${missing.join(", ")}.`;
+
+    return {
+        ready,
+        minRequired: minPerTeam,
+        teamACount,
+        teamBCount,
+        teamAName,
+        teamBName,
+        message,
+    };
+}
+
+/**
+ * Validates Quick Score values before submitting.
+ */
+export function validateQuickScoreInput({
+    matchOvers = 20,
+    teamARuns,
+    teamAWickets,
+    teamAOvers,
+    teamBRuns,
+    teamBWickets,
+    teamBOvers,
+}) {
+    const maxOvers = Number(matchOvers) > 0 ? Number(matchOvers) : 20;
+    const maxBalls = oversToBalls(maxOvers);
+
+    for (const [label, val] of [
+        ["Team A runs", teamARuns],
+        ["Team B runs", teamBRuns],
+    ]) {
+        if (val !== "" && val !== null && val !== undefined) {
+            const n = Number(val);
+            if (!Number.isInteger(n) || n < 0) {
+                return `${label} must be a non-negative whole number.`;
+            }
+        }
+    }
+
+    for (const [label, val] of [
+        ["Team A wickets", teamAWickets],
+        ["Team B wickets", teamBWickets],
+    ]) {
+        if (val !== "" && val !== null && val !== undefined) {
+            const n = Number(val);
+            if (!Number.isInteger(n) || n < 0 || n > 10) {
+                return `${label} must be between 0 and 10.`;
+            }
+        }
+    }
+
+    for (const [label, val] of [
+        ["Team A overs", teamAOvers],
+        ["Team B overs", teamBOvers],
+    ]) {
+        if (val !== "" && val !== null && val !== undefined) {
+            if (!isValidCricketOvers(val)) {
+                return `${label} has invalid cricket overs format (use .0 to .5, e.g. 19.4).`;
+            }
+            if (oversToBalls(val) > maxBalls) {
+                return `${label} (${val}) cannot exceed the match limit of ${maxOvers} overs.`;
+            }
+        }
+    }
+
+    return "";
+}
+
 export function getPlayerDisplayName(player) {
     if (!player) return "Unknown Player";
     if (player.player_name) return player.player_name;

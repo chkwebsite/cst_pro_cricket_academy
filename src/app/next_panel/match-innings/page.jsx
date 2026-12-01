@@ -50,13 +50,16 @@ function getMatchResultText(match, innings) {
     const inn2 = innings.find((i) => Number(i.innings_no) === 2);
 
     if (inn1 && inn2) {
-        const r1 = inn1.target_runs ? Number(inn1.target_runs) : (Number(inn1.total_runs) + Number(inn1.extras || 0));
-        const r2 = inn2.target_runs ? Number(inn2.target_runs) : (Number(inn2.total_runs) + Number(inn2.extras || 0));
+        const r1 = Number(inn1.total_runs) || 0;
+        const r2 = Number(inn2.total_runs) || 0;
         const w2 = Number(inn2.total_wickets) || 0;
-        const target = inn2.target_runs ? Number(inn2.target_runs) : (inn1.target_runs ? Number(inn1.target_runs) : r1);
+        const target =
+            inn2.target_runs && Number(inn2.target_runs) > 0
+                ? Number(inn2.target_runs)
+                : r1 + 1;
 
         if (r2 >= target) {
-            const wicketsRemaining = Math.max(0, 10 - w2);
+            const wicketsRemaining = Math.max(1, 10 - w2);
             return `${inn2.batting_team_name} won by ${wicketsRemaining} wicket${wicketsRemaining === 1 ? "" : "s"}`;
         }
 
@@ -76,8 +79,8 @@ function getMatchResultText(match, innings) {
         }
 
         if (inn2.innings_status === "In Progress") {
-            const needed = target - r2;
-            return `${inn2.batting_team_name} need ${needed} runs`;
+            const needed = Math.max(1, target - r2);
+            return `${inn2.batting_team_name} need ${needed} run${needed === 1 ? "" : "s"}`;
         }
     } else if (inn1) {
         if (inn1.innings_status === "In Progress") {
@@ -766,7 +769,7 @@ export default function MatchInningsPage() {
                                                         lineHeight: 1.1,
                                                     }}
                                                 >
-                                                    {item.target_runs ? item.target_runs : (Number(item.total_runs || 0) + Number(item.extras || 0))}/{item.total_wickets}
+                                                    {Number(item.total_runs || 0)}/{item.total_wickets}
                                                 </div>
                                                 <div
                                                     style={{
@@ -775,7 +778,7 @@ export default function MatchInningsPage() {
                                                         marginTop: "1px",
                                                     }}
                                                 >
-                                                    {Number(item.extras || 0) > 0 ? `${item.total_runs} + ${item.extras} ex` : `${item.total_runs} runs`}
+                                                    {Number(item.extras || 0) > 0 ? `${item.total_runs} runs (incl. ${item.extras} ex)` : `${item.total_runs} runs`}
                                                 </div>
                                             </div>
 
@@ -826,7 +829,7 @@ export default function MatchInningsPage() {
 
                                             {/* Col 6: Target */}
                                             <div>
-                                                {item.target_runs ? (
+                                                {Number(item.innings_no) === 2 && Number(item.target_runs) > 0 ? (
                                                     <div>
                                                         <span
                                                             className="badge rounded-pill"
@@ -849,7 +852,7 @@ export default function MatchInningsPage() {
                                                                 whiteSpace: "nowrap",
                                                             }}
                                                         >
-                                                            Target for {item.bowling_team_name}
+                                                            Target for {item.batting_team_name}
                                                         </div>
                                                     </div>
                                                 ) : (

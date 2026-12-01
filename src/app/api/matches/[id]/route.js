@@ -114,7 +114,9 @@ export async function GET(request, { params }) {
                             g.ground_name,
                             gb.booking_no,
         (SELECT COUNT(*) FROM cst_match_innings WHERE match_id = m.id) AS innings_count,
-        (SELECT COUNT(*) FROM cst_match_scorecard WHERE match_id = m.id) AS scorecard_count
+        (SELECT COUNT(*) FROM cst_match_scorecard WHERE match_id = m.id) AS scorecard_count,
+        (SELECT COUNT(*) FROM cst_match_players WHERE match_id = m.id AND team_id = m.team_a_id AND status = 1) AS team_a_players_count,
+        (SELECT COUNT(*) FROM cst_match_players WHERE match_id = m.id AND team_id = m.team_b_id AND status = 1) AS team_b_players_count
         FROM cst_matches m
         LEFT JOIN cst_academy a
             ON a.id = m.academy_id

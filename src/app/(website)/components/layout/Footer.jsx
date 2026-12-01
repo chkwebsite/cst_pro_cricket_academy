@@ -85,6 +85,7 @@ export default function Footer({
               <li><Link href="/rules">Rules &amp; Regulations</Link></li>
               <li><Link href="/ground-booking">Ground Booking</Link></li>
               <li><Link href="/my-bookings">My Slot Bookings</Link></li>
+              <li><Link href="/sitemap">Site Map</Link></li>
             </ul>
           </div>
 
@@ -103,11 +104,12 @@ export default function Footer({
 
         <div className="footer__bottom">
           <span>© {currentYear} {academyName}. All rights reserved.</span>
-          <span style={{ display: "flex", gap: "20px" }}>
+          <span style={{ display: "flex", gap: "20px", flexWrap: "wrap" }}>
             <Link href="/privacy-policy">Privacy</Link>
             <Link href="/terms-conditions">Terms</Link>
             <Link href="/refund-policy">Refunds</Link>
             <Link href="/shipping-policy">Shipping</Link>
+            <Link href="/sitemap">Site Map</Link>
           </span>
         </div>
       </div>

@@ -1,11 +1,13 @@
 import PageHeader from "../components/layout/PageHeader";
 import GalleryGridSection from "../components/gallery/GalleryGridSection";
 import CtaSection from "../components/home/CtaSection";
+import { createWebsiteMetadata } from "../components/lib/seo";
 
-export const metadata = {
+export const metadata = createWebsiteMetadata({
   title: "Academy Photo & Video Gallery Management",
   description:
     "Browse cricket academy albums, match highlights, tournament photos, net practice sessions, and trophy celebrations managed via the CST Cricket Academy MIS gallery module.",
+  path: "/gallery",
   keywords: [
     "Cricket Academy Gallery",
     "Cricket Match Photos and Videos",
@@ -13,22 +15,13 @@ export const metadata = {
     "Cricket Tournament Highlights",
     "Cricket Training Media Albums",
   ],
-  alternates: {
-    canonical: "/gallery",
-  },
-  openGraph: {
-    title: "Academy Photo & Video Gallery | CST Cricket Academy MIS",
-    description:
-      "Explore match moments, net practice sessions, and tournament highlights organized through CST Cricket Academy MIS.",
-    url: `${process.env.NEXT_PUBLIC_SITE_URL || "https://cstsports.in"}/gallery`,
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "Academy Photo & Video Gallery | CST Cricket Academy MIS",
-    description:
-      "Explore cricket academy training, match, and tournament albums.",
-  },
-};
+  ogTitle: "Academy Photo & Video Gallery | CST Cricket Academy MIS",
+  ogDescription:
+    "Explore match moments, net practice sessions, and tournament highlights organized through CST Cricket Academy MIS.",
+  twitterTitle: "Academy Photo & Video Gallery | CST Cricket Academy MIS",
+  twitterDescription:
+    "Explore cricket academy training, match, and tournament albums.",
+});
 
 export default function GalleryPage() {
   return (

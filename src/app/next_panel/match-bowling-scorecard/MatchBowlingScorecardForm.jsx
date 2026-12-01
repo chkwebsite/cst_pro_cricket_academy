@@ -6,7 +6,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useUser } from "../components/UserContext";
 import {
+    MIN_MATCH_PLAYERS_PER_TEAM,
     calculateEconomy,
+    evaluateMatchSquadReadiness,
     formatDate,
     getPlayerDisplayName,
     isMatchDateInFuture,
@@ -48,6 +50,8 @@ export default function MatchBowlingScorecardForm({ id = null, returnTo = "/next
     const [matches, setMatches] = useState([]);
     const [inningsList, setInningsList] = useState([]);
     const [bowlingPlayers, setBowlingPlayers] = useState([]);
+    const [allMatchPlayers, setAllMatchPlayers] = useState([]);
+    const [matchPlayersLoaded, setMatchPlayersLoaded] = useState(false);
     const [existingBowling, setExistingBowling] = useState([]);
 
     const [loading, setLoading] = useState(false);
@@ -143,27 +147,37 @@ export default function MatchBowlingScorecardForm({ id = null, returnTo = "/next
         return () => controller.abort();
     }, [formData.match_id, isEdit]);
 
-    // Fetch bowling team match players
+    // Fetch match players (full squad for min-9 validation + filtered bowling team players)
     useEffect(() => {
         if (!formData.match_id) {
             setBowlingPlayers([]);
+            setAllMatchPlayers([]);
+            setMatchPlayersLoaded(false);
             return;
         }
 
         const currentInnings = inningsList.find((i) => String(i.id) === String(formData.innings_id));
-    const isLockedForCurrentUser = currentInnings?.innings_status === "Completed" && !canEditCompletedInnings;
+        setMatchPlayersLoaded(false);
 
         const controller = new AbortController();
         (async () => {
             try {
-                let url = `/api/match-players?match_id=${formData.match_id}`;
-                if (currentInnings?.bowling_team_id) {
-                    url += `&team_id=${currentInnings.bowling_team_id}`;
-                }
-                const res = await fetch(url, { signal: controller.signal });
+                const res = await fetch(`/api/match-players?match_id=${formData.match_id}`, {
+                    signal: controller.signal,
+                });
                 const json = await res.json();
                 if (res.ok && json.success) {
-                    setBowlingPlayers(json.data || []);
+                    const all = json.data || [];
+                    setAllMatchPlayers(all);
+                    setMatchPlayersLoaded(true);
+                    if (currentInnings?.bowling_team_id) {
+                        const filtered = all.filter(
+                            (p) => Number(p.team_id) === Number(currentInnings.bowling_team_id)
+                        );
+                        setBowlingPlayers(filtered.length > 0 ? filtered : all);
+                    } else {
+                        setBowlingPlayers(all);
+                    }
                 }
             } catch {
                 /* ignore */
@@ -236,6 +250,12 @@ export default function MatchBowlingScorecardForm({ id = null, returnTo = "/next
 
     const selectedMatch = matches.find((m) => String(m.id) === String(formData.match_id));
     const isFutureMatch = Boolean(selectedMatch?.match_date && isMatchDateInFuture(selectedMatch.match_date));
+    const squadStatus = evaluateMatchSquadReadiness(
+        selectedMatch,
+        matchPlayersLoaded ? allMatchPlayers : null,
+        MIN_MATCH_PLAYERS_PER_TEAM
+    );
+    const isSquadIncomplete = Boolean(selectedMatch && matchPlayersLoaded && !squadStatus.ready);
     const matchOvers = selectedMatch?.overs ? Number(selectedMatch.overs) : 20;
     const maxMatchBalls = matchOvers * 6;
 
@@ -358,6 +378,11 @@ export default function MatchBowlingScorecardForm({ id = null, returnTo = "/next
             return;
         }
 
+        if (isSquadIncomplete) {
+            setError(squadStatus.message);
+            return;
+        }
+
         const clientErrors = validateAll();
         if (Object.keys(clientErrors).length > 0) {
             setFieldErrors(clientErrors);
@@ -436,7 +461,7 @@ export default function MatchBowlingScorecardForm({ id = null, returnTo = "/next
             {successMsg && <div className="alert alert-success">{successMsg}</div>}
 
             <div className="row g-3">
-                {/* Future Match Locked Alert */}
+                {/* Upcoming Match Locked Alert */}
                 {isFutureMatch && (
                     <div className="col-12">
                         <div className="alert alert-warning border border-warning-subtle d-flex align-items-center gap-2 mb-0 shadow-sm">
@@ -444,6 +469,25 @@ export default function MatchBowlingScorecardForm({ id = null, returnTo = "/next
                             <span>
                                 <strong>Upcoming Match ({formatDate(selectedMatch?.match_date)}):</strong> Bowling scores cannot be added or updated before the scheduled match date.
                             </span>
+                        </div>
+                    </div>
+                )}
+
+                {/* Minimum 9 Players Per Team Gate */}
+                {isSquadIncomplete && (
+                    <div className="col-12">
+                        <div className="alert alert-danger border border-danger-subtle d-flex flex-wrap align-items-center justify-content-between gap-2 mb-0 shadow-sm">
+                            <div className="d-flex align-items-start gap-2">
+                                <Lock size={18} className="text-danger flex-shrink-0 mt-1" />
+                                <span>
+                                    <strong>Squad Minimum Not Met ({squadStatus.teamAName}: {squadStatus.teamACount}/9, {squadStatus.teamBName}: {squadStatus.teamBCount}/9):</strong> {squadStatus.message}
+                                </span>
+                            </div>
+                            {formData.match_id && (
+                                <Link href={`/next_panel/match-players/new?match_id=${formData.match_id}`} className="btn btn-sm btn-danger">
+                                    Add Match Players
+                                </Link>
+                            )}
                         </div>
                     </div>
                 )}
@@ -754,7 +798,7 @@ export default function MatchBowlingScorecardForm({ id = null, returnTo = "/next
                     <Link href={returnTo} className="btn btn-outline-secondary px-4">
                         Cancel
                     </Link>
-                    <button type="submit" className="btn btn-primary px-4" disabled={loading || hasValidationErrors || isLockedForCurrentUser || isFutureMatch}>
+                    <button type="submit" className="btn btn-primary px-4" disabled={loading || hasValidationErrors || isLockedForCurrentUser || isFutureMatch || isSquadIncomplete}>
                         {loading ? (
                             <>
                                 <RefreshCw className="spinner-border spinner-border-sm me-2" />

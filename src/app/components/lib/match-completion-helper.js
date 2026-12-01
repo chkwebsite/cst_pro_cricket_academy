@@ -53,6 +53,53 @@ export async function checkAndUpdateInningsAndMatchCompletion(connection, matchI
 
         let anyInningsUpdated = false;
 
+        // Normalize target_runs across innings before evaluating completion:
+        // - Innings 1 never has a chasing target (must remain NULL)
+        // - Innings 2 target equals (Innings 1 total_runs + 1) once Innings 1 has batted/completed
+        const inn1Record = allInnings.find((i) => Number(i.innings_no) === 1);
+        const expectedSecondInningsTarget =
+            inn1Record && (inn1Record.innings_status === "Completed" || Number(inn1Record.total_runs) > 0)
+                ? (Number(inn1Record.total_runs) || 0) + 1
+                : null;
+
+        for (const inn of allInnings) {
+            const innNo = Number(inn.innings_no) || 1;
+            if (innNo === 1 && inn.target_runs !== null && inn.target_runs !== undefined) {
+                await conn.execute(
+                    `UPDATE cst_match_innings
+                     SET target_runs = NULL,
+                         updated_at = NOW()
+                     WHERE id = ?`,
+                    [inn.id]
+                );
+                inn.target_runs = null;
+                anyInningsUpdated = true;
+            } else if (innNo === 2 && inn1Record) {
+                const currentTarget = inn.target_runs !== null && inn.target_runs !== undefined ? Number(inn.target_runs) : null;
+                if (expectedSecondInningsTarget !== null && currentTarget !== expectedSecondInningsTarget) {
+                    await conn.execute(
+                        `UPDATE cst_match_innings
+                         SET target_runs = ?,
+                             updated_at = NOW()
+                         WHERE id = ?`,
+                        [expectedSecondInningsTarget, inn.id]
+                    );
+                    inn.target_runs = expectedSecondInningsTarget;
+                    anyInningsUpdated = true;
+                } else if (expectedSecondInningsTarget === null && currentTarget !== null) {
+                    await conn.execute(
+                        `UPDATE cst_match_innings
+                         SET target_runs = NULL,
+                             updated_at = NOW()
+                         WHERE id = ?`,
+                        [inn.id]
+                    );
+                    inn.target_runs = null;
+                    anyInningsUpdated = true;
+                }
+            }
+        }
+
         // 3. For each innings, inspect wickets and overs
         for (const inn of allInnings) {
             // Count dismissals in cst_match_scorecard
@@ -90,6 +137,7 @@ export async function checkAndUpdateInningsAndMatchCompletion(connection, matchI
             const is10Dismissals = effectiveWickets >= 10;
             const isOverLimit = effectiveBalls >= matchMaxBalls || (reportedOvers >= matchOvers && matchOvers > 0);
             const isTargetChased =
+                Number(inn.innings_no) === 2 &&
                 inn.target_runs !== null &&
                 inn.target_runs !== undefined &&
                 Number(inn.target_runs) > 0 &&

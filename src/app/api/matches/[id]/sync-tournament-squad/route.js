@@ -69,6 +69,25 @@ export async function POST(request, { params }) {
         );
 
         let count = 0;
+        const [existingCountsRows] = await connection.query(
+            `SELECT team_id,
+                    SUM(CASE WHEN playing_11 = 1 AND status = 1 THEN 1 ELSE 0 END) AS playing_count,
+                    SUM(CASE WHEN captain = 1 AND status = 1 THEN 1 ELSE 0 END) AS captain_count,
+                    SUM(CASE WHEN vice_captain = 1 AND status = 1 THEN 1 ELSE 0 END) AS vc_count
+             FROM cst_match_players
+             WHERE match_id = ?
+             GROUP BY team_id`,
+            [matchId]
+        );
+        const playingByTeam = {};
+        const captainByTeam = {};
+        const vcByTeam = {};
+        for (const row of existingCountsRows) {
+            playingByTeam[Number(row.team_id)] = Number(row.playing_count) || 0;
+            captainByTeam[Number(row.team_id)] = (Number(row.captain_count) || 0) > 0;
+            vcByTeam[Number(row.team_id)] = (Number(row.vc_count) || 0) > 0;
+        }
+
         for (const p of tournamentPlayers) {
             const [exists] = await connection.query(
                 `SELECT id FROM cst_match_players 
@@ -90,10 +109,17 @@ export async function POST(request, { params }) {
             );
 
             if (!exists.length) {
-                const isCaptain = String(p.player_role || "").toLowerCase().includes("captain") &&
-                    !String(p.player_role || "").toLowerCase().includes("vice");
-                const isViceCaptain = String(p.player_role || "").toLowerCase().includes("vice");
-                const isKeeper = String(p.player_role || "").toLowerCase().includes("keeper");
+                const tid = Number(p.team_id);
+                const currentPlaying = playingByTeam[tid] || 0;
+                const canBePlaying11 = currentPlaying < 11;
+                const roleStr = String(p.player_role || "").toLowerCase();
+                const isCaptain = canBePlaying11 && roleStr.includes("captain") && !roleStr.includes("vice") && !captainByTeam[tid];
+                const isViceCaptain = canBePlaying11 && roleStr.includes("vice") && !vcByTeam[tid];
+                const isKeeper = canBePlaying11 && roleStr.includes("keeper");
+
+                if (canBePlaying11) playingByTeam[tid] = currentPlaying + 1;
+                if (isCaptain) captainByTeam[tid] = true;
+                if (isViceCaptain) vcByTeam[tid] = true;
 
                 await connection.query(
                     `INSERT INTO cst_match_players (
@@ -112,14 +138,16 @@ export async function POST(request, { params }) {
                         player_fee,
                         paid_amount,
                         payment_status
-                    ) VALUES (?, ?, ?, ?, ?, ?, 1, 0, ?, ?, ?, 1, 0, 0, 'Paid')`,
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, 0, 'Paid')`,
                     [
                         matchId,
-                        Number(p.team_id),
+                        tid,
                         p.user_id ? Number(p.user_id) : null,
                         p.outside_player_id ? Number(p.outside_player_id) : null,
                         p.tournament_team_player_id,
                         p.jersey_no || null,
+                        canBePlaying11 ? 1 : 0,
+                        canBePlaying11 ? 0 : 1,
                         isCaptain ? 1 : 0,
                         isViceCaptain ? 1 : 0,
                         isKeeper ? 1 : 0,

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import pool from "@/app/components/lib/db";
 import PageHeader from "../../components/layout/PageHeader";
+import { createWebsiteMetadata } from "../../components/lib/seo";
 
 async function getCoach(id) {
   try {
@@ -37,9 +38,12 @@ export async function generateMetadata({ params }) {
   const coach = await getCoach(id);
 
   if (!coach) {
-    return {
+    return createWebsiteMetadata({
       title: "Coach Not Found",
-    };
+      description: "Requested cricket coach profile could not be found on CST Cricket Academy MIS.",
+      path: `/coaches/${id}`,
+      robots: { index: false, follow: false },
+    });
   }
 
   const coachName = coach.coach_name || "Coach";
@@ -48,9 +52,13 @@ export async function generateMetadata({ params }) {
     coach.bio ||
     `View ${coachName}'s coaching profile, ${specialization} expertise, branch assignment, and certifications on CST Cricket Academy MIS.`;
 
-  return {
+  return createWebsiteMetadata({
     title: `${coachName} — Coach Profile`,
     description: desc,
+    path: `/coaches/${id}`,
+    type: "profile",
+    image: coach.profile_image || null,
+    imageAlt: `${coachName} — ${specialization}`,
     keywords: [
       coachName,
       specialization,
@@ -59,18 +67,8 @@ export async function generateMetadata({ params }) {
       "Cricket Academy Coach Management",
       "CST Cricket Academy MIS",
     ].filter(Boolean),
-    openGraph: {
-      title: `${coachName} — Coach Profile | CST Cricket Academy MIS`,
-      description: desc,
-      images: coach.profile_image ? [{ url: coach.profile_image }] : [],
-    },
-    twitter: {
-      card: "summary_large_image",
-      title: `${coachName} — Coach Profile | CST Cricket Academy MIS`,
-      description: desc,
-      images: coach.profile_image ? [coach.profile_image] : [],
-    },
-  };
+    ogTitle: `${coachName} — Coach Profile | CST Cricket Academy MIS`,
+  });
 }
 
 export default async function CoachDetailPage({ params }) {

@@ -8,6 +8,7 @@ import useCurrentUser, { ROLES } from "../teams/useCurrentUser";
 import useTeamOptions from "../team-players/useTeamOptions";
 import useTournamentOptions from "../tournament-teams/useTournamentOptions";
 import GroundBookingForm from "../ground-bookings/GroundBookingForm";
+import { isMatchDateInFuture, validateQuickScoreInput } from "../components/cricketHelpers";
 
 const ROUND_TYPES = ["League", "Round Robin", "Quarter Final", "Semi Final", "Final", "Qualifier", "Eliminator", "Custom"];
 const MATCH_STATUSES = ["Scheduled", "Live", "Completed", "Cancelled", "Postponed"];
@@ -485,6 +486,30 @@ export default function TournamentMatchForm({ id = null, returnTo = "/next_panel
         let submitStatus = formData.status;
         if (isTodayMatch(formData.scheduled_date) && submitStatus === "Scheduled") {
             submitStatus = "Live";
+        }
+
+        const hasScoreOrResult = Boolean(
+            submitStatus === "Completed" ||
+            formData.team_a_runs !== "" ||
+            formData.team_b_runs !== "" ||
+            formData.team_a_wickets !== "" ||
+            formData.team_b_wickets !== "" ||
+            winner !== null
+        );
+        if (hasScoreOrResult) {
+            if (isMatchDateInFuture(formData.scheduled_date)) {
+                return setError("Match scores and results cannot be saved before the scheduled match date.");
+            }
+            const quickErr = validateQuickScoreInput({
+                matchOvers: formData.overs ? Number(formData.overs) : 20,
+                teamARuns: formData.team_a_runs,
+                teamAWickets: formData.team_a_wickets,
+                teamAOvers: formData.team_a_overs,
+                teamBRuns: formData.team_b_runs,
+                teamBWickets: formData.team_b_wickets,
+                teamBOvers: formData.team_b_overs,
+            });
+            if (quickErr) return setError(quickErr);
         }
 
         try {

@@ -3,6 +3,7 @@ import pool from "@/app/components/lib/db";
 import { getAuthenticatedUser, verifyRecordAccess } from "@/app/components/lib/tenant-isolation";
 import { checkAndUpdateInningsAndMatchCompletion } from "@/app/components/lib/match-completion-helper";
 import { validateMatchDateForScoring } from "@/app/components/lib/match-date-validator";
+import { validateMatchSquadMinPlayers } from "@/app/components/lib/match-squad-validator";
 
 // GET: Get all match innings
 // Optional filters: ?match_id=1&innings_status=In Progress
@@ -269,6 +270,22 @@ export async function POST(request) {
             );
         }
 
+        // Rule: Both teams must have minimum 9 match players before adding innings/score
+        const squadCheck = await validateMatchSquadMinPlayers(connection, match_id, "Match innings");
+        if (!squadCheck.allowed) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: squadCheck.message,
+                    errors: { match_id: squadCheck.message },
+                    team_a_players_count: squadCheck.teamACount,
+                    team_b_players_count: squadCheck.teamBCount,
+                    min_required_players: squadCheck.minRequired,
+                },
+                { status: squadCheck.status || 400 }
+            );
+        }
+
         const matchOvers = matches[0].overs ? Number(matches[0].overs) : 20;
 
         // Validate overs against match limit
@@ -361,10 +378,25 @@ export async function POST(request) {
         const finalBalls = (total_balls !== undefined && total_balls !== null && Number(total_balls) > 0)
             ? Number(total_balls)
             : Math.floor(finalOvers) * 6 + Math.round((finalOvers - Math.floor(finalOvers)) * 10);
-        const computedTargetRuns = (Number(total_runs) || 0) + (Number(extras) || 0);
-        const finalTargetRuns = (target_runs !== null && target_runs !== undefined && target_runs !== "")
-            ? Number(target_runs)
-            : computedTargetRuns;
+
+        // Innings 1 never has a target; Innings 2 target = (Innings 1 total_runs + 1) unless explicitly overridden
+        let finalTargetRuns = null;
+        if (Number(innings_no) >= 2) {
+            if (target_runs !== null && target_runs !== undefined && target_runs !== "" && Number(target_runs) > 0) {
+                finalTargetRuns = Number(target_runs);
+            } else if (Number(innings_no) === 2) {
+                const [inn1Rows] = await connection.execute(
+                    `SELECT total_runs, innings_status
+                     FROM cst_match_innings
+                     WHERE match_id = ? AND innings_no = 1
+                     LIMIT 1`,
+                    [match_id]
+                );
+                if (inn1Rows.length > 0 && (inn1Rows[0].innings_status === "Completed" || Number(inn1Rows[0].total_runs) > 0)) {
+                    finalTargetRuns = (Number(inn1Rows[0].total_runs) || 0) + 1;
+                }
+            }
+        }
 
         // Create innings
         const [result] = await connection.execute(
@@ -405,6 +437,8 @@ export async function POST(request) {
                 innings_status,
             ]
         );
+
+        await checkAndUpdateInningsAndMatchCompletion(connection, match_id, result.insertId);
 
         return NextResponse.json(
             {

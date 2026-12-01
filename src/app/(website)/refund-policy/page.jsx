@@ -1,11 +1,13 @@
 import PageHeader from "../components/layout/PageHeader";
 import Link from "next/link";
 import { RotateCcw, AlertCircle, CheckCircle2, Clock, HelpCircle } from "lucide-react";
+import { createWebsiteMetadata } from "../components/lib/seo";
 
-export const metadata = {
+export const metadata = createWebsiteMetadata({
     title: "Refund & Cancellation Policy",
     description:
         "Review cancellation, rainout, and refund guidelines for academy SaaS subscriptions, turf ground slot bookings, coaching fees, and cricket store orders on CST Cricket Academy MIS.",
+    path: "/refund-policy",
     keywords: [
         "Refund Policy",
         "Cancellation Policy",
@@ -13,14 +15,10 @@ export const metadata = {
         "Ground Booking Refund",
         "Coaching Fee Refund",
     ],
-    alternates: {
-        canonical: "/refund-policy",
-    },
-    openGraph: {
-        title: "Refund & Cancellation Policy | CST Cricket Academy MIS",
-        description: "Official cancellation and refund policies for CST Cricket Academy MIS services.",
-    },
-};
+    ogTitle: "Refund & Cancellation Policy | CST Cricket Academy MIS",
+    ogDescription:
+        "Official cancellation and refund policies for CST Cricket Academy MIS services.",
+});
 
 export default function RefundPolicyPage() {
     return (

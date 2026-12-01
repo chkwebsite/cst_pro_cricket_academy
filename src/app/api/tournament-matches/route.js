@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
 import pool from "@/app/components/lib/db";
 import { getAuthenticatedUser } from "@/app/components/lib/tenant-isolation.js";
-import { autoUpdateTodayLiveMatches } from "@/app/components/lib/match-date-validator";
+import { autoUpdateTodayLiveMatches, validateMatchDateForScoring } from "@/app/components/lib/match-date-validator";
+import {
+    validateTournamentMatchSquadMinPlayers,
+    validateQuickScoreConsistency,
+} from "@/app/components/lib/match-squad-validator";
 
 
 const ROUND_TYPES = [
@@ -264,6 +268,7 @@ export async function GET(request) {
         // Enrich with innings scores from cst_match_innings if linked to cst_matches
         const linkedMatchIds = [...new Set(rows.map((r) => r.match_id).filter(Boolean))];
         let inningsMap = {};
+        const matchPlayerCountsMap = {};
         if (linkedMatchIds.length > 0) {
             try {
                 const placeholders = linkedMatchIds.map(() => "?").join(",");
@@ -281,8 +286,49 @@ export async function GET(request) {
                     if (!inningsMap[inn.match_id]) inningsMap[inn.match_id] = [];
                     inningsMap[inn.match_id].push(inn);
                 });
+
+                const [mpCountRows] = await connection.query(
+                    `SELECT match_id, team_id, COUNT(*) AS player_count
+                     FROM cst_match_players
+                     WHERE match_id IN (${placeholders}) AND status = 1
+                     GROUP BY match_id, team_id`,
+                    linkedMatchIds
+                );
+                for (const row of mpCountRows) {
+                    const key = `${row.match_id}:${row.team_id}`;
+                    matchPlayerCountsMap[key] = Number(row.player_count) || 0;
+                }
             } catch (errInns) {
                 console.error("Error enriching tournament matches with innings:", errInns);
+            }
+        }
+
+        // Also preload tournament squad player counts for fixtures without a linked match yet
+        const unlinkedTournamentIds = [
+            ...new Set(rows.filter((r) => !r.match_id && r.tournament_id).map((r) => Number(r.tournament_id))),
+        ];
+        const ttpCountMap = {};
+        if (unlinkedTournamentIds.length > 0) {
+            try {
+                const tPlaceholders = unlinkedTournamentIds.map(() => "?").join(",");
+                const [ttpRows] = await connection.query(
+                    `SELECT
+                        COALESCE(ttp.tournament_id, tt.tournament_id) AS tournament_id,
+                        ttp.team_id,
+                        COUNT(*) AS player_count
+                     FROM cst_tournament_team_players ttp
+                     LEFT JOIN cst_tournament_teams tt ON tt.id = ttp.tournament_team_id
+                     WHERE ttp.is_deleted = 0
+                       AND COALESCE(ttp.tournament_id, tt.tournament_id) IN (${tPlaceholders})
+                     GROUP BY COALESCE(ttp.tournament_id, tt.tournament_id), ttp.team_id`,
+                    unlinkedTournamentIds
+                );
+                for (const row of ttpRows) {
+                    const key = `${row.tournament_id}:${row.team_id}`;
+                    ttpCountMap[key] = Number(row.player_count) || 0;
+                }
+            } catch (errTtp) {
+                console.error("Error counting tournament team players:", errTtp);
             }
         }
 
@@ -301,11 +347,23 @@ export async function GET(request) {
                 ? `${r.team_b_runs}/${r.team_b_wickets ?? 0} (${r.team_b_overs || r.overs || 20} ov)`
                 : null;
 
+            const teamAPlayersCount = r.match_id
+                ? (matchPlayerCountsMap[`${r.match_id}:${r.team_a_id}`] || 0)
+                : (ttpCountMap[`${r.tournament_id}:${r.team_a_id}`] || 0);
+            const teamBPlayersCount = r.match_id
+                ? (matchPlayerCountsMap[`${r.match_id}:${r.team_b_id}`] || 0)
+                : (ttpCountMap[`${r.tournament_id}:${r.team_b_id}`] || 0);
+
             return {
                 ...r,
                 innings: matchInnings,
                 team_a_score: scoreA,
                 team_b_score: scoreB,
+                team_a_players_count: teamAPlayersCount,
+                team_b_players_count: teamBPlayersCount,
+                min_squad_ready: Boolean(
+                    r.team_a_id && r.team_b_id && teamAPlayersCount >= 9 && teamBPlayersCount >= 9
+                ),
             };
         });
 
@@ -425,6 +483,17 @@ export async function POST(request) {
             );
         }
 
+        const parsedOvers = overs ? Number(overs) : 20;
+        if (!Number.isInteger(parsedOvers) || parsedOvers < 1 || parsedOvers > 100) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: "Match overs must be an integer between 1 and 100",
+                },
+                { status: 400 }
+            );
+        }
+
         const matchId = optionalId(match_id);
         const teamAId = optionalId(team_a_id);
         const teamBId = optionalId(team_b_id);
@@ -500,6 +569,74 @@ export async function POST(request) {
         }
 
         connection = await pool.getConnection();
+
+        const hasScoreOrResultPayload = Boolean(
+            (team_a_runs !== null && team_a_runs !== undefined && team_a_runs !== "") ||
+            (team_a_wickets !== null && team_a_wickets !== undefined && team_a_wickets !== "") ||
+            (team_a_overs !== null && team_a_overs !== undefined && String(team_a_overs).trim() !== "") ||
+            (team_b_runs !== null && team_b_runs !== undefined && team_b_runs !== "") ||
+            (team_b_wickets !== null && team_b_wickets !== undefined && team_b_wickets !== "") ||
+            (team_b_overs !== null && team_b_overs !== undefined && String(team_b_overs).trim() !== "") ||
+            winnerTeamId !== null ||
+            (win_margin !== null && win_margin !== undefined && String(win_margin).trim() !== "") ||
+            (result_summary !== null && result_summary !== undefined && String(result_summary).trim() !== "") ||
+            status === "Completed"
+        );
+
+        if (hasScoreOrResultPayload) {
+            const dateCheck = validateMatchDateForScoring(
+                scheduled_date,
+                "Tournament match score and result"
+            );
+            if (!dateCheck.allowed) {
+                return NextResponse.json(
+                    { success: false, message: dateCheck.message },
+                    { status: 400 }
+                );
+            }
+
+            const scoreCheck = validateQuickScoreConsistency({
+                matchOvers: parsedOvers,
+                teamARuns: team_a_runs,
+                teamAWickets: team_a_wickets,
+                teamAOvers: team_a_overs,
+                teamBRuns: team_b_runs,
+                teamBWickets: team_b_wickets,
+                teamBOvers: team_b_overs,
+                winnerTeamId,
+                teamAId,
+                teamBId,
+            });
+            if (!scoreCheck.valid) {
+                return NextResponse.json(
+                    { success: false, message: scoreCheck.message },
+                    { status: 400 }
+                );
+            }
+
+            const squadCheck = await validateTournamentMatchSquadMinPlayers(
+                connection,
+                {
+                    match_id: matchId,
+                    tournament_id: tournamentId,
+                    team_a_id: teamAId,
+                    team_b_id: teamBId,
+                },
+                "Tournament match score and result"
+            );
+            if (!squadCheck.allowed) {
+                return NextResponse.json(
+                    {
+                        success: false,
+                        message: squadCheck.message,
+                        team_a_players_count: squadCheck.teamACount,
+                        team_b_players_count: squadCheck.teamBCount,
+                        min_required_players: squadCheck.minRequired,
+                    },
+                    { status: squadCheck.status || 400 }
+                );
+            }
+        }
 
         await connection.beginTransaction();
 

@@ -5,6 +5,7 @@ export default async function sitemap() {
     "",
     "/about",
     "/price",
+    "/pricing",
     "/register",
     "/login",
     "/programs",
@@ -13,6 +14,7 @@ export default async function sitemap() {
     "/coaches",
     "/branches",
     "/ground-booking",
+    "/my-bookings",
     "/tournaments",
     "/matches",
     "/gallery",
@@ -25,6 +27,7 @@ export default async function sitemap() {
     "/terms-conditions",
     "/refund-policy",
     "/shipping-policy",
+    "/sitemap",
   ].map((route) => ({
     url: `${baseUrl}${route}`,
     lastModified: new Date().toISOString(),

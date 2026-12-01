@@ -12,15 +12,16 @@ import TestimonialsSection from "./components/home/TestimonialsSection";
 import AdmissionStepsSection from "./components/home/AdmissionStepsSection";
 import FaqSection from "./components/home/FaqSection";
 import CtaSection from "./components/home/CtaSection";
+import { createWebsiteMetadata } from "./components/lib/seo";
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://cstsports.in";
-
-export const metadata = {
+export const metadata = createWebsiteMetadata({
   title: {
-    absolute: "CST Cricket Academy Management System (MIS) | Register & Manage Your Cricket Academy",
+    absolute:
+      "CST Cricket Academy Management System (MIS) | Register & Manage Your Cricket Academy",
   },
   description:
     "Launch and manage your cricket academy with CST Sports Cloud MIS. Start a 1-month free trial to handle academy registration, player admissions, 12-month fee tracking, ground bookings, matches, and tournaments.",
+  path: "/",
   keywords: [
     "Cricket Academy Management System",
     "Cricket Academy MIS",
@@ -36,32 +37,15 @@ export const metadata = {
     "Cricket Academy Free Trial SaaS",
     "CST Sports",
   ],
-  alternates: {
-    canonical: "/",
-  },
-  openGraph: {
-    type: "website",
-    url: siteUrl,
-    title: "CST Cricket Academy Management System (MIS) | All-in-One Cricket Academy Platform",
-    description:
-      "Register your cricket academy in minutes and manage players, batches, attendance, fee collections, ground slots, live match scorecards, and tournaments on one cloud MIS.",
-    images: [
-      {
-        url: "/images/website/CSTCricketAcademyLogo.png",
-        width: 1200,
-        height: 630,
-        alt: "CST Cricket Academy Management System (MIS)",
-      },
-    ],
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "CST Cricket Academy Management System (MIS) | Register & Manage Your Academy",
-    description:
-      "Cloud MIS for cricket academies: player admissions, fee matrix, coach & batch scheduling, ground management, live match scoring, and tournament fixtures.",
-    images: ["/images/website/CSTCricketAcademyLogo.png"],
-  },
-};
+  ogTitle:
+    "CST Cricket Academy Management System (MIS) | All-in-One Cricket Academy Platform",
+  ogDescription:
+    "Register your cricket academy in minutes and manage players, batches, attendance, fee collections, ground slots, live match scorecards, and tournaments on one cloud MIS.",
+  twitterTitle:
+    "CST Cricket Academy Management System (MIS) | Register & Manage Your Academy",
+  twitterDescription:
+    "Cloud MIS for cricket academies: player admissions, fee matrix, coach & batch scheduling, ground management, live match scoring, and tournament fixtures.",
+});
 
 export default function HomePage() {
   return (

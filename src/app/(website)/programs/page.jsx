@@ -2,11 +2,13 @@ import { Suspense } from "react";
 import PageHeader from "../components/layout/PageHeader";
 import ProgramsListSection from "../components/programs/ProgramsListSection";
 import CtaSection from "../components/home/CtaSection";
+import { createWebsiteMetadata } from "../components/lib/seo";
 
-export const metadata = {
+export const metadata = createWebsiteMetadata({
   title: "Coaching Programs, Batches & Fee Structure Management",
   description:
     "Explore structured cricket coaching programs, age-group batches, and program fee management powered by CST Cricket Academy MIS — covering beginner, junior, high-performance, and 1-on-1 training.",
+  path: "/programs",
   keywords: [
     "Cricket Coaching Programs",
     "Cricket Batch Management",
@@ -16,22 +18,13 @@ export const metadata = {
     "Academy Admission and Batch Software",
     "1 on 1 Cricket Coaching",
   ],
-  alternates: {
-    canonical: "/programs",
-  },
-  openGraph: {
-    title: "Coaching Programs, Batches & Fee Structure Management | CST Cricket Academy MIS",
-    description:
-      "Explore cricket coaching programs, age-group batches, and digital program fee tracking managed through CST Sports Cloud MIS.",
-    url: `${process.env.NEXT_PUBLIC_SITE_URL || "https://cstsports.in"}/programs`,
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "Coaching Programs & Batch Management | CST Cricket Academy MIS",
-    description:
-      "Structured cricket coaching programs, batch scheduling, and fee management.",
-  },
-};
+  ogTitle: "Coaching Programs, Batches & Fee Structure Management | CST Cricket Academy MIS",
+  ogDescription:
+    "Explore cricket coaching programs, age-group batches, and digital program fee tracking managed through CST Sports Cloud MIS.",
+  twitterTitle: "Coaching Programs & Batch Management | CST Cricket Academy MIS",
+  twitterDescription:
+    "Structured cricket coaching programs, batch scheduling, and fee management.",
+});
 
 export default function ProgramsPage() {
   return (

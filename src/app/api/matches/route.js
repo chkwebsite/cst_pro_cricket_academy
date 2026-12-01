@@ -204,6 +204,8 @@ export async function GET(request) {
 
         (SELECT COUNT(*) FROM cst_match_innings WHERE match_id = m.id) AS innings_count,
         (SELECT COUNT(*) FROM cst_match_scorecard WHERE match_id = m.id) AS scorecard_count,
+        (SELECT COUNT(*) FROM cst_match_players WHERE match_id = m.id AND team_id = m.team_a_id AND status = 1) AS team_a_players_count,
+        (SELECT COUNT(*) FROM cst_match_players WHERE match_id = m.id AND team_id = m.team_b_id AND status = 1) AS team_b_players_count,
 
         COALESCE(
             (SELECT mu.fee_amount FROM cst_match_umpires mu WHERE mu.match_id = m.id AND mu.umpire_id = ${safeUmpireParam} LIMIT 1),

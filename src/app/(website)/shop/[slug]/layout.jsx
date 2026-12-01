@@ -1,4 +1,5 @@
 import db from "@/app/components/lib/db";
+import { createWebsiteMetadata } from "../../components/lib/seo";
 
 async function getProductMeta(slug) {
   try {
@@ -23,9 +24,12 @@ export async function generateMetadata({ params }) {
   const product = await getProductMeta(slug);
 
   if (!product) {
-    return {
+    return createWebsiteMetadata({
       title: "Product Not Found — Pro Shop",
-    };
+      description: "Requested cricket equipment product could not be found in the CST Cricket Academy MIS Pro Shop.",
+      path: `/shop/${slug}`,
+      robots: { index: false, follow: false },
+    });
   }
 
   const productName = product.product_name;
@@ -34,9 +38,12 @@ export async function generateMetadata({ params }) {
     ? product.description.replace(/<[^>]*>?/gm, "").slice(0, 160)
     : `Buy ${productName} online at CST Cricket Academy MIS Pro Shop. Authentic quality cricket equipment.`;
 
-  return {
+  return createWebsiteMetadata({
     title: `${productName} — Pro Shop`,
     description: desc,
+    path: `/shop/${slug}`,
+    image: product.primary_image || null,
+    imageAlt: `${productName} — ${categoryName}`,
     keywords: [
       productName,
       categoryName,
@@ -44,18 +51,8 @@ export async function generateMetadata({ params }) {
       "Cricket Equipment",
       "CST Cricket Academy MIS Shop",
     ],
-    openGraph: {
-      title: `${productName} | CST Cricket Academy MIS Pro Shop`,
-      description: desc,
-      images: product.primary_image ? [{ url: product.primary_image }] : [],
-    },
-    twitter: {
-      card: "summary_large_image",
-      title: `${productName} | CST Cricket Academy MIS Pro Shop`,
-      description: desc,
-      images: product.primary_image ? [product.primary_image] : [],
-    },
-  };
+    ogTitle: `${productName} | CST Cricket Academy MIS Pro Shop`,
+  });
 }
 
 export default function ProductLayout({ children }) {

@@ -2,6 +2,10 @@ import { NextResponse } from "next/server";
 import pool from "@/app/components/lib/db";
 import { getAuthenticatedUser } from "@/app/components/lib/tenant-isolation.js";
 import { validateMatchDateForScoring, autoUpdateTodayLiveMatches } from "@/app/components/lib/match-date-validator";
+import {
+    validateTournamentMatchSquadMinPlayers,
+    validateQuickScoreConsistency,
+} from "@/app/components/lib/match-squad-validator";
 
 
 const ROUND_TYPES = [
@@ -396,11 +400,27 @@ export async function PUT(request, { params }) {
             );
         }
 
+        if (!Number.isInteger(overs) || overs < 1 || overs > 100) {
+            await connection.rollback();
+            return NextResponse.json(
+                { success: false, message: "Match overs must be an integer between 1 and 100" },
+                { status: 400 }
+            );
+        }
+
         // Rule: Tournament match scores and results cannot be recorded before match date
+        // or before both teams have at least 9 players in the match squad.
         const hasScoreUpdate = Boolean(
             (body.team_a_runs !== undefined && body.team_a_runs !== null && body.team_a_runs !== "") ||
+            (body.team_a_wickets !== undefined && body.team_a_wickets !== null && body.team_a_wickets !== "") ||
+            (body.team_a_overs !== undefined && body.team_a_overs !== null && String(body.team_a_overs).trim() !== "") ||
             (body.team_b_runs !== undefined && body.team_b_runs !== null && body.team_b_runs !== "") ||
+            (body.team_b_wickets !== undefined && body.team_b_wickets !== null && body.team_b_wickets !== "") ||
+            (body.team_b_overs !== undefined && body.team_b_overs !== null && String(body.team_b_overs).trim() !== "") ||
             (body.winner_team_id !== undefined && body.winner_team_id !== null && body.winner_team_id !== "") ||
+            (body.win_margin !== undefined && body.win_margin !== null && String(body.win_margin).trim() !== "") ||
+            (body.result_summary !== undefined && body.result_summary !== null && String(body.result_summary).trim() !== "") ||
+            (body.man_of_the_match_id !== undefined && body.man_of_the_match_id !== null && body.man_of_the_match_id !== "") ||
             (status === "Completed")
         );
 
@@ -412,6 +432,50 @@ export async function PUT(request, { params }) {
                 return NextResponse.json(
                     { success: false, message: dateCheck.message },
                     { status: 400 }
+                );
+            }
+
+            const scoreCheck = validateQuickScoreConsistency({
+                matchOvers: overs,
+                teamARuns: teamARuns,
+                teamAWickets: teamAWickets,
+                teamAOvers: teamAOvers,
+                teamBRuns: teamBRuns,
+                teamBWickets: teamBWickets,
+                teamBOvers: teamBOvers,
+                winnerTeamId,
+                teamAId,
+                teamBId,
+            });
+            if (!scoreCheck.valid) {
+                await connection.rollback();
+                return NextResponse.json(
+                    { success: false, message: scoreCheck.message },
+                    { status: 400 }
+                );
+            }
+
+            const squadCheck = await validateTournamentMatchSquadMinPlayers(
+                connection,
+                {
+                    match_id: matchId ?? old.match_id,
+                    tournament_id: tournamentId,
+                    team_a_id: teamAId,
+                    team_b_id: teamBId,
+                },
+                "Tournament match score and result"
+            );
+            if (!squadCheck.allowed) {
+                await connection.rollback();
+                return NextResponse.json(
+                    {
+                        success: false,
+                        message: squadCheck.message,
+                        team_a_players_count: squadCheck.teamACount,
+                        team_b_players_count: squadCheck.teamBCount,
+                        min_required_players: squadCheck.minRequired,
+                    },
+                    { status: squadCheck.status || 400 }
                 );
             }
         }

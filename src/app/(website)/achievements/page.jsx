@@ -13,11 +13,13 @@ import {
     Trophy,
     Users,
 } from "lucide-react";
+import { createWebsiteMetadata } from "../components/lib/seo";
 
-export const metadata = {
+export const metadata = createWebsiteMetadata({
     title: "Player Performance Tracking, Achievements & Hall of Fame",
     description:
         "Track player milestones, district and state selections, tournament trophies, and cricket academy performance highlights powered by CST Cricket Academy MIS.",
+    path: "/achievements",
     keywords: [
         "Cricket Player Performance Tracking",
         "Cricket Academy Achievements",
@@ -26,22 +28,13 @@ export const metadata = {
         "Tournament Trophy Records",
         "Player Assessment and Stats",
     ],
-    alternates: {
-        canonical: "/achievements",
-    },
-    openGraph: {
-        title: "Player Performance Tracking & Hall of Fame | CST Cricket Academy MIS",
-        description:
-            "Celebrate player selections, championship trophies, and performance milestones tracked in CST Cricket Academy MIS.",
-        url: `${process.env.NEXT_PUBLIC_SITE_URL || "https://cstsports.in"}/achievements`,
-    },
-    twitter: {
-        card: "summary_large_image",
-        title: "Player Performance & Academy Achievements | CST Cricket Academy MIS",
-        description:
-            "State selections, championship trophies, and player performance milestones.",
-    },
-};
+    ogTitle: "Player Performance Tracking & Hall of Fame | CST Cricket Academy MIS",
+    ogDescription:
+        "Celebrate player selections, championship trophies, and performance milestones tracked in CST Cricket Academy MIS.",
+    twitterTitle: "Player Performance & Academy Achievements | CST Cricket Academy MIS",
+    twitterDescription:
+        "State selections, championship trophies, and player performance milestones.",
+});
 
 const STATS_DATA = [
     { number: "45+", label: "State & District Selections", sub: "BCCI & State affiliated" },

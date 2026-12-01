@@ -19,11 +19,13 @@ import {
   Clock,
   UserCheck,
 } from "lucide-react";
+import { createWebsiteMetadata } from "../components/lib/seo";
 
-export const metadata = {
+export const metadata = createWebsiteMetadata({
   title: "About CST Sports — Cloud Cricket Academy Management System (MIS)",
   description:
     "Discover CST Sports Cloud MIS — India's multi-tenant Cricket Academy Management System for academy registration, player admissions, 12-month fee matrices, batch attendance, ground booking, and match scoring.",
+  path: "/about",
   keywords: [
     "Cricket Academy Management System",
     "Sports Academy MIS Platform",
@@ -34,22 +36,12 @@ export const metadata = {
     "Ground Booking and Scorecard System",
     "CST Sports Platform",
   ],
-  alternates: {
-    canonical: "/about",
-  },
-  openGraph: {
-    title: "About CST Sports — Cloud Cricket Academy Management System (MIS)",
-    description:
-      "Multi-tenant cloud MIS built for cricket academies: manage players, coaches, batches, fees, grounds, matches, and tournaments in one platform.",
-    url: `${process.env.NEXT_PUBLIC_SITE_URL || "https://cstsports.in"}/about`,
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "About CST Sports — Cloud Cricket Academy Management System (MIS)",
-    description:
-      "Multi-tenant cloud MIS built for cricket academies: manage players, coaches, batches, fees, grounds, matches, and tournaments.",
-  },
-};
+  ogTitle: "About CST Sports — Cloud Cricket Academy Management System (MIS)",
+  ogDescription:
+    "Multi-tenant cloud MIS built for cricket academies: manage players, coaches, batches, fees, grounds, matches, and tournaments in one platform.",
+  twitterDescription:
+    "Multi-tenant cloud MIS built for cricket academies: manage players, coaches, batches, fees, grounds, matches, and tournaments.",
+});
 
 const MODULE_PILLARS = [
   {

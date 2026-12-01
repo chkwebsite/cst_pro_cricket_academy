@@ -6,11 +6,13 @@ import BranchScheduleSection from "../components/branches/BranchScheduleSection"
 import BranchVisitGuideSection from "../components/branches/BranchVisitGuideSection";
 import BranchFaqSection from "../components/branches/BranchFaqSection";
 import BranchCtaSection from "../components/branches/BranchCtaSection";
+import { createWebsiteMetadata } from "../components/lib/seo";
 
-export const metadata = {
+export const metadata = createWebsiteMetadata({
   title: "Multi-Branch Cricket Academy Management & Training Centers",
   description:
     "Discover registered cricket academy branches and manage multi-branch operations in CST Sports MIS — centralized branch control, turf pitches, batch schedules, coaches, and fee collections.",
+  path: "/branches",
   keywords: [
     "Multi Branch Cricket Academy Management",
     "Cricket Academy Branches",
@@ -19,22 +21,13 @@ export const metadata = {
     "Cricket Academy Campus Directory",
     "Multi Location Academy Operations",
   ],
-  alternates: {
-    canonical: "/branches",
-  },
-  openGraph: {
-    title: "Multi-Branch Cricket Academy Management & Training Centers | CST Cricket Academy MIS",
-    description:
-      "Explore cricket academy branches and multi-location operations powered by CST Sports Cloud MIS.",
-    url: `${process.env.NEXT_PUBLIC_SITE_URL || "https://cstsports.in"}/branches`,
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "Multi-Branch Academy Management & Centers | CST Cricket Academy MIS",
-    description:
-      "Manage multiple cricket academy branches, grounds, batches, and staff from one cloud MIS.",
-  },
-};
+  ogTitle: "Multi-Branch Cricket Academy Management & Training Centers | CST Cricket Academy MIS",
+  ogDescription:
+    "Explore cricket academy branches and multi-location operations powered by CST Sports Cloud MIS.",
+  twitterTitle: "Multi-Branch Academy Management & Centers | CST Cricket Academy MIS",
+  twitterDescription:
+    "Manage multiple cricket academy branches, grounds, batches, and staff from one cloud MIS.",
+});
 
 export default function BranchesPage() {
   return (

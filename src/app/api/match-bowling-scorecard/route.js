@@ -3,6 +3,7 @@ import pool from "@/app/components/lib/db";
 import { getAuthenticatedUser, verifyRecordAccess } from "@/app/components/lib/tenant-isolation";
 import { checkAndUpdateInningsAndMatchCompletion } from "@/app/components/lib/match-completion-helper";
 import { validateMatchDateForScoring } from "@/app/components/lib/match-date-validator";
+import { validateMatchSquadMinPlayers } from "@/app/components/lib/match-squad-validator";
 
 // GET: All bowling scorecard records
 // Filters: ?match_id=1&innings_id=1
@@ -287,6 +288,21 @@ export async function POST(request) {
             return NextResponse.json(
                 { success: false, message: dateCheck.message },
                 { status: 400 }
+            );
+        }
+
+        // Rule: Both teams must have minimum 9 match players before adding bowling score
+        const squadCheck = await validateMatchSquadMinPlayers(connection, match_id, "Bowling scorecard");
+        if (!squadCheck.allowed) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: squadCheck.message,
+                    team_a_players_count: squadCheck.teamACount,
+                    team_b_players_count: squadCheck.teamBCount,
+                    min_required_players: squadCheck.minRequired,
+                },
+                { status: squadCheck.status || 400 }
             );
         }
 

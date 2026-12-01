@@ -2250,3 +2250,12 @@ img, video, iframe { max-width: 100%; }
     align-items: flex-start;
   }
 }
+
+.sitemap-link-row {
+  transition: background-color 0.2s ease, transform 0.2s var(--ease);
+}
+
+.sitemap-link-row:hover {
+  background-color: var(--cream);
+  transform: translateX(4px);
+}

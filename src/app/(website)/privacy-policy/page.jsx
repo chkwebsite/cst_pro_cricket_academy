@@ -1,11 +1,13 @@
 import PageHeader from "../components/layout/PageHeader";
 import Link from "next/link";
 import { ShieldCheck, Lock, Eye, FileText, Bell, Mail } from "lucide-react";
+import { createWebsiteMetadata } from "../components/lib/seo";
 
-export const metadata = {
+export const metadata = createWebsiteMetadata({
     title: "Privacy Policy",
     description:
         "Learn how CST Cricket Academy MIS collects, isolates, protects, and manages academy tenant records, player data, fee transactions, and ground booking details.",
+    path: "/privacy-policy",
     keywords: [
         "Privacy Policy",
         "Cricket Academy MIS Data Security",
@@ -13,14 +15,10 @@ export const metadata = {
         "Player Data Protection",
         "CST Sports Privacy",
     ],
-    alternates: {
-        canonical: "/privacy-policy",
-    },
-    openGraph: {
-        title: "Privacy Policy | CST Cricket Academy MIS",
-        description: "Official Privacy Policy regarding academy, player, and user data protection on CST Sports MIS.",
-    },
-};
+    ogTitle: "Privacy Policy | CST Cricket Academy MIS",
+    ogDescription:
+        "Official Privacy Policy regarding academy, player, and user data protection on CST Sports MIS.",
+});
 
 export default function PrivacyPolicyPage() {
     return (

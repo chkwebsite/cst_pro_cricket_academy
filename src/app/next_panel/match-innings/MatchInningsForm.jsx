@@ -7,6 +7,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useUser } from "../components/UserContext";
 import {
     INNINGS_STATUSES,
+    MIN_MATCH_PLAYERS_PER_TEAM,
+    evaluateMatchSquadReadiness,
     formatDate,
     isMatchDateInFuture,
     isValidCricketOvers,
@@ -65,6 +67,8 @@ export default function MatchInningsForm({ id = null, returnTo = "/next_panel/ma
     const [fieldErrors, setFieldErrors] = useState({});
     const [successMsg, setSuccessMsg] = useState("");
     const [autoSumExtras, setAutoSumExtras] = useState(true);
+    const [matchInningsList, setMatchInningsList] = useState([]);
+    const [selectedMatchPlayers, setSelectedMatchPlayers] = useState(null);
 
     const clearError = (fieldName) => {
         setFieldErrors((prev) => {
@@ -173,7 +177,9 @@ export default function MatchInningsForm({ id = null, returnTo = "/next_panel/ma
                     byes: Number(d.byes) || 0,
                     leg_byes: Number(d.leg_byes) || 0,
                     penalty_runs: Number(d.penalty_runs) || 0,
-                    target_runs: d.target_runs !== null && d.target_runs !== undefined ? String(d.target_runs) : "",
+                    target_runs: Number(d.innings_no) === 1
+                        ? ""
+                        : (d.target_runs !== null && d.target_runs !== undefined ? String(d.target_runs) : ""),
                     innings_status: d.innings_status || "In Progress",
                 });
             } catch (err) {
@@ -204,7 +210,53 @@ export default function MatchInningsForm({ id = null, returnTo = "/next_panel/ma
     // Current selected match object
     const selectedMatch = matches.find((m) => String(m.id) === String(formData.match_id));
     const isFutureMatch = Boolean(selectedMatch?.match_date && isMatchDateInFuture(selectedMatch.match_date));
+    const squadStatus = useMemo(
+        () => evaluateMatchSquadReadiness(selectedMatch, selectedMatchPlayers, MIN_MATCH_PLAYERS_PER_TEAM),
+        [selectedMatch, selectedMatchPlayers]
+    );
+    const isSquadIncomplete = Boolean(selectedMatch && selectedMatchPlayers !== null && !squadStatus.ready);
     const matchOvers = selectedMatch?.overs ? Number(selectedMatch.overs) : 20;
+
+    // Fetch existing innings & active match players for selected match
+    useEffect(() => {
+        if (!formData.match_id) {
+            setMatchInningsList([]);
+            setSelectedMatchPlayers(null);
+            return;
+        }
+        const controller = new AbortController();
+        setSelectedMatchPlayers(null);
+        (async () => {
+            try {
+                const [iRes, pRes] = await Promise.all([
+                    fetch(`/api/match-innings?match_id=${formData.match_id}`, { signal: controller.signal }),
+                    fetch(`/api/match-players?match_id=${formData.match_id}`, { signal: controller.signal }),
+                ]);
+                const [iJson, pJson] = await Promise.all([iRes.json(), pRes.json()]);
+                if (iRes.ok && iJson.success) {
+                    setMatchInningsList(iJson.data || []);
+                }
+                if (pRes.ok && pJson.success) {
+                    setSelectedMatchPlayers(pJson.data || []);
+                }
+            } catch {
+                /* ignore */
+            }
+        })();
+        return () => controller.abort();
+    }, [formData.match_id]);
+
+    const firstInnings = useMemo(
+        () => matchInningsList.find((i) => Number(i.innings_no) === 1),
+        [matchInningsList]
+    );
+    const derivedSecondInningsTarget = useMemo(() => {
+        if (!firstInnings) return "";
+        if (firstInnings.innings_status === "Completed" || Number(firstInnings.total_runs) > 0) {
+            return String((Number(firstInnings.total_runs) || 0) + 1);
+        }
+        return "";
+    }, [firstInnings]);
 
     // Auto-fill total_overs from selected match when match changes or loads in New mode
     useEffect(() => {
@@ -217,6 +269,19 @@ export default function MatchInningsForm({ id = null, returnTo = "/next_panel/ma
             }));
         }
     }, [selectedMatch, isEdit]);
+
+    // Keep Innings 1 target cleared and auto-fill Innings 2 target when Innings 1 data loads
+    useEffect(() => {
+        if (Number(formData.innings_no) === 1 && formData.target_runs !== "") {
+            setFormData((prev) => ({ ...prev, target_runs: "" }));
+        }
+    }, [formData.innings_no, formData.target_runs]);
+
+    useEffect(() => {
+        if (Number(formData.innings_no) === 2 && derivedSecondInningsTarget) {
+            setFormData((prev) => (prev.target_runs === "" ? { ...prev, target_runs: derivedSecondInningsTarget } : prev));
+        }
+    }, [formData.innings_no, derivedSecondInningsTarget]);
 
     // When a match is selected in New mode, auto-set batting & bowling teams and match overs
     const handleMatchChange = async (newMatchId) => {
@@ -458,11 +523,13 @@ export default function MatchInningsForm({ id = null, returnTo = "/next_panel/ma
                 updated.extras = w + nb + b + lb + pen;
             }
 
-            // Auto-calculate Target Runs = Total Runs + Total Extras
-            if (["total_runs", "extras", "wides", "no_balls", "byes", "leg_byes", "penalty_runs"].includes(name)) {
-                const tr = Number(name === "total_runs" ? value : prev.total_runs) || 0;
-                const ex = Number(updated.extras !== undefined ? updated.extras : prev.extras) || 0;
-                updated.target_runs = String(tr + ex);
+            // Innings 1 never has a target; Innings 2 defaults to (1st Innings total_runs + 1)
+            if (name === "innings_no") {
+                if (Number(value) === 1) {
+                    updated.target_runs = "";
+                } else if (Number(value) === 2 && derivedSecondInningsTarget && !prev.target_runs) {
+                    updated.target_runs = derivedSecondInningsTarget;
+                }
             }
 
             return updated;
@@ -481,6 +548,11 @@ export default function MatchInningsForm({ id = null, returnTo = "/next_panel/ma
 
         if (isFutureMatch) {
             setError(`Innings cannot be created or updated before the scheduled match date (${formatDate(selectedMatch?.match_date)}).`);
+            return;
+        }
+
+        if (isSquadIncomplete) {
+            setError(squadStatus.message);
             return;
         }
 
@@ -523,7 +595,9 @@ export default function MatchInningsForm({ id = null, returnTo = "/next_panel/ma
             byes: Number(formData.byes) || 0,
             leg_byes: Number(formData.leg_byes) || 0,
             penalty_runs: Number(formData.penalty_runs) || 0,
-            target_runs: formData.target_runs !== "" && formData.target_runs !== null ? Number(formData.target_runs) : null,
+            target_runs: Number(formData.innings_no) === 1
+                ? null
+                : (formData.target_runs !== "" && formData.target_runs !== null ? Number(formData.target_runs) : null),
             innings_status: calculatedStatus,
         };
 
@@ -583,6 +657,21 @@ export default function MatchInningsForm({ id = null, returnTo = "/next_panel/ma
                     <div>
                         <strong>Upcoming Match ({formatDate(selectedMatch?.match_date)}):</strong> Innings cannot be created or updated before the scheduled match date.
                     </div>
+                </div>
+            )}
+            {isSquadIncomplete && (
+                <div className="alert alert-danger border border-danger-subtle d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 shadow-sm">
+                    <div className="d-flex align-items-start gap-2">
+                        <Lock size={18} className="text-danger flex-shrink-0 mt-1" />
+                        <div>
+                            <strong>Squad Minimum Not Met ({squadStatus.teamAName}: {squadStatus.teamACount}/9, {squadStatus.teamBName}: {squadStatus.teamBCount}/9):</strong> {squadStatus.message}
+                        </div>
+                    </div>
+                    {formData.match_id && (
+                        <Link href={`/next_panel/match-players/new?match_id=${formData.match_id}`} className="btn btn-sm btn-danger">
+                            Add Match Players
+                        </Link>
+                    )}
                 </div>
             )}
             {isLockedForCurrentUser && (
@@ -903,12 +992,21 @@ export default function MatchInningsForm({ id = null, returnTo = "/next_panel/ma
                         name="target_runs"
                         className="form-control"
                         min="0"
-                        placeholder="Auto-calculated from Total Runs + Extras"
-                        value={formData.target_runs}
+                        disabled={Number(formData.innings_no) === 1}
+                        placeholder={
+                            Number(formData.innings_no) === 1
+                                ? "Not applicable for 1st Innings"
+                                : (derivedSecondInningsTarget
+                                    ? `Auto: ${derivedSecondInningsTarget} (1st Inn + 1)`
+                                    : "1st Innings Total + 1")
+                        }
+                        value={Number(formData.innings_no) === 1 ? "" : formData.target_runs}
                         onChange={handleChange}
                     />
                     <small className="form-text text-muted">
-                        Auto-calculated from Total Runs + Extras
+                        {Number(formData.innings_no) === 1
+                            ? "1st Innings sets the score; no chasing target."
+                            : "Target to win (1st Innings Total Runs + 1)"}
                     </small>
                 </div>
 
@@ -1007,7 +1105,7 @@ export default function MatchInningsForm({ id = null, returnTo = "/next_panel/ma
                     <Link href={returnTo} className="btn btn-outline-secondary px-4">
                         Cancel
                     </Link>
-                    <button type="submit" className="btn btn-primary px-4" disabled={loading || isLockedForCurrentUser || isFutureMatch}>
+                    <button type="submit" className="btn btn-primary px-4" disabled={loading || isLockedForCurrentUser || isFutureMatch || isSquadIncomplete}>
                         {loading ? (
                             <>
                                 <RefreshCw className="spinner-border spinner-border-sm me-2" />

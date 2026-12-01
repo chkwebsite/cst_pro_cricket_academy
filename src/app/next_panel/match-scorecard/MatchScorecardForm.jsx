@@ -7,7 +7,9 @@ import { useEffect, useState } from "react";
 import { useUser } from "../components/UserContext";
 import {
     DISMISSAL_TYPES,
+    MIN_MATCH_PLAYERS_PER_TEAM,
     calculateStrikeRate,
+    evaluateMatchSquadReadiness,
     formatDate,
     getPlayerDisplayName,
     isMatchDateInFuture,
@@ -59,6 +61,7 @@ export default function MatchScorecardForm({ id = null, returnTo = "/next_panel/
     const [error, setError] = useState("");
     const [fieldErrors, setFieldErrors] = useState({});
     const [successMsg, setSuccessMsg] = useState("");
+    const [matchPlayersLoaded, setMatchPlayersLoaded] = useState(false);
 
     const clearError = (fieldName) => {
         setFieldErrors((prev) => {
@@ -155,9 +158,11 @@ export default function MatchScorecardForm({ id = null, returnTo = "/next_panel/
             setBattingPlayers([]);
             setBowlingPlayers([]);
             setAllMatchPlayers([]);
+            setMatchPlayersLoaded(false);
             return;
         }
 
+        setMatchPlayersLoaded(false);
         const controller = new AbortController();
         (async () => {
             try {
@@ -168,6 +173,7 @@ export default function MatchScorecardForm({ id = null, returnTo = "/next_panel/
                 if (res.ok && json.success) {
                     const all = json.data || [];
                     setAllMatchPlayers(all);
+                    setMatchPlayersLoaded(true);
 
                     const currentInnings = inningsList.find((i) => String(i.id) === String(formData.innings_id));
     const isLockedForCurrentUser = currentInnings?.innings_status === "Completed" && !canEditCompletedInnings;
@@ -220,16 +226,29 @@ export default function MatchScorecardForm({ id = null, returnTo = "/next_panel/
 
     const selectedMatch = matches.find((m) => String(m.id) === String(formData.match_id));
     const isFutureMatch = Boolean(selectedMatch?.match_date && isMatchDateInFuture(selectedMatch.match_date));
+    const squadStatus = evaluateMatchSquadReadiness(
+        selectedMatch,
+        matchPlayersLoaded ? allMatchPlayers : null,
+        MIN_MATCH_PLAYERS_PER_TEAM
+    );
+    const isSquadIncomplete = Boolean(selectedMatch && matchPlayersLoaded && !squadStatus.ready);
     const matchOvers = selectedMatch?.overs ? Number(selectedMatch.overs) : 20;
     const matchMaxBalls = matchOvers * 6;
 
     const currentInnings = inningsList.find((i) => String(i.id) === String(formData.innings_id));
     const isLockedForCurrentUser = currentInnings?.innings_status === "Completed" && !canEditCompletedInnings;
+    const inningsNo = Number(currentInnings?.innings_no) || 1;
     const inningsTotalRuns = Number(currentInnings?.total_runs) || 0;
     const inningsExtras = Number(currentInnings?.extras) || 0;
-    const inningsTargetRuns = currentInnings?.target_runs !== null && currentInnings?.target_runs !== undefined && currentInnings?.target_runs !== ""
-        ? Number(currentInnings.target_runs)
-        : (inningsTotalRuns > 0 ? inningsTotalRuns + inningsExtras : 0);
+    const rawTargetRuns =
+        inningsNo === 2 &&
+        currentInnings?.target_runs !== null &&
+        currentInnings?.target_runs !== undefined &&
+        currentInnings?.target_runs !== "" &&
+        Number(currentInnings.target_runs) > 0
+            ? Number(currentInnings.target_runs)
+            : 0;
+    const inningsTargetRuns = rawTargetRuns > 0 ? Math.max(rawTargetRuns, inningsTotalRuns) : 0;
 
     const rawInningsOvers = Number(currentInnings?.total_overs) || 0;
     const completeOversInn = Math.floor(rawInningsOvers);
@@ -411,6 +430,11 @@ export default function MatchScorecardForm({ id = null, returnTo = "/next_panel/
             return;
         }
 
+        if (isSquadIncomplete) {
+            setError(squadStatus.message);
+            return;
+        }
+
         const clientErrors = validateAll();
         if (Object.keys(clientErrors).length > 0) {
             setFieldErrors(clientErrors);
@@ -489,7 +513,7 @@ export default function MatchScorecardForm({ id = null, returnTo = "/next_panel/
             {successMsg && <div className="alert alert-success">{successMsg}</div>}
 
             <div className="row g-3">
-                {/* Future Match Locked Alert */}
+                {/* Upcoming Match Locked Alert */}
                 {isFutureMatch && (
                     <div className="col-12">
                         <div className="alert alert-warning border border-warning-subtle d-flex align-items-center gap-2 mb-0 shadow-sm">
@@ -497,6 +521,25 @@ export default function MatchScorecardForm({ id = null, returnTo = "/next_panel/
                             <span>
                                 <strong>Upcoming Match ({formatDate(selectedMatch?.match_date)}):</strong> Batting scores cannot be added or updated before the scheduled match date.
                             </span>
+                        </div>
+                    </div>
+                )}
+
+                {/* Minimum 9 Players Per Team Gate */}
+                {isSquadIncomplete && (
+                    <div className="col-12">
+                        <div className="alert alert-danger border border-danger-subtle d-flex flex-wrap align-items-center justify-content-between gap-2 mb-0 shadow-sm">
+                            <div className="d-flex align-items-start gap-2">
+                                <Lock size={18} className="text-danger flex-shrink-0 mt-1" />
+                                <span>
+                                    <strong>Squad Minimum Not Met ({squadStatus.teamAName}: {squadStatus.teamACount}/9, {squadStatus.teamBName}: {squadStatus.teamBCount}/9):</strong> {squadStatus.message}
+                                </span>
+                            </div>
+                            {formData.match_id && (
+                                <Link href={`/next_panel/match-players/new?match_id=${formData.match_id}`} className="btn btn-sm btn-danger">
+                                    Add Match Players
+                                </Link>
+                            )}
                         </div>
                     </div>
                 )}
@@ -864,7 +907,7 @@ export default function MatchScorecardForm({ id = null, returnTo = "/next_panel/
                     <Link href={returnTo} className="btn btn-outline-secondary px-4">
                         Cancel
                     </Link>
-                    <button type="submit" className="btn btn-primary px-4" disabled={loading || hasValidationErrors || isLockedForCurrentUser || isFutureMatch}>
+                    <button type="submit" className="btn btn-primary px-4" disabled={loading || hasValidationErrors || isLockedForCurrentUser || isFutureMatch || isSquadIncomplete}>
                         {loading ? (
                             <>
                                 <RefreshCw className="spinner-border spinner-border-sm me-2" />

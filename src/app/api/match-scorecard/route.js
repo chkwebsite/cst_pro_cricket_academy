@@ -3,6 +3,7 @@ import pool from "@/app/components/lib/db";
 import { getAuthenticatedUser, verifyRecordAccess } from "@/app/components/lib/tenant-isolation";
 import { checkAndUpdateInningsAndMatchCompletion } from "@/app/components/lib/match-completion-helper";
 import { validateMatchDateForScoring } from "@/app/components/lib/match-date-validator";
+import { validateMatchSquadMinPlayers } from "@/app/components/lib/match-squad-validator";
 
 // GET: All scorecard records
 // Filters: ?match_id=1&innings_id=1
@@ -272,6 +273,21 @@ export async function POST(request) {
             );
         }
 
+        // Rule: Both teams must have minimum 9 match players before adding batting score
+        const squadCheck = await validateMatchSquadMinPlayers(connection, match_id, "Batting scorecard");
+        if (!squadCheck.allowed) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: squadCheck.message,
+                    team_a_players_count: squadCheck.teamACount,
+                    team_b_players_count: squadCheck.teamBCount,
+                    min_required_players: squadCheck.minRequired,
+                },
+                { status: squadCheck.status || 400 }
+            );
+        }
+
         if (!verifyRecordAccess(authUser, { academy_id: matchRows[0].academy_id, branch_id: matchRows[0].branch_id })) {
             return NextResponse.json({ success: false, message: "Forbidden. Match belongs to another academy or branch." }, { status: 403 });
         }
@@ -279,9 +295,9 @@ export async function POST(request) {
         const matchOvers = matchRows[0].overs ? Number(matchRows[0].overs) : 20;
         const matchMaxBalls = matchOvers * 6;
 
-        // Verify innings belongs to the specified match and get total_runs, extras, target_runs, overs, balls, innings_status
+        // Verify innings belongs to the specified match and get innings_no, total_runs, extras, target_runs, overs, balls, innings_status
         const [inningsRows] = await connection.execute(
-            `SELECT id, match_id, batting_team_id, total_runs, extras, target_runs, total_overs, total_balls, innings_status
+            `SELECT id, match_id, innings_no, batting_team_id, total_runs, extras, target_runs, total_overs, total_balls, innings_status
              FROM cst_match_innings
              WHERE id = ? AND match_id = ?`,
             [innings_id, match_id]
@@ -317,11 +333,18 @@ export async function POST(request) {
             }
         }
 
+        const inningsNo = Number(inningsRows[0].innings_no) || 1;
         const inningsTotalRuns = Number(inningsRows[0].total_runs) || 0;
         const inningsExtras = Number(inningsRows[0].extras) || 0;
-        const inningsTargetRuns = inningsRows[0].target_runs !== null && inningsRows[0].target_runs !== undefined && inningsRows[0].target_runs !== ""
-            ? Number(inningsRows[0].target_runs)
-            : (inningsTotalRuns > 0 ? inningsTotalRuns + inningsExtras : 0);
+        const rawTargetRuns =
+            inningsNo === 2 &&
+            inningsRows[0].target_runs !== null &&
+            inningsRows[0].target_runs !== undefined &&
+            inningsRows[0].target_runs !== "" &&
+            Number(inningsRows[0].target_runs) > 0
+                ? Number(inningsRows[0].target_runs)
+                : 0;
+        const inningsTargetRuns = rawTargetRuns > 0 ? Math.max(rawTargetRuns, inningsTotalRuns) : 0;
 
         const rawInningsOvers = Number(inningsRows[0].total_overs) || 0;
         const completeOversInn = Math.floor(rawInningsOvers);

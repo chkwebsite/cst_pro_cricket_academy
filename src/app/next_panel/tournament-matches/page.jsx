@@ -7,7 +7,12 @@ import GroundDetailsModal from "../components/GroundDetailsModal";
 import useCurrentUser from "../teams/useCurrentUser";
 import useTournamentOptions from "../tournament-teams/useTournamentOptions";
 import Pagination from "../components/Pagination";
-import { isMatchDateInFuture } from "../components/cricketHelpers";
+import {
+    MIN_MATCH_PLAYERS_PER_TEAM,
+    evaluateMatchSquadReadiness,
+    isMatchDateInFuture,
+    validateQuickScoreInput,
+} from "../components/cricketHelpers";
 
 const ROUND_TYPES = ["League", "Round Robin", "Quarter Final", "Semi Final", "Final", "Qualifier", "Eliminator", "Custom"];
 const MATCH_STATUSES = ["Scheduled", "Live", "Completed", "Cancelled", "Postponed"];
@@ -180,6 +185,28 @@ export default function TournamentMatchesPage() {
         // Rule: Match scores cannot be recorded before match date
         if (isMatchDateInFuture(scoreModalMatch.scheduled_date)) {
             setScoreError(`Scores cannot be recorded before the scheduled match date (${formatDate(scoreModalMatch.scheduled_date)}).`);
+            return;
+        }
+
+        // Rule: Both teams must have minimum 9 players in the match squad before Quick Score
+        const squadStatus = evaluateMatchSquadReadiness(scoreModalMatch, null, MIN_MATCH_PLAYERS_PER_TEAM);
+        if (!squadStatus.ready) {
+            setScoreError(squadStatus.message);
+            return;
+        }
+
+        // Additional cricket score consistency check
+        const quickScoreValidationErr = validateQuickScoreInput({
+            matchOvers: scoreModalMatch.overs || 20,
+            teamARuns: scoreForm.team_a_runs,
+            teamAWickets: scoreForm.team_a_wickets,
+            teamAOvers: scoreForm.team_a_overs,
+            teamBRuns: scoreForm.team_b_runs,
+            teamBWickets: scoreForm.team_b_wickets,
+            teamBOvers: scoreForm.team_b_overs,
+        });
+        if (quickScoreValidationErr) {
+            setScoreError(quickScoreValidationErr);
             return;
         }
 
@@ -478,7 +505,19 @@ export default function TournamentMatchesPage() {
                                                     </span>
                                                     {item.team_b_score && <span className="badge bg-light text-dark border ms-1">{item.team_b_score}</span>}
                                                 </div>
-                                                <small className="text-muted">{item.team_a_code || "—"} · {item.team_b_code || "—"}</small>
+                                                <small className="text-muted d-block">{item.team_a_code || "—"} · {item.team_b_code || "—"}</small>
+                                                {item.team_a_id && item.team_b_id && (
+                                                    <span
+                                                        className={`badge mt-1 ${
+                                                            item.min_squad_ready
+                                                                ? "bg-success-subtle text-success border border-success-subtle"
+                                                                : "bg-danger-subtle text-danger border border-danger-subtle"
+                                                        }`}
+                                                        title={`Minimum ${MIN_MATCH_PLAYERS_PER_TEAM} players per team required before recording scores`}
+                                                    >
+                                                        Squad: {item.team_a_players_count ?? 0}/{MIN_MATCH_PLAYERS_PER_TEAM} · {item.team_b_players_count ?? 0}/{MIN_MATCH_PLAYERS_PER_TEAM}
+                                                    </span>
+                                                )}
                                             </td>
                                             <td>
                                                 <div>{formatDate(item.scheduled_date)}</div>
@@ -575,6 +614,34 @@ export default function TournamentMatchesPage() {
                                             </div>
                                         </div>
                                     )}
+
+                                    {(() => {
+                                        const squadStatus = evaluateMatchSquadReadiness(
+                                            scoreModalMatch,
+                                            null,
+                                            MIN_MATCH_PLAYERS_PER_TEAM
+                                        );
+                                        if (squadStatus.ready) return null;
+                                        return (
+                                            <div className="alert alert-danger border border-danger-subtle d-flex align-items-start gap-2 p-3 mb-3 rounded-3 shadow-sm">
+                                                <Lock size={20} className="text-danger flex-shrink-0 mt-1" />
+                                                <div>
+                                                    <div className="fw-bold">
+                                                        Quick Score Locked — Minimum {MIN_MATCH_PLAYERS_PER_TEAM} Players Required Per Team
+                                                    </div>
+                                                    <div className="small mt-1">{squadStatus.message}</div>
+                                                    <div className="d-flex flex-wrap gap-2 mt-2">
+                                                        <span className={`badge ${squadStatus.teamACount >= MIN_MATCH_PLAYERS_PER_TEAM ? "bg-success" : "bg-danger"}`}>
+                                                            {squadStatus.teamAName}: {squadStatus.teamACount}/{MIN_MATCH_PLAYERS_PER_TEAM}
+                                                        </span>
+                                                        <span className={`badge ${squadStatus.teamBCount >= MIN_MATCH_PLAYERS_PER_TEAM ? "bg-success" : "bg-danger"}`}>
+                                                            {squadStatus.teamBName}: {squadStatus.teamBCount}/{MIN_MATCH_PLAYERS_PER_TEAM}
+                                                        </span>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        );
+                                    })()}
 
                                     <div className="alert alert-info d-flex flex-wrap align-items-center justify-content-between gap-2 p-3 mb-3 rounded-3">
                                         <div>
@@ -757,7 +824,11 @@ export default function TournamentMatchesPage() {
                                     <button
                                         type="submit"
                                         className="btn btn-success d-inline-flex align-items-center gap-2"
-                                        disabled={savingScore || isMatchDateInFuture(scoreModalMatch.scheduled_date)}
+                                        disabled={
+                                            savingScore ||
+                                            isMatchDateInFuture(scoreModalMatch.scheduled_date) ||
+                                            !evaluateMatchSquadReadiness(scoreModalMatch, null, MIN_MATCH_PLAYERS_PER_TEAM).ready
+                                        }
                                     >
                                         <Trophy size={16} />
                                         <span>{savingScore ? "Saving..." : "Save Score & Update Points Table"}</span>

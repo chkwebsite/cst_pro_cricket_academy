@@ -1,11 +1,13 @@
 import PageHeader from "../components/layout/PageHeader";
 import Link from "next/link";
 import { FileCheck, AlertTriangle, Shield, CheckCircle, Scale, Clock } from "lucide-react";
+import { createWebsiteMetadata } from "../components/lib/seo";
 
-export const metadata = {
+export const metadata = createWebsiteMetadata({
     title: "Terms & Conditions",
     description:
         "Official terms and conditions governing cricket academy SaaS subscriptions, MIS portal usage, ground slot bookings, coaching programs, and pro shop orders on CST Sports.",
+    path: "/terms-conditions",
     keywords: [
         "Terms and Conditions",
         "Cricket Academy MIS Terms of Service",
@@ -13,14 +15,10 @@ export const metadata = {
         "Ground Booking Agreement",
         "CST Sports Legal Terms",
     ],
-    alternates: {
-        canonical: "/terms-conditions",
-    },
-    openGraph: {
-        title: "Terms & Conditions | CST Cricket Academy MIS",
-        description: "Official terms and conditions governing CST Cricket Academy MIS and platform services.",
-    },
-};
+    ogTitle: "Terms & Conditions | CST Cricket Academy MIS",
+    ogDescription:
+        "Official terms and conditions governing CST Cricket Academy MIS and platform services.",
+});
 
 export default function TermsConditionsPage() {
     return (

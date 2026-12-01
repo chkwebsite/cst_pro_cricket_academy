@@ -19,12 +19,13 @@ import BackToTop from "./components/layout/BackToTop";
 import MobileBar from "./components/layout/MobileBar";
 import ScrollRevealInit from "./components/layout/ScrollRevealInit";
 import ScrollProgressBar from "./components/layout/ScrollProgressBar";
+import { DEFAULT_OG_IMAGE, DEFAULT_OG_IMAGE_PATH, SITE_NAME, SITE_URL } from "./components/lib/seo";
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://cstsports.in";
+const siteUrl = SITE_URL;
 
 export const metadata = {
   metadataBase: new URL(siteUrl),
-  applicationName: "CST Cricket Academy MIS",
+  applicationName: SITE_NAME,
   title: {
     default: "CST Cricket Academy Management System (MIS) | All-in-One Cricket Academy Software",
     template: "%s | CST Cricket Academy MIS",
@@ -57,25 +58,18 @@ export const metadata = {
     type: "website",
     locale: "en_IN",
     url: siteUrl,
-    siteName: "CST Cricket Academy MIS",
+    siteName: SITE_NAME,
     title: "CST Cricket Academy Management System (MIS) | Register & Manage Your Academy",
     description:
       "All-in-one cloud MIS for cricket academies: academy registration, player admissions, 12-month fee matrix, ground slot booking, live match scorecards, and tournament management.",
-    images: [
-      {
-        url: "/images/website/CSTCricketAcademyLogo.png",
-        width: 1200,
-        height: 630,
-        alt: "CST Cricket Academy Management System (MIS)",
-      },
-    ],
+    images: [DEFAULT_OG_IMAGE],
   },
   twitter: {
     card: "summary_large_image",
     title: "CST Cricket Academy Management System (MIS) | All-in-One Academy Software",
     description:
       "Register your cricket academy online and manage players, fees, grounds, coaches, live matches, and tournaments from one cloud MIS portal.",
-    images: ["/images/website/CSTCricketAcademyLogo.png"],
+    images: [DEFAULT_OG_IMAGE_PATH],
   },
   robots: {
     index: true,
