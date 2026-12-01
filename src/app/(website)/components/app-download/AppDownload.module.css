@@ -337,6 +337,18 @@
   border-color: #cfd8d4;
 }
 
+.installTipBox {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #f7f6f2;
+  border: 1px solid #e4e9e6;
+  color: #425459;
+  font-size: 11.5px;
+  line-height: 1.5;
+  text-align: left;
+}
+
 @keyframes apkFadeIn {
   from {
     opacity: 0;

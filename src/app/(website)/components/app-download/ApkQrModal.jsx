@@ -157,6 +157,13 @@ export default function ApkQrModal() {
             <span>Download App</span>
           </a>
 
+          <div className={styles.installTipBox}>
+            <strong>Direct APK Install Tip:</strong> Android Chrome shows a standard
+            warning for all direct APK downloads outside Google Play. Tap{" "}
+            <strong>Download anyway</strong>, open the file, and allow{" "}
+            <strong>Install from this source</strong>.
+          </div>
+
           <button
             type="button"
             className={styles.modalCloseTextBtn}
