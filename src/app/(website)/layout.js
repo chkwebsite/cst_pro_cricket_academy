@@ -11,6 +11,8 @@ import { CartProvider } from "./components/cart/CartContext";
 import CartDrawer from "./components/cart/CartDrawer";
 import { TrialModalProvider } from "./components/trial/TrialModalContext";
 import TrialSelectionModal from "./components/trial/TrialSelectionModal";
+import { AppDownloadModalProvider } from "./components/app-download/AppDownloadModalContext";
+import ApkQrModal from "./components/app-download/ApkQrModal";
 import Header from "./components/layout/Header";
 import Footer from "./components/layout/Footer";
 import BackToTop from "./components/layout/BackToTop";
@@ -115,15 +117,18 @@ export default async function WebsiteLayout({ children }) {
         <UserProvider initialSession={session}>
           <CartProvider>
             <TrialModalProvider>
-              <BootstrapJs />
-              <ScrollRevealInit />
-              <Header />
-              <main id="main-content">{children}</main>
-              <Footer />
-              <BackToTop />
-              <MobileBar />
-              <CartDrawer />
-              <TrialSelectionModal />
+              <AppDownloadModalProvider>
+                <BootstrapJs />
+                <ScrollRevealInit />
+                <Header />
+                <main id="main-content">{children}</main>
+                <Footer />
+                <BackToTop />
+                <MobileBar />
+                <CartDrawer />
+                <TrialSelectionModal />
+                <ApkQrModal />
+              </AppDownloadModalProvider>
             </TrialModalProvider>
           </CartProvider>
         </UserProvider>

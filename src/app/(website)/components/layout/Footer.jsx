@@ -1,4 +1,5 @@
 import Link from "next/link";
+import AppDownloadButtons from "../app-download/AppDownloadButtons";
 
 export default function Footer({
   academyName = "CST Cricket Academy",
@@ -96,6 +97,7 @@ export default function Footer({
               <li><a href={`mailto:${email}`}>{email}</a></li>
               <li style={{ color: "#5ee6d0" }}>Open 7 days · 6 AM – 8 PM</li>
             </ul>
+            <AppDownloadButtons variant="footer" />
           </div>
         </div>
 

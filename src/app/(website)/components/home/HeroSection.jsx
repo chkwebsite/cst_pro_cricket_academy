@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useTrialModal } from "../trial/TrialModalContext";
+import AppDownloadButtons from "../app-download/AppDownloadButtons";
 
 export default function HeroSection({
   badge = "ADMISSIONS OPEN 2026-27",
@@ -61,6 +62,7 @@ export default function HeroSection({
               </svg>
             </Link>
           </div>
+          <AppDownloadButtons variant="hero" />
           {checks && checks.length > 0 && (
             <ul className="checks">
               {checks.map((item, idx) => (
