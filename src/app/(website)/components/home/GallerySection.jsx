@@ -126,7 +126,7 @@ export default function GallerySection({
     let isMounted = true;
     async function loadApiImages() {
       try {
-        const res = await fetch("/api/gallery-images?status=1");
+        const res = await fetch("/api/gallery-images?status=1&scope=public", { cache: "no-store" });
         if (!res.ok) return;
         const json = await res.json();
         const rawList = Array.isArray(json?.data)

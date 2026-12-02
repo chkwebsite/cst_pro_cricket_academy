@@ -56,7 +56,7 @@ export default function CoachesGridSection({
     const loadCoaches = async () => {
       try {
         // Fetch all active coaches from all academies
-        const res = await fetch("/api/coaches?status=1");
+        const res = await fetch("/api/coaches?status=1&scope=public", { cache: "no-store" });
         const json = await res.json();
         if (res.ok && json.success && Array.isArray(json.data) && json.data.length > 0) {
           const mapped = json.data.map((c) => {

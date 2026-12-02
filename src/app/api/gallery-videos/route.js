@@ -30,8 +30,14 @@ async function saveFile(file, folder, fallbackExtension) {
 export async function GET(request) {
   let connection;
   try {
-    const authUser = await getAuthenticatedUser(request);
     const { searchParams } = new URL(request.url);
+    const isPublicScope =
+      searchParams.get("scope") === "all" ||
+      searchParams.get("scope") === "public" ||
+      searchParams.get("public") === "true";
+
+    const authResult = isPublicScope ? null : await getAuthenticatedUser(request);
+    const authUser = authResult?.user || authResult;
     const albumId = searchParams.get("albumId");
     const status = searchParams.get("status");
     const videoType = searchParams.get("video_type");

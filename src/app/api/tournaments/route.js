@@ -38,10 +38,16 @@ export async function GET(request) {
 
         const params = [];
 
-        // Check authentication
-        const authHeader = request.headers.get("authorization");
-        const { user: authUser } = await getAuthenticatedUser(request);
-        if (authUser) {
+        // Check authentication (unless public website explicitly requests public catalog scope)
+        const isPublicScope =
+            searchParams.get("scope") === "all" ||
+            searchParams.get("scope") === "public" ||
+            searchParams.get("public") === "true";
+
+        const { user: authUser } = isPublicScope
+            ? { user: null }
+            : await getAuthenticatedUser(request);
+        if (authUser && !isPublicScope) {
             if (authUser.isPlayer) {
                 where += ` AND (t.academy_id = ? AND (t.branch_id = ? OR t.branch_id IS NULL))`;
                 params.push(authUser.academy_id, authUser.branch_id);

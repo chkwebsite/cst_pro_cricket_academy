@@ -686,7 +686,7 @@ export default function GroundBookingSection() {
         setShowUmpireModal(true);
         setLoadingUmpires(true);
         try {
-            const params = new URLSearchParams({ status: "1" });
+            const params = new URLSearchParams({ status: "1", scope: "public" });
             if (activeGround?.academy_id) params.set("academy_id", String(activeGround.academy_id));
             if (activeGround?.branch_id) params.set("branch_id", String(activeGround.branch_id));
 
@@ -696,7 +696,7 @@ export default function GroundBookingSection() {
 
             // If none found for specific academy/branch, fallback to all active umpires
             if (data.length === 0) {
-                const fallbackRes = await fetch("/api/umpires?status=1");
+                const fallbackRes = await fetch("/api/umpires?status=1&scope=public");
                 const fallbackJson = await fallbackRes.json();
                 if (fallbackJson?.success && Array.isArray(fallbackJson.data)) {
                     data = fallbackJson.data;

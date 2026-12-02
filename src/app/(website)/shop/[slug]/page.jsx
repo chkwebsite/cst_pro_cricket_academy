@@ -50,14 +50,14 @@ export default function ProductDetailPage() {
             try {
                 // 1. Direct fetch by slug or ID from /api/products/[id]
                 let found = null;
-                const directRes = await fetch(`/api/products/${encodeURIComponent(slug)}`);
+                const directRes = await fetch(`/api/products/${encodeURIComponent(slug)}?scope=public`, { cache: "no-store" });
                 const directJson = await directRes.json();
 
                 if (directRes.ok && directJson.success && directJson.data) {
                     found = directJson.data;
                 } else {
                     // Fallback to query by slug
-                    const res = await fetch(`/api/products?slug=${encodeURIComponent(slug)}`);
+                    const res = await fetch(`/api/products?slug=${encodeURIComponent(slug)}&status=1&scope=public`, { cache: "no-store" });
                     const json = await res.json();
                     if (res.ok && json.success && json.data && json.data.length > 0) {
                         found = json.data.find((p) => p.slug === slug || String(p.id) === String(slug)) || json.data[0];
@@ -69,7 +69,7 @@ export default function ProductDetailPage() {
                 // Ensure stocks by branch are loaded
                 if (!found.stocks || found.stocks.length === 0) {
                     try {
-                        const stockRes = await fetch(`/api/product-stock?product_id=${found.id}`);
+                        const stockRes = await fetch(`/api/product-stock?product_id=${found.id}&scope=public`, { cache: "no-store" });
                         const stockJson = await stockRes.json();
                         if (stockRes.ok && stockJson.success && Array.isArray(stockJson.data)) {
                             found.stocks = stockJson.data;
@@ -89,7 +89,7 @@ export default function ProductDetailPage() {
                         setSelectedImage(primary.image_path || found.primary_image);
                     } else {
                         try {
-                            const imgRes = await fetch(`/api/product-images?product_id=${found.id}`);
+                            const imgRes = await fetch(`/api/product-images?product_id=${found.id}&scope=public`, { cache: "no-store" });
                             const imgJson = await imgRes.json();
                             if (imgRes.ok && imgJson.success && imgJson.data?.length > 0) {
                                 setImages(imgJson.data);
@@ -283,7 +283,7 @@ export default function ProductDetailPage() {
                             {/* Category & Code */}
                             <div className="d-flex align-items-center gap-2 mb-2 flex-wrap">
                                 <span
-                                    className="badge px-3 py-1 rounded-pill small fw-semibold"
+                                    className="badge position-static px-3 py-1 rounded-pill small fw-semibold"
                                     style={{ background: "#e0f2f1", color: "#004d40" }}
                                 >
                                     {product.category_name || "Official Pro Store"}

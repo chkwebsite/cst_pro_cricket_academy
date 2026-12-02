@@ -84,7 +84,7 @@ export default function CoachesSection({
     async function loadCoaches() {
       try {
         // Fetch active coaches across all academies
-        const res = await fetch("/api/coaches?status=1");
+        const res = await fetch("/api/coaches?status=1&scope=public", { cache: "no-store" });
         if (!res.ok) return;
         const json = await res.json();
         if (isMounted && json.success && Array.isArray(json.data) && json.data.length > 0) {

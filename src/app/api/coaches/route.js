@@ -8,9 +8,15 @@ export async function GET(request) {
     let connection;
 
     try {
-        const { user: authUser } = await getAuthenticatedUser(request);
-
         const { searchParams } = new URL(request.url);
+        const isPublicScope =
+            searchParams.get("scope") === "all" ||
+            searchParams.get("scope") === "public" ||
+            searchParams.get("public") === "true";
+
+        const { user: authUser } = isPublicScope
+            ? { user: null }
+            : await getAuthenticatedUser(request);
 
         const search = searchParams.get("search");
         const academy_id = searchParams.get("academy_id");

@@ -93,8 +93,12 @@ function validStatus(value) {
 // GET: Product images with filters
 export async function GET(request) {
     try {
-        const authUser = await getAuthenticatedUser(request);
         const { searchParams } = new URL(request.url);
+        const isPublicScope =
+            searchParams.get("scope") === "all" ||
+            searchParams.get("scope") === "public" ||
+            searchParams.get("public") === "true";
+        const authUser = isPublicScope ? null : await getAuthenticatedUser(request);
 
         const productId = searchParams.get("product_id");
         const isPrimary = searchParams.get("is_primary");
@@ -123,7 +127,9 @@ pi.id,
 
         const params = [];
 
-        if (authUser) {
+        if (isPublicScope) {
+            sql += " AND pi.status = 1 AND p.status = 1";
+        } else if (authUser) {
             if (!authUser.isSuperAdmin && authUser.academy_id) {
                 sql += " AND p.academy_id = ?";
                 params.push(authUser.academy_id);

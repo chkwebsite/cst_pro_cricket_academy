@@ -14,11 +14,18 @@ export async function GET(request) {
     let connection;
 
     try {
-        const { user: authUser, errorResponse } = await getAuthenticatedUser(request);
         const { searchParams } = new URL(request.url);
+        const isPublicScope =
+            searchParams.get("scope") === "all" ||
+            searchParams.get("scope") === "public" ||
+            searchParams.get("public") === "true";
+
+        const { user: authUser, errorResponse } = isPublicScope
+            ? { user: null, errorResponse: null }
+            : await getAuthenticatedUser(request);
 
         // Allow public website visitors to list active umpires for ground booking
-        const isPublicActiveRequest = searchParams.get("status") === "1";
+        const isPublicActiveRequest = isPublicScope || searchParams.get("status") === "1";
         if (errorResponse && !isPublicActiveRequest) return errorResponse;
 
         const search = searchParams.get("search");

@@ -38,8 +38,14 @@ async function saveImage(file) {
 export async function GET(request) {
     let connection;
     try {
-        const authUser = await getAuthenticatedUser(request);
         const { searchParams } = new URL(request.url);
+        const isPublicScope =
+            searchParams.get("scope") === "all" ||
+            searchParams.get("scope") === "public" ||
+            searchParams.get("public") === "true";
+
+        const authResult = isPublicScope ? null : await getAuthenticatedUser(request);
+        const authUser = authResult?.user || authResult;
         const album_id = searchParams.get("album_id");
         const status = searchParams.get("status");
         const search = (searchParams.get("search") || "").trim();

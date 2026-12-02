@@ -389,10 +389,10 @@ export default function GalleryGridSection({
             try {
                 setLoading(true);
                 const [catsRes, albumsRes, imagesRes, videosRes] = await Promise.all([
-                    fetch("/api/gallery-categories?status=1").catch(() => null),
-                    fetch("/api/gallery-albums?status=1").catch(() => null),
-                    fetch("/api/gallery-images?status=1").catch(() => null),
-                    fetch("/api/gallery-videos?status=1").catch(() => null),
+                    fetch("/api/gallery-categories?status=1&scope=public", { cache: "no-store" }).catch(() => null),
+                    fetch("/api/gallery-albums?status=1&scope=public", { cache: "no-store" }).catch(() => null),
+                    fetch("/api/gallery-images?status=1&scope=public", { cache: "no-store" }).catch(() => null),
+                    fetch("/api/gallery-videos?status=1&scope=public", { cache: "no-store" }).catch(() => null),
                 ]);
 
                 const [catsJson, albumsJson, imagesJson, videosJson] = await Promise.all([

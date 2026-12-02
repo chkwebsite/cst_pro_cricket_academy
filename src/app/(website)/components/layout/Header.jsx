@@ -715,14 +715,39 @@ export default function Header({
           Pro Store
         </Link>
         {isLoggedIn ? (
-          <button
-            type="button"
-            className="text-start text-danger border-0 bg-transparent py-3 font-weight-bold"
-            style={{ fontSize: "17px" }}
-            onClick={handleLogout}
-          >
-            Logout ({displayName})
-          </button>
+          <>
+            {user?.role && (
+              <Link
+                href="/next_panel"
+                className={pathname.startsWith("/next_panel") ? "is-active" : ""}
+                onClick={closeNav}
+              >
+                Admin Dashboard
+              </Link>
+            )}
+            <Link
+              href="/orders"
+              className={pathname.startsWith("/orders") ? "is-active" : ""}
+              onClick={closeNav}
+            >
+              My Orders
+            </Link>
+            <Link
+              href="/profile"
+              className={pathname.startsWith("/profile") ? "is-active" : ""}
+              onClick={closeNav}
+            >
+              My Profile
+            </Link>
+            <button
+              type="button"
+              className="text-start text-danger border-0 bg-transparent py-3 fw-semibold"
+              style={{ fontSize: "17px" }}
+              onClick={handleLogout}
+            >
+              Logout ({displayName})
+            </button>
+          </>
         ) : (
           <Link href="/login" onClick={closeNav}>
             Login

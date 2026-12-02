@@ -93,9 +93,16 @@ function isDuplicateError(error) {
 // GET: List categories
 export async function GET(request) {
     try {
-        const authResult = await getAuthenticatedUser(request);
-        const authUser = authResult?.user?.id ? authResult.user : (authResult?.id ? authResult : null);
         const { searchParams } = new URL(request.url);
+        const isPublicScope =
+            searchParams.get("scope") === "all" ||
+            searchParams.get("scope") === "public" ||
+            searchParams.get("public") === "true";
+
+        const authResult = isPublicScope ? null : await getAuthenticatedUser(request);
+        const authUser = isPublicScope
+            ? null
+            : (authResult?.user?.id ? authResult.user : (authResult?.id ? authResult : null));
 
         const academyId = searchParams.get("academy_id");
         const search = searchParams.get("search")?.trim();

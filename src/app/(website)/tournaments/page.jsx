@@ -27,7 +27,7 @@ export default function TournamentsPage() {
             setLoading(true);
             setError(null);
             try {
-                const res = await fetch("/api/tournaments");
+                const res = await fetch("/api/tournaments?scope=public", { cache: "no-store" });
                 const json = await res.json();
                 if (res.ok && json.success) {
                     setTournaments(json.data || []);

@@ -87,15 +87,29 @@ export async function GET(request, context) {
         }
 
         const product = rows[0];
+        const { searchParams } = new URL(request.url);
+        const isPublicScope =
+            searchParams.get("scope") === "all" ||
+            searchParams.get("scope") === "public" ||
+            searchParams.get("public") === "true";
 
-        const authResult = await getAuthenticatedUser(request);
-        const authUser = authResult?.user?.id ? authResult.user : (authResult?.id ? authResult : null);
-        if (authUser && !authUser.isSuperAdmin) {
-            if (product.academy_id && authUser.academy_id && Number(product.academy_id) !== Number(authUser.academy_id)) {
+        if (isPublicScope) {
+            if (Number(product.status) !== 1) {
                 return NextResponse.json(
-                    { success: false, message: "Forbidden. Product belongs to another academy." },
-                    { status: 403 }
+                    { success: false, message: "Product not found." },
+                    { status: 404 }
                 );
+            }
+        } else {
+            const authResult = await getAuthenticatedUser(request);
+            const authUser = authResult?.user?.id ? authResult.user : (authResult?.id ? authResult : null);
+            if (authUser && !authUser.isSuperAdmin) {
+                if (product.academy_id && authUser.academy_id && Number(product.academy_id) !== Number(authUser.academy_id)) {
+                    return NextResponse.json(
+                        { success: false, message: "Forbidden. Product belongs to another academy." },
+                        { status: 403 }
+                    );
+                }
             }
         }
 

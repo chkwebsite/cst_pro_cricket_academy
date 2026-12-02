@@ -443,7 +443,7 @@ function OrdersContent() {
                 </div>
 
                 {/* 3. MAIN CATEGORY TABS (Store Orders vs Ground Bookings) */}
-                <div className="bg-white rounded-4 p-1.5 shadow-sm border mb-4 d-flex">
+                <div className="bg-white rounded-4 p-1.5 shadow-sm border mb-4 d-flex flex-column flex-sm-row gap-2">
                     <button
                         type="button"
                         className={`btn flex-fill rounded-pill py-2.5 fw-bold d-flex align-items-center justify-content-center gap-2 transition-all ${

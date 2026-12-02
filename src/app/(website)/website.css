@@ -1348,6 +1348,7 @@ footer li { margin-bottom: .6rem; }
   gap: 10px; 
   padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px)); 
   background: rgba(255,255,255,.96); 
+  -webkit-backdrop-filter: blur(8px); 
   backdrop-filter: blur(8px); 
   box-shadow: 0 -4px 18px rgba(0,0,0,.12); 
 }
@@ -1709,6 +1710,7 @@ footer li { margin-bottom: .6rem; }
   position: fixed;
   inset: 0;
   background: rgba(4, 25, 31, 0.75);
+  -webkit-backdrop-filter: blur(6px);
   backdrop-filter: blur(6px);
   z-index: 2050;
   display: flex;
@@ -3534,8 +3536,8 @@ textarea.form-control { min-height: 120px; }
 .dropdown-menu { max-width: calc(100vw - 24px); }
 .modal-dialog { width: auto; max-width: min(100% - 24px, 960px); margin-inline: auto; }
 .modal-body { min-width: 0; overflow-wrap: anywhere; }
-section h1, section h2 { line-height: 1.12; overflow-wrap: anywhere; }
-.lead, p, li { overflow-wrap: anywhere; }
+section h1, section h2 { line-height: 1.12; overflow-wrap: break-word; }
+.lead, p, li { overflow-wrap: break-word; }
 
 /* Header/nav */
 .header-wrapper, .header__inner { min-width: 0; }

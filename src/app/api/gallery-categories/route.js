@@ -30,8 +30,14 @@ gc.*,
 
         const values = [];
 
-        const authUser = await getAuthenticatedUser(request);
-        if (authUser) {
+        const isPublicScope =
+            searchParams.get("scope") === "all" ||
+            searchParams.get("scope") === "public" ||
+            searchParams.get("public") === "true";
+
+        const authResult = isPublicScope ? null : await getAuthenticatedUser(request);
+        const authUser = authResult?.user || authResult;
+        if (authUser && !isPublicScope) {
             const roleId = Number(authUser.role_id);
             if (roleId !== 1 && authUser.academy_id) {
                 sql += ` AND (gc.academy_id = ? OR gc.academy_id IS NULL) `;
