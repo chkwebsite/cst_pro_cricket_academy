@@ -1,8 +1,12 @@
 import { NextResponse } from "next/server";
 import pool from "@/app/components/lib/db";
+import { getAuthenticatedUser, verifyRecordAccess } from "@/app/components/lib/tenant-isolation";
 
 // GET: Single player assignment by id
 export async function GET(request, context) {
+    const { user: authUser, errorResponse } = await getAuthenticatedUser(request);
+    if (errorResponse) return errorResponse;
+
     let connection;
 
     try {
@@ -65,6 +69,13 @@ export async function GET(request, context) {
             );
         }
 
+        if (!verifyRecordAccess(authUser, { academy_id: rows[0].academy_id, branch_id: rows[0].branch_id })) {
+            return NextResponse.json(
+                { success: false, message: "Forbidden. Record belongs to another academy or branch." },
+                { status: 403 }
+            );
+        }
+
         return NextResponse.json({
             success: true,
             data: rows[0],
@@ -72,7 +83,7 @@ export async function GET(request, context) {
     } catch (error) {
         console.error("GET batch player [id] error:", error);
         return NextResponse.json(
-            { success: false, message: "Failed to fetch player batch assignment", error: error.message },
+            { success: false, message: "Failed to fetch player batch assignment" },
             { status: 500 }
         );
     } finally {

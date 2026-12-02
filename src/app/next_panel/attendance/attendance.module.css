@@ -47,6 +47,7 @@
     border-radius: 12px;
     border: 1px solid #e2e8f0;
     overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
     position: relative;
     max-height: 70vh;
@@ -296,4 +297,27 @@
 .statusDisabled:hover,
 .statusSelect:disabled:hover {
     border-color: #cbd5e1 !important;
+}
+
+@media (max-width: 767.98px) {
+    .container {
+        padding: 0.75rem;
+    }
+
+    .headerCard,
+    .filterCard {
+        padding: 0.9rem 1rem;
+        margin-bottom: 1rem;
+    }
+
+    .legendBar {
+        padding: 0.65rem 0.9rem;
+        gap: 0.5rem;
+    }
+
+    .stickyColHeader,
+    .stickyColCell {
+        min-width: 140px;
+        max-width: 155px;
+    }
 }

@@ -67,38 +67,31 @@ SELECT
                     values.push(fulfillment_branch_id);
                 }
             } else if (authUser.isAcademyAdmin) {
-                // If not querying specifically for customer's own order, isolate to academy
-                if (!customer_user_id && !public_user_id) {
-                    sql += " AND (o.academy_id = ? OR b.academy_id = ?)";
-                    values.push(authUser.academy_id, authUser.academy_id);
-                    if (fulfillment_branch_id !== null && fulfillment_branch_id !== "" && fulfillment_branch_id !== undefined) {
-                        sql += " AND o.fulfillment_branch_id = ?";
-                        values.push(fulfillment_branch_id);
-                    }
+                sql += " AND (o.academy_id = ? OR b.academy_id = ?)";
+                values.push(authUser.academy_id, authUser.academy_id);
+                if (fulfillment_branch_id !== null && fulfillment_branch_id !== "" && fulfillment_branch_id !== undefined) {
+                    sql += " AND o.fulfillment_branch_id = ?";
+                    values.push(fulfillment_branch_id);
                 }
             } else if (authUser.isBranchAdmin) {
-                if (!customer_user_id && !public_user_id) {
+                sql += " AND o.fulfillment_branch_id = ?";
+                values.push(authUser.branch_id);
+            } else {
+                if (authUser.accessibleBranchIds && authUser.accessibleBranchIds.length > 0) {
+                    const placeholders = authUser.accessibleBranchIds.map(() => "?").join(", ");
+                    sql += ` AND o.fulfillment_branch_id IN (${placeholders})`;
+                    values.push(...authUser.accessibleBranchIds);
+                } else if (authUser.branch_id) {
                     sql += " AND o.fulfillment_branch_id = ?";
                     values.push(authUser.branch_id);
-                }
-            } else {
-                if (!customer_user_id && !public_user_id) {
-                    if (authUser.accessibleBranchIds && authUser.accessibleBranchIds.length > 0) {
-                        const placeholders = authUser.accessibleBranchIds.map(() => "?").join(", ");
-                        sql += ` AND o.fulfillment_branch_id IN (${placeholders})`;
-                        values.push(...authUser.accessibleBranchIds);
-                    } else if (authUser.branch_id) {
-                        sql += " AND o.fulfillment_branch_id = ?";
-                        values.push(authUser.branch_id);
-                    } else if (authUser.academy_id) {
-                        sql += " AND (o.academy_id = ? OR b.academy_id = ?)";
-                        values.push(authUser.academy_id, authUser.academy_id);
-                    }
+                } else if (authUser.academy_id) {
+                    sql += " AND (o.academy_id = ? OR b.academy_id = ?)";
+                    values.push(authUser.academy_id, authUser.academy_id);
                 }
             }
         } else {
             // Unauthenticated website customer lookup:
-            // Allow looking up orders if any identifier filter is provided
+            // Require explicit lookup identifier (exact order_no, order_nos, email, phone, or user id)
             const hasLookupFilter =
                 Boolean(order_no?.trim()) ||
                 Boolean(order_nos?.trim()) ||
@@ -176,7 +169,8 @@ SELECT
 
         // Search order number, customer name, phone and email
         if (search) {
-            sql += `
+            if (authUser) {
+                sql += `
 AND(
     o.order_no LIKE ?
     OR o.customer_name LIKE ?
@@ -185,9 +179,21 @@ AND(
 )
     `;
 
-            const keyword = `%${search}%`;
+                const keyword = `%${search.trim()}%`;
 
-            values.push(keyword, keyword, keyword, keyword);
+                values.push(keyword, keyword, keyword, keyword);
+            } else {
+                // Prevent wildcard PII enumeration for unauthenticated callers
+                const exact = search.trim();
+                sql += `
+AND(
+    o.order_no = ?
+    OR o.customer_phone = ?
+    OR LOWER(o.customer_email) = LOWER(?)
+)
+    `;
+                values.push(exact, exact, exact);
+            }
         }
 
         // Date filters

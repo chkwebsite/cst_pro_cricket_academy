@@ -191,11 +191,11 @@ export default function MenuPermissionForm({
     }, [values.menu_id, isEdit]);
 
     // Currently selected ids (permission_ids, ya fallback single permission_id)
-    const selectedIds = useMemo(() => {
-        if (values.permission_ids?.length) return values.permission_ids.map(Number);
-        if (values.permission_id) return [Number(values.permission_id)];
-        return [];
-    }, [values.permission_ids, values.permission_id]);
+    const selectedIds = values?.permission_ids?.length
+        ? values.permission_ids.map(Number)
+        : values?.permission_id
+            ? [Number(values.permission_id)]
+            : [];
 
     const isSelected = (pid) => selectedIds.includes(Number(pid));
     const isAssigned = (pid) => assignedIds.includes(Number(pid));

@@ -13,6 +13,13 @@ export async function POST(request) {
         const { user, errorResponse } = await getAuthenticatedUser(request, { skipSubscriptionCheck: true });
         if (errorResponse) return errorResponse;
 
+        if (!user.isSuperAdmin && !user.isAcademyAdmin) {
+            return NextResponse.json(
+                { success: false, message: "Forbidden: Only Super Admin or Academy Admin can renew subscriptions" },
+                { status: 403 }
+            );
+        }
+
         const body = await request.json();
         const {
             academy_id,
@@ -47,15 +54,19 @@ export async function POST(request) {
             );
         }
 
+        const effectiveAmount =
+            user.isSuperAdmin && amount !== null && amount !== undefined ? Number(amount) : null;
+        const effectiveForceStart = user.isSuperAdmin ? force_start_date : null;
+
         const result = await renewSubscription({
             academyId: Number(targetAcademyId),
             planId: Number(plan_id),
             paymentMode: payment_mode,
             transactionId: transaction_id,
-            amount: amount !== null && amount !== undefined ? Number(amount) : null,
+            amount: effectiveAmount,
             remarks,
             createdBy: user.id,
-            forceStartDate: force_start_date,
+            forceStartDate: effectiveForceStart,
         });
 
         return NextResponse.json({
@@ -66,7 +77,7 @@ export async function POST(request) {
     } catch (error) {
         console.error("POST /api/subscription-renew error:", error);
         return NextResponse.json(
-            { success: false, message: error.message || "Failed to renew subscription" },
+            { success: false, message: "Failed to renew subscription" },
             { status: 500 }
         );
     }

@@ -1,9 +1,54 @@
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
+import jwt from "jsonwebtoken";
 import pool from "@/app/components/lib/db";
+import { getAuthUser } from "@/app/components/lib/rbac";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+const PUBLIC_JWT_SECRET = process.env.JWT_SECRET || "cst_public_auth_secret_token_2026";
+
+async function authorizePublicUserAccess(request, targetId, { allowSelf = true } = {}) {
+    const adminUser = await getAuthUser(request);
+    if (adminUser && !adminUser.isPlayer) {
+        const canManagePublicUsers =
+            adminUser.isSuperAdmin ||
+            adminUser.isAcademyAdmin ||
+            adminUser.isBranchAdmin ||
+            adminUser.isManagement;
+        if (canManagePublicUsers) {
+            return { isAdmin: true, adminUser, errorResponse: null };
+        }
+    }
+
+    if (allowSelf) {
+        const publicToken =
+            request.cookies?.get?.("public_auth_token")?.value ||
+            (request.headers?.get?.("authorization")?.toLowerCase().startsWith("bearer ")
+                ? request.headers.get("authorization").slice(7).trim()
+                : null);
+
+        if (publicToken) {
+            try {
+                const decoded = jwt.verify(publicToken, PUBLIC_JWT_SECRET);
+                if (decoded?.public_user_id && Number(decoded.public_user_id) === Number(targetId)) {
+                    return { isAdmin: false, publicUserId: Number(decoded.public_user_id), errorResponse: null };
+                }
+            } catch {
+                // Invalid token falls through to 401/403
+            }
+        }
+    }
+
+    return {
+        isAdmin: false,
+        errorResponse: NextResponse.json(
+            { success: false, message: adminUser ? "Forbidden. Insufficient permissions." : "Unauthorized. Authentication required." },
+            { status: adminUser ? 403 : 401 }
+        ),
+    };
+}
 
 // GET - Single public user details
 export async function GET(request, { params }) {
@@ -11,6 +56,8 @@ export async function GET(request, { params }) {
 
     try {
         const { id } = await params;
+        const auth = await authorizePublicUserAccess(request, id, { allowSelf: true });
+        if (auth.errorResponse) return auth.errorResponse;
         connection = await pool.getConnection();
 
         const [rows] = await connection.query(
@@ -52,7 +99,7 @@ export async function GET(request, { params }) {
     } catch (error) {
         console.error("GET /api/public-users/[id] error:", error);
         return NextResponse.json(
-            { success: false, message: error.message || "Failed to fetch public user." },
+            { success: false, message: "Failed to fetch public user." },
             { status: 500 }
         );
     } finally {
@@ -66,6 +113,8 @@ export async function PUT(request, { params }) {
 
     try {
         const { id } = await params;
+        const auth = await authorizePublicUserAccess(request, id, { allowSelf: true });
+        if (auth.errorResponse) return auth.errorResponse;
         const body = await request.json();
 
         connection = await pool.getConnection();
@@ -128,8 +177,8 @@ export async function PUT(request, { params }) {
             values.push(phone);
         }
 
-        // 4. Status
-        if (body.status !== undefined) {
+        // 4. Status (admin only)
+        if (body.status !== undefined && auth.isAdmin) {
             updates.push("status = ?");
             values.push(Number(body.status) === 1 ? 1 : 0);
         }
@@ -158,7 +207,7 @@ export async function PUT(request, { params }) {
     } catch (error) {
         console.error("PUT /api/public-users/[id] error:", error);
         return NextResponse.json(
-            { success: false, message: error.message || "Failed to update public user." },
+            { success: false, message: "Failed to update public user." },
             { status: 500 }
         );
     } finally {
@@ -172,6 +221,8 @@ export async function DELETE(request, { params }) {
 
     try {
         const { id } = await params;
+        const auth = await authorizePublicUserAccess(request, id, { allowSelf: false });
+        if (auth.errorResponse) return auth.errorResponse;
         connection = await pool.getConnection();
 
         const [result] = await connection.query(
@@ -193,7 +244,7 @@ export async function DELETE(request, { params }) {
     } catch (error) {
         console.error("DELETE /api/public-users/[id] error:", error);
         return NextResponse.json(
-            { success: false, message: error.message || "Failed to delete public user." },
+            { success: false, message: "Failed to delete public user." },
             { status: 500 }
         );
     } finally {

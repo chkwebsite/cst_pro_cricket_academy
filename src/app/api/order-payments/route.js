@@ -35,8 +35,8 @@ function validAmount(value) {
 // GET: All order payments with filters
 export async function GET(request) {
     try {
-        const authResult = await getAuthenticatedUser(request);
-        const authUser = authResult?.user?.id ? authResult.user : (authResult?.id ? authResult : null);
+        const { user: authUser, errorResponse } = await getAuthenticatedUser(request);
+        if (errorResponse) return errorResponse;
         const { searchParams } = new URL(request.url);
 
         const order_id = searchParams.get("order_id");
@@ -146,22 +146,22 @@ WHERE 1 = 1
 
         if (payment_provider) {
             sql += " AND op.payment_provider LIKE ?";
-            values.push(`% ${ payment_provider }% `);
+            values.push(`%${payment_provider.trim()}%`);
         }
 
         if (transaction_no) {
             sql += " AND op.transaction_no LIKE ?";
-            values.push(`% ${ transaction_no }% `);
+            values.push(`%${transaction_no.trim()}%`);
         }
 
         if (gateway_order_id) {
             sql += " AND op.gateway_order_id LIKE ?";
-            values.push(`% ${ gateway_order_id }% `);
+            values.push(`%${gateway_order_id.trim()}%`);
         }
 
         if (gateway_transaction_id) {
             sql += " AND op.gateway_transaction_id LIKE ?";
-            values.push(`% ${ gateway_transaction_id }% `);
+            values.push(`%${gateway_transaction_id.trim()}%`);
         }
 
         if (search) {
@@ -175,7 +175,7 @@ AND(
                 )
     `;
 
-            const keyword = `% ${ search }% `;
+            const keyword = `%${search.trim()}%`;
             values.push(keyword, keyword, keyword, keyword, keyword);
         }
 
@@ -235,6 +235,16 @@ AND(
 
 // POST: Create a payment record
 export async function POST(request) {
+    const { user: authUser, errorResponse } = await getAuthenticatedUser(request);
+    if (errorResponse) return errorResponse;
+
+    if (authUser.isPlayer) {
+        return NextResponse.json(
+            { success: false, message: "Forbidden. Players cannot manually record order payments." },
+            { status: 403 }
+        );
+    }
+
     let connection;
 
     try {
