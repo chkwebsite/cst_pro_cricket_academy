@@ -457,14 +457,22 @@ export async function GET(request) {
                     COALESCE(u.first_name, ttp_u.first_name, mp_u.first_name) AS first_name,
                     COALESCE(u.last_name, ttp_u.last_name, mp_u.last_name) AS last_name,
                     COALESCE(op.player_name, ttp_op.player_name, mp_op.player_name) AS outside_player_name,
+                    gb.customer_name,
                     tt_team.team_name AS tournament_team_name,
                     tt_team.team_code AS tournament_team_code,
                     tt.team_id AS tournament_base_team_id,
                     tt.registration_no AS tournament_team_registration_no,
                     mt_t.team_name AS match_team_name,
                     mt_team.team_id AS match_base_team_id,
-                    op.player_name,
-                    op.id AS outside_player_record_id,
+                    COALESCE(
+                        NULLIF(TRIM(CONCAT_WS(' ',
+                            NULLIF(TRIM(COALESCE(u.first_name, ttp_u.first_name, mp_u.first_name, '')), ''),
+                            NULLIF(TRIM(COALESCE(u.last_name, ttp_u.last_name, mp_u.last_name, '')), '')
+                        )), ''),
+                        NULLIF(TRIM(COALESCE(op.player_name, ttp_op.player_name, mp_op.player_name, '')), ''),
+                        NULLIF(TRIM(COALESCE(gb.customer_name, '')), '')
+                    ) AS player_name,
+                    COALESCE(op.id, ttp_op.id, mp_op.id) AS outside_player_record_id,
                     NULL AS program_name,
                     NULL AS fee_month,
                     NULL AS due_date,
@@ -474,14 +482,14 @@ export async function GET(request) {
                     ON a.id = fs.academy_id
                  LEFT JOIN cst_branch b
                     ON b.id = fs.branch_id
-                 LEFT JOIN cst_tournament_teams tt
-                    ON tt.id = fs.tournament_team_id
-                 LEFT JOIN cst_teams tt_team
-                    ON tt_team.id = tt.team_id
-                 LEFT JOIN cst_tournament_team_players ttp
-                    ON ttp.id = fs.tournament_team_player_id
                  LEFT JOIN cst_match_players mp
                     ON mp.id = fs.match_player_id
+                 LEFT JOIN cst_tournament_team_players ttp
+                    ON ttp.id = COALESCE(fs.tournament_team_player_id, mp.tournament_team_player_id)
+                 LEFT JOIN cst_tournament_teams tt
+                    ON tt.id = COALESCE(fs.tournament_team_id, ttp.tournament_team_id)
+                 LEFT JOIN cst_teams tt_team
+                    ON tt_team.id = COALESCE(tt.team_id, ttp.team_id)
                  LEFT JOIN cst_tournaments t
                     ON t.id = COALESCE(fs.tournament_id, ttp.tournament_id, tt.tournament_id)
                  LEFT JOIN cst_matches mt
@@ -501,7 +509,7 @@ export async function GET(request) {
                  LEFT JOIN cst_match_teams mt_team
                     ON mt_team.id = fs.match_team_id
                  LEFT JOIN cst_teams mt_t
-                    ON mt_t.id = mt_team.team_id
+                    ON mt_t.id = COALESCE(mt_team.team_id, mp.team_id)
                  LEFT JOIN cst_users mp_u
                     ON mp_u.id = mp.user_id
                  LEFT JOIN cst_outside_players mp_op
