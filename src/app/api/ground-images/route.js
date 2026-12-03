@@ -3,6 +3,7 @@ import fs from "fs/promises";
 import path from "path";
 import pool from "@/app/components/lib/db";
 import { getAuthenticatedUser } from "@/app/components/lib/tenant-isolation.js";
+import { validateUploadedFile } from "@/app/components/lib/upload-validation";
 
 async function verifyGroundOwnership(connection, groundId, authUser) {
     const [rows] = await connection.query(
@@ -205,48 +206,30 @@ export async function POST(request) {
                 continue;
             }
 
-            const allowedTypes = [
-                "image/jpeg",
-                "image/jpg",
-                "image/png",
-                "image/webp",
-            ];
+            const validated = await validateUploadedFile(file, {
+                maxBytes: 2 * 1024 * 1024,
+                label: "ground image",
+            });
 
-            if (!allowedTypes.includes(file.type)) {
+            if (!validated.ok) {
                 await connection.rollback();
                 return NextResponse.json(
                     {
                         success: false,
-                        message: `Invalid image type: ${file.name}`,
+                        message: validated.message,
                     },
                     { status: 400 }
                 );
             }
 
-            if (file.size > 2 * 1024 * 1024) {
-                await connection.rollback();
-                return NextResponse.json(
-                    {
-                        success: false,
-                        message: `${file.name} exceeds 2MB limit`,
-                    },
-                    { status: 400 }
-                );
-            }
-
-            const extension =
-                path.extname(file.name).toLowerCase() || ".jpg";
+            const extension = validated.extension;
 
             const fileName =
                 `${Date.now()}-${Math.floor(Math.random() * 1000000)}${extension}`;
 
             const filePath = path.join(uploadDir, fileName);
 
-            const buffer = Buffer.from(
-                await file.arrayBuffer()
-            );
-
-            await fs.writeFile(filePath, buffer);
+            await fs.writeFile(filePath, validated.buffer);
 
             const isPrimary =
                 !hasPrimary && uploadedImages.length === 0 ? 1 : 0;

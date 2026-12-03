@@ -3,44 +3,31 @@ import pool from "@/app/components/lib/db";
 import fs from "fs/promises";
 import path from "path";
 import { getAuthenticatedUser, validateBranchBelongsToAcademy } from "@/app/components/lib/tenant-isolation";
+import { validateUploadedFile } from "@/app/components/lib/upload-validation";
 
 const UPLOAD_DIR = path.join(process.cwd(), "public", "images", "uploads", "programs");
-const ALLOWED_MIME_TYPES = [
-    "image/jpeg",
-    "image/jpg",
-    "image/png",
-    "image/webp",
-    "image/gif"
-];
-const ALLOWED_EXTENSIONS = [".jpg", ".jpeg", ".png", ".webp", ".gif"];
 const MAX_FILE_SIZE = 2 * 1024 * 1024; // 2MB
 
 async function saveProgramImage(file) {
-    if (!file || typeof file !== "object" || !file.name || typeof file.arrayBuffer !== "function") {
+    if (!file || typeof file !== "object" || !file.name || typeof file.arrayBuffer !== "function" || file.size <= 0) {
         return null;
     }
 
-    if (!ALLOWED_MIME_TYPES.includes(file.type)) {
-        throw new Error("Only JPG, JPEG, PNG, WEBP and GIF images are allowed");
-    }
-
-    if (file.size > MAX_FILE_SIZE) {
-        throw new Error("Program image must be less than 2MB");
-    }
-
-    const extension = (path.extname(file.name) || ".jpg").toLowerCase();
-    if (!ALLOWED_EXTENSIONS.includes(extension)) {
-        throw new Error("Invalid program image extension");
+    const validated = await validateUploadedFile(file, {
+        allowGif: true,
+        maxBytes: MAX_FILE_SIZE,
+        label: "program image",
+    });
+    if (!validated.ok) {
+        throw new Error(validated.message);
     }
 
     await fs.mkdir(UPLOAD_DIR, { recursive: true });
 
-    const fileName = `program_${Date.now()}_${Math.floor(Math.random() * 1000000)}${extension}`;
+    const fileName = `program_${Date.now()}_${Math.floor(Math.random() * 1000000)}${validated.extension}`;
     const filePath = path.join(UPLOAD_DIR, fileName);
 
-    const bytes = await file.arrayBuffer();
-    const buffer = Buffer.from(bytes);
-    await fs.writeFile(filePath, buffer);
+    await fs.writeFile(filePath, validated.buffer);
 
     return {
         dbPath: `/images/uploads/programs/${fileName}`,

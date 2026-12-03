@@ -3,6 +3,7 @@ import pool from "@/app/components/lib/db";
 import fs from "fs/promises";
 import path from "path";
 import { getAuthenticatedUser, verifyRecordAccess } from "@/app/components/lib/tenant-isolation";
+import { validateUploadedFile } from "@/app/components/lib/upload-validation";
 
 
 // GET: Single Gallery Album
@@ -113,17 +114,12 @@ export async function PUT(request, { params }) {
             typeof cover_image.arrayBuffer === "function" &&
             cover_image.size > 0
         ) {
-            const allowedTypes = [
-                "image/jpeg",
-                "image/jpg",
-                "image/png",
-                "image/webp"
-            ];
-
-            if (!allowedTypes.includes(cover_image.type)) {
-                errors.cover_image = "Only JPG, PNG and WEBP images are allowed";
-            } else if (cover_image.size > 2 * 1024 * 1024) {
-                errors.cover_image = "Cover image must not exceed 2MB";
+            const validatedCover = await validateUploadedFile(cover_image, {
+                maxBytes: 2 * 1024 * 1024,
+                label: "cover image",
+            });
+            if (!validatedCover.ok) {
+                errors.cover_image = validatedCover.message;
             }
         }
 

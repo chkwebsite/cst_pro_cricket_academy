@@ -4,6 +4,7 @@ import fs from "fs/promises";
 import path from "path";
 import pool from "@/app/components/lib/db";
 import { getAuthenticatedUser, validateBranchBelongsToAcademy } from "@/app/components/lib/tenant-isolation";
+import { validateUploadedFile } from "@/app/components/lib/upload-validation";
 
 // =====================================================
 // GET SINGLE USER
@@ -710,61 +711,22 @@ export async function PUT(request, { params }) {
             typeof profile_image === "object" &&
             profile_image.size > 0
         ) {
+            const validated = await validateUploadedFile(profile_image, {
+                maxBytes: 5 * 1024 * 1024,
+                label: "profile image",
+            });
 
-            // -------------------------------------------------
-            // ALLOWED TYPES
-            // -------------------------------------------------
-
-            const allowedTypes = [
-                "image/jpeg",
-                "image/jpg",
-                "image/png",
-                "image/webp"
-            ];
-
-
-            if (
-                !allowedTypes.includes(
-                    profile_image.type
-                )
-            ) {
-
+            if (!validated.ok) {
                 return NextResponse.json(
                     {
                         success: false,
-                        message:
-                            "Only JPG, JPEG, PNG and WEBP images are allowed"
+                        message: validated.message
                     },
                     {
                         status: 400
                     }
                 );
-
             }
-
-
-            // -------------------------------------------------
-            // FILE SIZE
-            // -------------------------------------------------
-
-            if (
-                profile_image.size >
-                5 * 1024 * 1024
-            ) {
-
-                return NextResponse.json(
-                    {
-                        success: false,
-                        message:
-                            "Image size must be less than 5MB"
-                    },
-                    {
-                        status: 400
-                    }
-                );
-
-            }
-
 
             // -------------------------------------------------
             // UPLOAD DIRECTORY
@@ -788,26 +750,12 @@ export async function PUT(request, { params }) {
             );
 
 
-            // -------------------------------------------------
-            // EXTENSION
-            // -------------------------------------------------
-
-            const extension =
-                path.extname(
-                    profile_image.name
-                ) || ".jpg";
-
-
-            // -------------------------------------------------
-            // NEW FILE NAME
-            // IMPORTANT:
-            // No spaces
-            // -------------------------------------------------
+            const extension = validated.extension;
 
             const fileName =
                 `${Date.now()}-${Math.round(
                     Math.random() * 1000000
-                )}${extension.toLowerCase()}`;
+                )}${extension}`;
 
 
             newUploadedFilePath =

@@ -3,6 +3,7 @@ import pool from "@/app/components/lib/db";
 import fs from "fs/promises";
 import path from "path";
 import { getAuthenticatedUser, verifyRecordAccess } from "@/app/components/lib/tenant-isolation";
+import { validateUploadedFile } from "@/app/components/lib/upload-validation";
 
 // GET /api/gallery-images/:id
 export async function GET(request, { params }) {
@@ -81,17 +82,14 @@ export async function PUT(request, { params }) {
             errors.album_id = "Album ID cannot be empty.";
         }
 
-        const ALLOWED_TYPES = {
-            "image/jpeg": ".jpg",
-            "image/png": ".png",
-            "image/webp": ".webp",
-        };
-
+        let validatedImage = null;
         if (imageFile && typeof imageFile.arrayBuffer === "function" && imageFile.size > 0) {
-            if (!ALLOWED_TYPES[imageFile.type]) {
-                errors.image = "Only JPG, PNG and WEBP images are allowed.";
-            } else if (imageFile.size > 2 * 1024 * 1024) {
-                errors.image = "Image must not exceed 2MB.";
+            validatedImage = await validateUploadedFile(imageFile, {
+                maxBytes: 2 * 1024 * 1024,
+                label: "gallery image",
+            });
+            if (!validatedImage.ok) {
+                errors.image = validatedImage.message;
             }
         }
 
@@ -113,13 +111,13 @@ export async function PUT(request, { params }) {
             }, { status: 400 });
         }
 
-        if (imageFile && typeof imageFile.arrayBuffer === "function" && imageFile.size > 0) {
+        if (validatedImage && validatedImage.ok) {
             const uploadDir = path.join(process.cwd(), "public", "images", "uploads", "gallery-images");
             await fs.mkdir(uploadDir, { recursive: true });
-            const fileName = `gallery-${Date.now()}-${crypto.randomUUID()}${ALLOWED_TYPES[imageFile.type]}`;
+            const fileName = `gallery-${Date.now()}-${crypto.randomUUID()}${validatedImage.extension}`;
             await fs.writeFile(
                 path.join(uploadDir, fileName),
-                Buffer.from(await imageFile.arrayBuffer()),
+                validatedImage.buffer,
                 { flag: "wx" }
             );
             newImagePath = `/images/uploads/gallery-images/${fileName}`;

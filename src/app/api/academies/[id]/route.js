@@ -4,6 +4,7 @@ import fs from "fs/promises";
 import path from "path";
 import { getAuthenticatedUser } from "@/app/components/lib/tenant-isolation";
 import { recordSubscriptionHistory } from "@/app/components/lib/subscription-service";
+import { validateUploadedFile } from "@/app/components/lib/upload-validation";
 
 // GET SINGLE ACADEMY LIST
 
@@ -177,18 +178,15 @@ export async function PUT(req, { params }) {
 
         // New Logo Upload
         if (logo && typeof logo !== "string" && logo.size > 0) {
-            const allowedTypes = ["image/jpeg", "image/jpg", "image/png", "image/webp", "image/gif"];
-            if (!allowedTypes.includes(logo.type)) {
+            const validated = await validateUploadedFile(logo, {
+                allowGif: true,
+                maxBytes: 2 * 1024 * 1024,
+                label: "academy logo",
+            });
+            if (!validated.ok) {
                 return NextResponse.json({
                     success: false,
-                    message: "Only JPG, PNG, WEBP and GIF images are allowed"
-                }, { status: 400 })
-            }
-
-            if (logo.size > 2 * 1024 * 1024) {
-                return NextResponse.json({
-                    success: false,
-                    message: "Logo size must be less than 2MB"
+                    message: validated.message
                 }, { status: 400 });
             }
 
@@ -198,12 +196,10 @@ export async function PUT(req, { params }) {
             )
 
             await fs.mkdir(uploadDir, { recursive: true });
-            const extension = path.extname(logo.name);
+            const extension = validated.extension;
             const newLogoName = `academy_${Date.now()}_${Math.random().toString(10).substring(2, 8)}${extension}`;
             const filePath = path.join(uploadDir, newLogoName);
-            const bytes = await logo.arrayBuffer();
-            const buffer = Buffer.from(bytes);
-            await fs.writeFile(filePath, buffer);
+            await fs.writeFile(filePath, validated.buffer);
 
             if (existingAcademy.logo) {
                 const oldLogoPath = path.join(uploadDir, existingAcademy.logo);

@@ -3,6 +3,7 @@ import pool from "@/app/components/lib/db";
 import fs from "fs/promises";
 import path from "path";
 import { getAuthenticatedUser } from "@/app/components/lib/tenant-isolation";
+import { validateUploadedFile } from "@/app/components/lib/upload-validation";
 
 
 // GET: Single Gallery Category
@@ -98,17 +99,12 @@ export async function PUT(request, { params }) {
             typeof featured_image.arrayBuffer === "function" &&
             featured_image.size > 0
         ) {
-            const allowedTypes = [
-                "image/jpeg",
-                "image/jpg",
-                "image/png",
-                "image/webp"
-            ];
-
-            if (!allowedTypes.includes(featured_image.type)) {
-                errors.featured_image = "Only JPG, JPEG, PNG and WEBP images are allowed";
-            } else if (featured_image.size > 2 * 1024 * 1024) {
-                errors.featured_image = "Image size must be less than or equal to 2MB";
+            const validatedFeatured = await validateUploadedFile(featured_image, {
+                maxBytes: 2 * 1024 * 1024,
+                label: "featured image",
+            });
+            if (!validatedFeatured.ok) {
+                errors.featured_image = validatedFeatured.message;
             }
         }
 

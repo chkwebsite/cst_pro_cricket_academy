@@ -3,32 +3,26 @@ import pool from "@/app/components/lib/db";
 import fs from "fs/promises";
 import path from "path";
 import { getAuthenticatedUser, verifyRecordAccess } from "@/app/components/lib/tenant-isolation";
+import { validateUploadedFile } from "@/app/components/lib/upload-validation";
 
 const MAX_IMAGE_SIZE = 2 * 1024 * 1024; // 2 MB
-const ALLOWED_TYPES = {
-    "image/jpeg": ".jpg",
-    "image/png": ".png",
-    "image/webp": ".webp",
-};
 
 async function saveImage(file) {
-    if (!file || typeof file.arrayBuffer !== "function" || file.size <= 0) {
-        throw Object.assign(new Error("Image file is required"), { statusCode: 400 });
-    }
-    if (!ALLOWED_TYPES[file.type]) {
-        throw Object.assign(new Error("Only JPG, PNG and WEBP images are allowed"), { statusCode: 400 });
-    }
-    if (file.size > MAX_IMAGE_SIZE) {
-        throw Object.assign(new Error("Image must not exceed 2MB"), { statusCode: 400 });
+    const validated = await validateUploadedFile(file, {
+        maxBytes: MAX_IMAGE_SIZE,
+        label: "gallery image",
+    });
+    if (!validated.ok) {
+        throw Object.assign(new Error(validated.message), { statusCode: 400 });
     }
 
     const uploadDir = path.join(process.cwd(), "public", "images", "uploads", "gallery-images");
     await fs.mkdir(uploadDir, { recursive: true });
 
-    const fileName = `gallery-${Date.now()}-${crypto.randomUUID()}${ALLOWED_TYPES[file.type]}`;
+    const fileName = `gallery-${Date.now()}-${crypto.randomUUID()}${validated.extension}`;
     await fs.writeFile(
         path.join(uploadDir, fileName),
-        Buffer.from(await file.arrayBuffer()),
+        validated.buffer,
         { flag: "wx" }
     );
     return `/images/uploads/gallery-images/${fileName}`;

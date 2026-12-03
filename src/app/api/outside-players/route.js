@@ -3,6 +3,7 @@ import fs from "fs";
 import path from "path";
 import pool from "@/app/components/lib/db";
 import { getAuthenticatedUser } from "@/app/components/lib/tenant-isolation.js";
+import { validateUploadedFile } from "@/app/components/lib/upload-validation";
 
 let schemaEnsured = false;
 async function ensureOutsidePlayersSchema(connection) {
@@ -438,28 +439,16 @@ export async function POST(request) {
             typeof profileImage === "object" &&
             profileImage.size > 0
         ) {
-            const allowedTypes = [
-                "image/jpeg",
-                "image/jpg",
-                "image/png",
-                "image/webp"
-            ];
+            const validated = await validateUploadedFile(profileImage, {
+                maxBytes: 2 * 1024 * 1024,
+                label: "profile image",
+            });
 
-            if (!allowedTypes.includes(profileImage.type)) {
+            if (!validated.ok) {
                 return NextResponse.json(
                     {
                         success: false,
-                        message: "Only JPG, JPEG, PNG and WEBP images are allowed"
-                    },
-                    { status: 400 }
-                );
-            }
-
-            if (profileImage.size > 2 * 1024 * 1024) {
-                return NextResponse.json(
-                    {
-                        success: false,
-                        message: "Profile image must be less than 2MB"
+                        message: validated.message
                     },
                     { status: 400 }
                 );
@@ -479,17 +468,16 @@ export async function POST(request) {
                 });
             }
 
-            const extension = path.extname(profileImage.name);
+            const extension = validated.extension;
             const fileName = `${Date.now()}-${Math.floor(
                 Math.random() * 1000000
             )}${extension}`;
 
             const filePath = path.join(uploadDir, fileName);
-            const bytes = await profileImage.arrayBuffer();
 
             fs.writeFileSync(
                 filePath,
-                Buffer.from(bytes)
+                validated.buffer
             );
 
             profileImagePath = `/images/uploads/outside-players/${fileName}`;

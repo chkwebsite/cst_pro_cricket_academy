@@ -4,6 +4,7 @@ import path from "path";
 import fs from "fs/promises";
 import crypto from "crypto";
 import { getAuthenticatedUser } from "@/app/components/lib/tenant-isolation";
+import { validateUploadedFile } from "@/app/components/lib/upload-validation";
 
 export const runtime = "nodejs";
 
@@ -18,54 +19,20 @@ const UPLOAD_DIR = path.join(
 const UPLOAD_URL = "/images/uploads/product-images/";
 
 async function saveImage(file) {
-    if (!file || file.size === 0) {
-        throw new Error("Please select an image.");
-    }
-
-    if (file.size > 2 * 1024 * 1024) {
-        throw new Error("Image size must not exceed 2MB.");
-    }
-
-    const allowedTypes = {
-        "image/jpeg": "jpg",
-        "image/png": "png",
-        "image/webp": "webp",
-    };
-
-    const extension = allowedTypes[file.type];
-
-    if (!extension) {
-        throw new Error("Only JPG, PNG and WebP images are allowed.");
-    }
-
-    const buffer = Buffer.from(await file.arrayBuffer());
-
-    const validSignature =
-        (extension === "jpg" &&
-            buffer.length >= 3 &&
-            buffer[0] === 0xff &&
-            buffer[1] === 0xd8 &&
-            buffer[2] === 0xff) ||
-        (extension === "png" &&
-            buffer.length >= 8 &&
-            buffer.subarray(0, 8).equals(
-                Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])
-            )) ||
-        (extension === "webp" &&
-            buffer.length >= 12 &&
-            buffer.toString("ascii", 0, 4) === "RIFF" &&
-            buffer.toString("ascii", 8, 12) === "WEBP");
-
-    if (!validSignature) {
-        throw new Error("Invalid image file.");
+    const validated = await validateUploadedFile(file, {
+        maxBytes: 2 * 1024 * 1024,
+        label: "product image",
+    });
+    if (!validated.ok) {
+        throw new Error(validated.message);
     }
 
     await fs.mkdir(UPLOAD_DIR, { recursive: true });
 
     const fileName =
-        `${Date.now()}_${crypto.randomBytes(12).toString("hex")}.${extension}`;
+        `${Date.now()}_${crypto.randomBytes(12).toString("hex")}${validated.extension}`;
 
-    await fs.writeFile(path.join(UPLOAD_DIR, fileName), buffer);
+    await fs.writeFile(path.join(UPLOAD_DIR, fileName), validated.buffer);
 
     return `${UPLOAD_URL}${fileName}`;
 }

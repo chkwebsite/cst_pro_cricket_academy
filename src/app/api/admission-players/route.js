@@ -6,6 +6,7 @@ import { syncOnUserProgramInsert, syncOnUserProgramUpdate } from "@/app/componen
 import { syncPlayerUserAndRole } from "@/app/components/lib/playerUserSync.js";
 import { ensurePlayerAccess } from "@/app/components/lib/playerAccessInit.js";
 import { getAuthenticatedUser } from "@/app/components/lib/tenant-isolation.js";
+import { validateUploadedFile } from "@/app/components/lib/upload-validation";
 
 const uploadDir = path.join(
     process.cwd(),
@@ -16,21 +17,6 @@ const uploadDir = path.join(
 );
 
 const MAX_FILE_SIZE = 2 * 1024 * 1024; // 2 MB
-
-const ALLOWED_FILE_TYPES = [
-    "image/jpeg",
-    "image/png",
-    "image/webp",
-    "application/pdf",
-];
-
-const ALLOWED_EXTENSIONS = [
-    ".jpg",
-    ".jpeg",
-    ".png",
-    ".webp",
-    ".pdf",
-];
 
 /* =========================================================
    HELPERS
@@ -58,29 +44,20 @@ async function saveAadhaarFile(file) {
     if (
         !file ||
         typeof file !== "object" ||
-        !file.name
+        !file.name ||
+        file.size <= 0
     ) {
         return null;
     }
 
-    if (!ALLOWED_FILE_TYPES.includes(file.type)) {
-        throw new Error(
-            "Only JPG, PNG, WEBP and PDF files are allowed"
-        );
-    }
+    const validated = await validateUploadedFile(file, {
+        allowPdf: true,
+        maxBytes: MAX_FILE_SIZE,
+        label: "Aadhaar card file",
+    });
 
-    if (file.size > MAX_FILE_SIZE) {
-        throw new Error(
-            "Aadhaar card file must be less than 2MB"
-        );
-    }
-
-    const extension = path.extname(file.name).toLowerCase();
-
-    if (!ALLOWED_EXTENSIONS.includes(extension)) {
-        throw new Error(
-            "Invalid Aadhaar card file extension"
-        );
+    if (!validated.ok) {
+        throw new Error(validated.message);
     }
 
     await fs.mkdir(uploadDir, {
@@ -90,20 +67,16 @@ async function saveAadhaarFile(file) {
     const fileName =
         `aadhaar_${Date.now()}_${Math.floor(
             Math.random() * 1000000
-        )}${extension}`;
+        )}${validated.extension}`;
 
     const filePath = path.join(
         uploadDir,
         fileName
     );
 
-    const buffer = Buffer.from(
-        await file.arrayBuffer()
-    );
-
     await fs.writeFile(
         filePath,
-        buffer
+        validated.buffer
     );
 
     return {

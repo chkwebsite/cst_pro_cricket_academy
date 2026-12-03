@@ -3,6 +3,7 @@ import pool from "@/app/components/lib/db";
 import fs from "fs/promises";
 import path from "path";
 import { getAuthenticatedUser } from "@/app/components/lib/tenant-isolation";
+import { validateUploadedFile } from "@/app/components/lib/upload-validation";
 
 // GET: All Gallery Categories
 export async function GET(request) {
@@ -137,21 +138,17 @@ export async function POST(request) {
         }
 
         // Featured image upload validation
+        let validatedFeatured = null;
         if (featured_image && typeof featured_image === "object" &&
             typeof featured_image.arrayBuffer === "function" &&
             featured_image.size > 0) {
 
-            const allowedTypes = [
-                "image/jpeg",
-                "image/jpg",
-                "image/png",
-                "image/webp"
-            ];
-
-            if (!allowedTypes.includes(featured_image.type)) {
-                errors.featured_image = "Only JPG, JPEG, PNG and WEBP images are allowed";
-            } else if (featured_image.size > 2 * 1024 * 1024) {
-                errors.featured_image = "Image size must be less than or equal to 2MB";
+            validatedFeatured = await validateUploadedFile(featured_image, {
+                maxBytes: 2 * 1024 * 1024,
+                label: "featured image",
+            });
+            if (!validatedFeatured.ok) {
+                errors.featured_image = validatedFeatured.message;
             }
         }
 
@@ -186,9 +183,7 @@ export async function POST(request) {
         }
 
         // Save image if present and valid
-        if (featured_image && typeof featured_image === "object" &&
-            typeof featured_image.arrayBuffer === "function" &&
-            featured_image.size > 0) {
+        if (validatedFeatured && validatedFeatured.ok) {
 
             const uploadDir = path.join(
                 process.cwd(),
@@ -200,12 +195,12 @@ export async function POST(request) {
 
             await fs.mkdir(uploadDir, { recursive: true });
 
-            const extension = path.extname(featured_image.name).toLowerCase();
+            const extension = validatedFeatured.extension;
             const fileName = `${Date.now()}-${Math.random().toString(16).slice(2)}${extension}`;
 
             await fs.writeFile(
                 path.join(uploadDir, fileName),
-                Buffer.from(await featured_image.arrayBuffer())
+                validatedFeatured.buffer
             );
 
             imagePath = `/images/uploads/gallery-categories/${fileName}`;
