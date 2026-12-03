@@ -4,6 +4,7 @@ import jwt from "jsonwebtoken";
 import "bootstrap/dist/css/bootstrap.min.css";
 import "./globals.css";
 import { BootstrapJs } from "../components/utils/BootstrapClient";
+import GoogleTagManager from "../components/utils/GoogleTagManager";
 import Sidebar from "./components/Sidebar";
 import { UserProvider } from "./components/UserContext";
 import { getServerSession } from "../components/lib/auth-session";
@@ -46,6 +47,7 @@ export default async function RootLayout({ children }) {
         />
       </head>
       <body>
+        <GoogleTagManager />
         <BootstrapJs />
         <UserProvider initialSession={session}>
           <Sidebar>{children}</Sidebar>

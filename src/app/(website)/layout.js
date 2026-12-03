@@ -5,6 +5,7 @@ import "slick-carousel/slick/slick-theme.css";
 import "./website.css";
 import "./cst-theme.css";
 import { BootstrapJs } from "../components/utils/BootstrapClient";
+import GoogleTagManager from "../components/utils/GoogleTagManager";
 import { UserProvider } from "../next_panel/components/UserContext";
 import { getServerSession } from "../components/lib/auth-session";
 import { CartProvider } from "./components/cart/CartContext";
@@ -107,6 +108,7 @@ export default async function WebsiteLayout({ children }) {
         />
       </head>
       <body>
+        <GoogleTagManager />
         <ScrollProgressBar />
         <UserProvider initialSession={session}>
           <CartProvider>
