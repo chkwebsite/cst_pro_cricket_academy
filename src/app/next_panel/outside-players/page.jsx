@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState, useEffect } from "react";
 import Pagination from "../components/Pagination";
 import { useUser } from "../components/UserContext";
+import { normalizeUploadUrl } from "@/app/components/lib/upload-path";
 
 export default function OutsidePlayersPage() {
     const { user } = useUser();
@@ -378,7 +379,7 @@ export default function OutsidePlayersPage() {
                                                     {item.profile_image ? (
                                                         // eslint-disable-next-line @next/next/no-img-element
                                                         <img
-                                                            src={item.profile_image}
+                                                            src={normalizeUploadUrl(item.profile_image, "outside-players")}
                                                             alt={item.player_name}
                                                             className="rounded-circle border"
                                                             style={{ width: 40, height: 40, objectFit: "cover" }}

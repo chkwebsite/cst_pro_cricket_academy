@@ -1,10 +1,11 @@
 "use client";
 
-import { RefreshCw } from "lucide-react";
+import { RefreshCw, Star, Trash2, Upload } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useUser } from "../components/UserContext";
 import { FormError } from "@/app/components/form";
+import { normalizeUploadUrl } from "@/app/components/lib/upload-path";
 
 const CODE_PREFIX = "GD-CODE-";
 
@@ -45,6 +46,9 @@ export default function GroundForm({ id = null, initialGroundCode = "", defaultA
     const [generating, setGenerating] = useState(false);
     const [error, setError] = useState("");
     const [fieldErrors, setFieldErrors] = useState({});
+    const [groundImages, setGroundImages] = useState([]);
+    const [imagesBusy, setImagesBusy] = useState(false);
+    const [imageError, setImageError] = useState("");
 
     // Auto-set academy_id for non-super admins once user session is ready
     useEffect(() => {
@@ -183,6 +187,7 @@ export default function GroundForm({ id = null, initialGroundCode = "", defaultA
                     ground_facility: d.ground_facility || "",
                     status: d.status ?? 1,
                 });
+                setGroundImages(Array.isArray(d.images) ? d.images : []);
             } catch (err) {
                 setError(err.message);
             } finally {
@@ -339,6 +344,87 @@ export default function GroundForm({ id = null, initialGroundCode = "", defaultA
             setError(err.message);
         } finally {
             setLoading(false);
+        }
+    };
+
+    const reloadGroundImages = async () => {
+        if (!id) return;
+        try {
+            const res = await fetch(`/api/ground-images?ground_id=${id}`);
+            const json = await res.json();
+            if (res.ok && json.success) {
+                setGroundImages(Array.isArray(json.data) ? json.data : []);
+            }
+        } catch {
+            /* ignore */
+        }
+    };
+
+    const handleUploadGroundImages = async (e) => {
+        const picked = Array.from(e.target.files || []);
+        e.target.value = "";
+        if (!id || picked.length === 0) return;
+
+        setImageError("");
+        setImagesBusy(true);
+        try {
+            const fd = new FormData();
+            fd.append("ground_id", String(id));
+            picked.forEach((file) => fd.append("ground_images", file));
+
+            const res = await fetch("/api/ground-images", {
+                method: "POST",
+                body: fd,
+            });
+            const json = await res.json();
+            if (!res.ok || !json.success) {
+                throw new Error(json.message || "Failed to upload ground image(s)");
+            }
+            await reloadGroundImages();
+        } catch (err) {
+            setImageError(err.message);
+        } finally {
+            setImagesBusy(false);
+        }
+    };
+
+    const handleSetPrimaryGroundImage = async (imgId) => {
+        setImageError("");
+        setImagesBusy(true);
+        try {
+            const fd = new FormData();
+            fd.append("is_primary", "1");
+            const res = await fetch(`/api/ground-images/${imgId}`, {
+                method: "PUT",
+                body: fd,
+            });
+            const json = await res.json();
+            if (!res.ok || !json.success) {
+                throw new Error(json.message || "Unable to update primary photo");
+            }
+            await reloadGroundImages();
+        } catch (err) {
+            setImageError(err.message);
+        } finally {
+            setImagesBusy(false);
+        }
+    };
+
+    const handleDeleteGroundImage = async (imgId) => {
+        if (!confirm("Delete this ground photo?")) return;
+        setImageError("");
+        setImagesBusy(true);
+        try {
+            const res = await fetch(`/api/ground-images/${imgId}`, { method: "DELETE" });
+            const json = await res.json();
+            if (!res.ok || !json.success) {
+                throw new Error(json.message || "Unable to delete ground photo");
+            }
+            await reloadGroundImages();
+        } catch (err) {
+            setImageError(err.message);
+        } finally {
+            setImagesBusy(false);
         }
     };
 
@@ -558,6 +644,83 @@ export default function GroundForm({ id = null, initialGroundCode = "", defaultA
                         </button>
                     </div>
                 </form>
+
+                {isEdit && (
+                    <div className="mt-4 pt-4 border-top">
+                        <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                            <div>
+                                <h6 className="mb-0">Ground Photos ({groundImages.length})</h6>
+                                <small className="text-muted">Upload multiple JPG, PNG or WEBP images (up to 2MB each). Photos uploaded from the mobile app also appear here.</small>
+                            </div>
+                            <label className={`btn btn-sm btn-outline-primary ${imagesBusy ? "disabled" : ""}`}>
+                                <Upload size={15} className="me-1" />
+                                {imagesBusy ? "Uploading..." : "Upload Photos"}
+                                <input
+                                    type="file"
+                                    accept="image/jpeg,image/png,image/webp"
+                                    multiple
+                                    hidden
+                                    disabled={imagesBusy}
+                                    onChange={handleUploadGroundImages}
+                                />
+                            </label>
+                        </div>
+
+                        {imageError && <div className="alert alert-danger py-2 small">{imageError}</div>}
+
+                        {groundImages.length === 0 ? (
+                            <div className="text-muted small py-2">No photos uploaded for this ground yet.</div>
+                        ) : (
+                            <div className="row g-3">
+                                {groundImages.map((img) => {
+                                    const isPrimary = Number(img.is_primary) === 1;
+                                    return (
+                                        <div key={img.id} className="col-6 col-md-4 col-lg-3">
+                                            <div className="card h-100 border">
+                                                <div className="position-relative">
+                                                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                                                    <img
+                                                        src={normalizeUploadUrl(img.ground_image, "grounds")}
+                                                        alt={formData.ground_name || "Ground"}
+                                                        className="card-img-top"
+                                                        style={{ height: 140, objectFit: "cover" }}
+                                                    />
+                                                    {isPrimary && (
+                                                        <span className="badge bg-warning text-dark position-absolute top-0 start-0 m-2">
+                                                            <Star size={11} className="me-1" />Primary
+                                                        </span>
+                                                    )}
+                                                </div>
+                                                <div className="card-footer bg-white d-flex gap-2 p-2">
+                                                    {!isPrimary && (
+                                                        <button
+                                                            type="button"
+                                                            className="btn btn-xs btn-outline-warning btn-sm"
+                                                            onClick={() => handleSetPrimaryGroundImage(img.id)}
+                                                            disabled={imagesBusy}
+                                                            title="Set as Primary"
+                                                        >
+                                                            <Star size={14} />
+                                                        </button>
+                                                    )}
+                                                    <button
+                                                        type="button"
+                                                        className="btn btn-xs btn-outline-danger btn-sm ms-auto"
+                                                        onClick={() => handleDeleteGroundImage(img.id)}
+                                                        disabled={imagesBusy}
+                                                        title="Delete Photo"
+                                                    >
+                                                        <Trash2 size={14} />
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        )}
+                    </div>
+                )}
             </div>
         </div>
     );

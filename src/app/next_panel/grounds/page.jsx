@@ -1,10 +1,11 @@
 "use client";
 
-import { Edit, Eye, Search, SearchSlash, Trash2, Trees, MapPin, Phone } from "lucide-react";
+import { Edit, Eye, Images, Search, SearchSlash, Trash2, Trees, MapPin, Phone } from "lucide-react";
 import Link from "next/link";
 import { useState, useEffect } from "react";
 import { useUser } from "../components/UserContext";
 import Pagination from "../components/Pagination";
+import { normalizeUploadUrl } from "@/app/components/lib/upload-path";
 
 export default function GroundsPage() {
     const [loading, setLoading] = useState(true);
@@ -238,6 +239,7 @@ export default function GroundsPage() {
                                     <tr>
                                         <th>#</th>
                                         <th>Actions</th>
+                                        <th>Photos</th>
                                         <th>Academy</th>
                                         <th>Ground</th>
                                         <th>Contact</th>
@@ -260,6 +262,14 @@ export default function GroundsPage() {
                                                         <Eye size={16} />
                                                     </Link>
                                                     <Link
+                                                        href={`/next_panel/ground-images?ground_id=${item.id}`}
+                                                        className="btn btn-outline-success"
+                                                        aria-label="Manage ground photos"
+                                                        title="Manage ground photos"
+                                                    >
+                                                        <Images size={16} />
+                                                    </Link>
+                                                    <Link
                                                         href={`/next_panel/grounds/${item.id}/edit`}
                                                         className="btn btn-outline-secondary"
                                                         aria-label="Edit ground"
@@ -275,6 +285,34 @@ export default function GroundsPage() {
                                                         <Trash2 size={16} />
                                                     </button>
                                                 </div>
+                                            </td>
+                                            <td>
+                                                {item.ground_image ? (
+                                                    <Link
+                                                        href={`/next_panel/grounds/${item.id}`}
+                                                        className="d-inline-flex align-items-center gap-2 text-decoration-none"
+                                                        title="View ground photos"
+                                                    >
+                                                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                                                        <img
+                                                            src={normalizeUploadUrl(item.ground_image, "grounds")}
+                                                            alt={item.ground_name}
+                                                            width={48}
+                                                            height={36}
+                                                            className="rounded border object-fit-cover"
+                                                        />
+                                                        <span className="badge text-bg-light border">
+                                                            {item.image_count || item.images?.length || 1}
+                                                        </span>
+                                                    </Link>
+                                                ) : (
+                                                    <Link
+                                                        href={`/next_panel/ground-images/new?ground_id=${item.id}`}
+                                                        className="badge text-bg-light border text-decoration-none"
+                                                    >
+                                                        + Add Photo
+                                                    </Link>
+                                                )}
                                             </td>
                                             <td>{item.academy_name || "—"}</td>
                                             <td>

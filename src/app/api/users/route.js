@@ -7,6 +7,7 @@ import pool from "@/app/components/lib/db";
 import { ensurePlayerAccess } from "@/app/components/lib/playerAccessInit.js";
 import { getAuthenticatedUser, validateBranchBelongsToAcademy } from "@/app/components/lib/tenant-isolation";
 import { validateUploadedFile } from "@/app/components/lib/upload-validation";
+import { normalizeUploadUrl } from "@/app/components/lib/upload-path";
 
 
 // =====================================================
@@ -286,6 +287,10 @@ u.id,
             values
         );
 
+        const normalizedRows = rows.map((row) => ({
+            ...row,
+            profile_image: row.profile_image ? normalizeUploadUrl(row.profile_image, "users") : null,
+        }));
 
         return NextResponse.json({
 
@@ -293,9 +298,9 @@ u.id,
 
             message: "Users fetched successfully",
 
-            count: rows.length,
+            count: normalizedRows.length,
 
-            data: rows
+            data: normalizedRows
 
         });
 
@@ -730,18 +735,16 @@ export async function POST(request) {
 
             const extension = validated.extension;
 
-            imageName =
+            const fileName =
                 `${Date.now()}-${Math.round(
                     Math.random() * 1000000
                 )}${extension}`;
 
-
             uploadedFilePath =
                 path.join(
                     uploadDir,
-                    imageName
+                    fileName
                 );
-
 
             // -------------------------------------------------
             // SAVE FILE
@@ -753,11 +756,12 @@ export async function POST(request) {
             const buffer =
                 Buffer.from(bytes);
 
-
             await fs.writeFile(
                 uploadedFilePath,
                 buffer
             );
+
+            imageName = `/images/uploads/users/${fileName}`;
 
         }
 
@@ -1022,7 +1026,7 @@ VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 
                     profile_image:
                         imageName
-                            ? `/ images / uploads / users / ${imageName} `
+                            ? normalizeUploadUrl(imageName, "users")
                             : null
                 }
             },

@@ -7,6 +7,7 @@ import { Sparkles } from "lucide-react";
 import { useUser } from "../components/UserContext";
 import { FormError } from "@/app/components/form";
 import { validateEmail, validatePhone } from "@/app/components/form";
+import { normalizeUploadUrl } from "@/app/components/lib/upload-path";
 
 const EMPTY_FORM = {
     user_id: "",
@@ -280,7 +281,9 @@ export default function AdmissionPlayerForm({ id = null }) {
                 });
 
                 setExistingAadhaarUrl(
-                    data.aadhaar_card || null
+                    data.aadhaar_card
+                        ? normalizeUploadUrl(data.aadhaar_card, "admission-players")
+                        : null
                 );
 
             } catch (error) {

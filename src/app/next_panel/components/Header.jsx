@@ -7,6 +7,7 @@ import Link from "next/link";
 import { ChevronDown, Globe, LogOut, Menu, UserCircle, X, Shield } from "lucide-react";
 import { logout } from "../../components/utils/auth";
 import { useUser } from "./UserContext";
+import { normalizeUploadUrl } from "@/app/components/lib/upload-path";
 import styles from "./Header.module.css";
 
 function getDisplayName(user) {
@@ -31,9 +32,7 @@ export default function Header({ onToggleSidebar, isMobileOpen = false }) {
     }, []);
 
     const displayName = getDisplayName(user);
-    const imageUrl = typeof user?.profile_image === "string"
-        ? user.profile_image.trimEnd()
-        : "";
+    const imageUrl = normalizeUploadUrl(user?.profile_image, "users");
     const userRole = user?.user_type || "Admin";
     const isSuperAdmin = Boolean(
         user?.isSuperAdmin ||

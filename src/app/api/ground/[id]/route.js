@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import pool from "@/app/components/lib/db";
 import { getAuthenticatedUser } from "@/app/components/lib/tenant-isolation.js";
+import { normalizeUploadUrl } from "@/app/components/lib/upload-path";
 
 
 // ======================================================
@@ -88,10 +89,20 @@ export async function GET(request, { params }) {
             [id]
         );
 
+        const normalizedImages = (images || []).map((img) => ({
+            ...img,
+            ground_image: normalizeUploadUrl(img.ground_image, "grounds"),
+        }));
+
         return NextResponse.json({
             success: true,
             message: "Ground fetched successfully",
-            data: { ...rows[0], images }
+            data: {
+                ...rows[0],
+                ground_image: normalizedImages[0]?.ground_image || null,
+                image_count: normalizedImages.length,
+                images: normalizedImages,
+            }
         });
 
     } catch (error) {

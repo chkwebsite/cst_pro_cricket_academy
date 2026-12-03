@@ -7,6 +7,8 @@ import { syncPlayerUserAndRole } from "@/app/components/lib/playerUserSync.js";
 import { ensurePlayerAccess } from "@/app/components/lib/playerAccessInit.js";
 import { getAuthenticatedUser } from "@/app/components/lib/tenant-isolation.js";
 import { validateUploadedFile } from "@/app/components/lib/upload-validation";
+import { normalizeUploadUrl } from "@/app/components/lib/upload-path";
+import { deleteUploadedFile } from "@/app/components/lib/upload-fs";
 
 const uploadDir = path.join(
     process.cwd(),
@@ -80,36 +82,13 @@ async function saveAadhaarFile(file) {
     );
 
     return {
-        url: `/uploads/admission-players/${fileName}`,
+        url: `/images/uploads/admission-players/${fileName}`,
         filePath,
     };
 }
 
 async function deleteFileByUrl(fileUrl) {
-    if (!fileUrl) {
-        return;
-    }
-
-    try {
-        const relativePath = fileUrl.startsWith("/")
-            ? fileUrl.substring(1)
-            : fileUrl;
-
-        const filePath = path.join(
-            process.cwd(),
-            "public",
-            relativePath
-        );
-
-        await fs.unlink(filePath);
-    } catch (error) {
-        // File may already be deleted.
-        console.warn(
-            "Unable to delete file:",
-            fileUrl,
-            error.message
-        );
-    }
+    await deleteUploadedFile(fileUrl, "admission-players");
 }
 
 async function validateBranchRoleProgram(
@@ -542,10 +521,22 @@ export async function GET(request) {
                 values
             );
 
+        const normalizedRows = rows.map((row) => ({
+            ...row,
+            aadhaar_card: row.aadhaar_card
+                ? normalizeUploadUrl(
+                      row.aadhaar_card.startsWith("/uploads/admission-players/")
+                          ? `/images${row.aadhaar_card}`
+                          : row.aadhaar_card,
+                      "admission-players"
+                  )
+                : null,
+        }));
+
         return NextResponse.json({
             success: true,
-            count: rows.length,
-            data: rows,
+            count: normalizedRows.length,
+            data: normalizedRows,
         });
 
     } catch (error) {

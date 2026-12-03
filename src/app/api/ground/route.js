@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import pool from "@/app/components/lib/db";
 import { getAuthenticatedUser } from "@/app/components/lib/tenant-isolation.js";
 import { getNextGroundCode } from "@/app/components/lib/grounds";
+import { normalizeUploadUrl } from "@/app/components/lib/upload-path";
 
 
 // ======================================================
@@ -180,11 +181,51 @@ export async function GET(request) {
 
         const [rows] = await connection.execute(sql, values);
 
+        // Attach ground_image, image_count, and images list from cst_ground_images
+        let enrichedRows = rows;
+        if (rows.length > 0) {
+            const groundIds = rows.map((r) => Number(r.id)).filter(Boolean);
+            const placeholders = groundIds.map(() => "?").join(",");
+            const [imageRows] = await connection.query(
+                `
+                SELECT id, ground_id, ground_image, is_primary
+                FROM cst_ground_images
+                WHERE ground_id IN (${placeholders})
+                AND status = 1
+                ORDER BY is_primary DESC, id DESC
+                `,
+                groundIds
+            );
+
+            const imagesByGround = new Map();
+            for (const img of imageRows) {
+                const gid = Number(img.ground_id);
+                const normalized = {
+                    ...img,
+                    ground_image: normalizeUploadUrl(img.ground_image, "grounds"),
+                };
+                if (!imagesByGround.has(gid)) {
+                    imagesByGround.set(gid, []);
+                }
+                imagesByGround.get(gid).push(normalized);
+            }
+
+            enrichedRows = rows.map((row) => {
+                const imgs = imagesByGround.get(Number(row.id)) || [];
+                return {
+                    ...row,
+                    ground_image: imgs[0]?.ground_image || null,
+                    image_count: imgs.length,
+                    images: imgs,
+                };
+            });
+        }
+
         return NextResponse.json({
             success: true,
             message: "Grounds fetched successfully",
-            data: rows,
-            total: rows.length
+            data: enrichedRows,
+            total: enrichedRows.length
         });
 
     } catch (error) {

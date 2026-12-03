@@ -5,8 +5,10 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useUser } from "../components/UserContext";
 import { FormError, RequiredLabel } from "@/app/components/form";
+import { normalizeUploadUrl } from "@/app/components/lib/upload-path";
 
-const ALLOWED_TYPES = ["image/jpeg", "image/jpg", "image/png", "image/webp"];
+const ALLOWED_TYPES = ["image/jpeg", "image/jpg", "image/pjpeg", "image/png", "image/webp", "image/x-webp"];
+const ALLOWED_EXTS = [".jpg", ".jpeg", ".png", ".webp"];
 const MAX_SIZE = 2 * 1024 * 1024; // 2 MB (same limit as the API)
 
 export default function GroundImageForm({ id = null, defaultGroundId = "" }) {
@@ -121,7 +123,7 @@ export default function GroundImageForm({ id = null, defaultGroundId = "" }) {
 
                 setGroundId(String(json.data.ground_id));
                 setIsPrimary(Number(json.data.is_primary) === 1);
-                setCurrentImage(json.data.ground_image || "");
+                setCurrentImage(normalizeUploadUrl(json.data.ground_image || "", "grounds"));
             } catch (err) {
                 setError(err.message);
             } finally {
@@ -147,7 +149,9 @@ export default function GroundImageForm({ id = null, defaultGroundId = "" }) {
         if (picked.length === 0) return;
 
         for (const f of picked) {
-            if (!ALLOWED_TYPES.includes(f.type)) {
+            const extMatch = ALLOWED_EXTS.some((ext) => String(f.name || "").toLowerCase().endsWith(ext));
+            const mimeOk = f.type ? ALLOWED_TYPES.includes(f.type.toLowerCase()) : extMatch;
+            if (!mimeOk && !extMatch) {
                 return setError(`${f.name}: only JPG, PNG and WEBP images are allowed`);
             }
             if (f.size > MAX_SIZE) {

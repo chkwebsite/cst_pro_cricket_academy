@@ -3,11 +3,19 @@ import pool from "@/app/components/lib/db";
 import fs from "fs/promises";
 import path from "path";
 import { getAuthenticatedUser, verifyRecordAccess } from "@/app/components/lib/tenant-isolation";
+import { validateUploadedFile } from "@/app/components/lib/upload-validation";
 
 const MAX_VIDEO_SIZE = 20 * 1024 * 1024; // 20 MB
 const MAX_THUMBNAIL_SIZE = 2 * 1024 * 1024; // 2 MB
 const VIDEO_TYPES = ["video/mp4", "video/webm", "video/quicktime"];
-const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+const VIDEO_EXTS = [".mp4", ".webm", ".mov"];
+
+function isValidVideoFile(file) {
+  if (!file) return false;
+  const type = String(file.type || "").toLowerCase();
+  const ext = path.extname(file.name || "").toLowerCase();
+  return VIDEO_TYPES.includes(type) || VIDEO_EXTS.includes(ext);
+}
 
 function jsonError(message, status = 400, errors = null) {
   return NextResponse.json({ success: false, message, ...(errors ? { errors } : {}) }, { status });
@@ -153,7 +161,7 @@ export async function POST(request) {
     if (video_type === "Upload") {
       if (!videoFile || typeof videoFile.arrayBuffer !== "function" || videoFile.size === 0) {
         errors.video = "Please choose a video file to upload.";
-      } else if (!VIDEO_TYPES.includes(videoFile.type)) {
+      } else if (!isValidVideoFile(videoFile)) {
         errors.video = "Only MP4, WEBM and MOV videos are allowed.";
       } else if (videoFile.size > MAX_VIDEO_SIZE) {
         errors.video = "Video file must not exceed 20MB.";
@@ -180,11 +188,14 @@ export async function POST(request) {
       }
     }
 
+    let validatedThumb = null;
     if (thumbnailFile && typeof thumbnailFile.arrayBuffer === "function" && thumbnailFile.size > 0) {
-      if (!IMAGE_TYPES.includes(thumbnailFile.type)) {
-        errors.thumbnail_image = "Thumbnail must be JPG, PNG or WEBP.";
-      } else if (thumbnailFile.size > MAX_THUMBNAIL_SIZE) {
-        errors.thumbnail_image = "Thumbnail must not exceed 2MB.";
+      validatedThumb = await validateUploadedFile(thumbnailFile, {
+        maxBytes: MAX_THUMBNAIL_SIZE,
+        label: "thumbnail image",
+      });
+      if (!validatedThumb.ok) {
+        errors.thumbnail_image = validatedThumb.message;
       }
     }
 
@@ -217,8 +228,12 @@ export async function POST(request) {
       savedVideoPath = await saveFile(videoFile, "gallery-videos", ".mp4");
       video_url = savedVideoPath;
     }
-    if (thumbnailFile && typeof thumbnailFile.arrayBuffer === "function" && thumbnailFile.size > 0) {
-      savedThumbnailPath = await saveFile(thumbnailFile, "gallery-video-thumbnails", ".jpg");
+    if (validatedThumb?.ok) {
+      const thumbDir = path.join(process.cwd(), "public", "images", "uploads", "gallery-video-thumbnails");
+      await fs.mkdir(thumbDir, { recursive: true });
+      const thumbName = `${Date.now()}-${crypto.randomUUID()}${validatedThumb.extension}`;
+      await fs.writeFile(path.join(thumbDir, thumbName), validatedThumb.buffer, { flag: "wx" });
+      savedThumbnailPath = `/images/uploads/gallery-video-thumbnails/${thumbName}`;
     }
 
     const [result] = await connection.execute(

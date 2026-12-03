@@ -1,7 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Edit, MapPin, Phone, Trees } from "lucide-react";
+import { ArrowLeft, Edit, Images, MapPin, Phone, Star, Trees } from "lucide-react";
 import pool from "@/app/components/lib/db";
+import { normalizeUploadUrl } from "@/app/components/lib/upload-path";
+
+export const dynamic = "force-dynamic";
 
 export default async function GroundDetailPage({ params }) {
     const { id } = await params;
@@ -102,27 +105,48 @@ export default async function GroundDetailPage({ params }) {
                     </div>
                 </div>
 
-                {images.length > 0 && (
-                    <div className="col-12">
-                        <div className="bg-white rounded-4 shadow-sm p-4">
-                            <h2 className="h6 mb-3">Ground Images</h2>
+                <div className="col-12">
+                    <div className="bg-white rounded-4 shadow-sm p-4">
+                        <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                            <h2 className="h6 mb-0">Ground Images ({images.length})</h2>
+                            <Link
+                                href={`/next_panel/ground-images?ground_id=${ground.id}`}
+                                className="btn btn-sm btn-outline-primary"
+                            >
+                                <Images size={15} className="me-1" /> Manage Photos
+                            </Link>
+                        </div>
+                        {images.length > 0 ? (
                             <div className="row g-3">
                                 {images.map((img) => (
                                     <div key={img.id} className="col-12 col-sm-6 col-md-4 col-lg-3">
-                                        <div className="border rounded-3 overflow-hidden bg-light">
+                                        <div className="border rounded-3 overflow-hidden bg-light position-relative">
+                                            {/* eslint-disable-next-line @next/next/no-img-element */}
                                             <img
-                                                src={img.ground_image}
+                                                src={normalizeUploadUrl(img.ground_image, "grounds")}
                                                 alt={ground.ground_name}
                                                 className="img-fluid w-100"
                                                 style={{ height: 180, objectFit: "cover" }}
                                             />
+                                            {Number(img.is_primary) === 1 && (
+                                                <span className="badge bg-warning text-dark position-absolute top-0 start-0 m-2">
+                                                    <Star size={12} className="me-1" />Primary
+                                                </span>
+                                            )}
                                         </div>
                                     </div>
                                 ))}
                             </div>
-                        </div>
+                        ) : (
+                            <div className="text-muted small py-2">
+                                No ground photos uploaded yet.{" "}
+                                <Link href={`/next_panel/ground-images/new?ground_id=${ground.id}`}>
+                                    Upload Ground Photos
+                                </Link>
+                            </div>
+                        )}
                     </div>
-                )}
+                </div>
 
                 <div className="col-lg-6">
                     <div className="bg-white rounded-4 shadow-sm p-4">

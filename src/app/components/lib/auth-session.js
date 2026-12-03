@@ -3,6 +3,7 @@ import jwt from "jsonwebtoken";
 import pool from "./db";
 import { getUserRole, ROLES, ROLE_ALLOWED_ROUTES } from "./rbac";
 import { getAcademySubscription } from "./subscription-service";
+import { normalizeUploadUrl } from "./upload-path";
 
 const JWT_SECRET = process.env.JWT_SECRET || "cricketAcademy_2026@Admin#Panel$Role%Secure123";
 
@@ -121,14 +122,14 @@ export async function getServerSession() {
                                         branch_id: u.branch_id ? Number(u.branch_id) : null,
                                         academy_name: u.academy_name || (isSuper ? "Super Admin Portal" : "CST Pro Cricket Academy"),
                                         academy_code: u.academy_code || null,
-                                        academy_logo: u.academy_logo || null,
+                                        academy_logo: u.academy_logo ? normalizeUploadUrl(u.academy_logo, "academy") : null,
                                         branch_name: u.branch_name || null,
                                         first_name: u.first_name,
                                         last_name: u.last_name,
                                         name: fullName,
                                         email: u.email,
                                         phone: u.phone,
-                                        profile_image: u.profile_image || null,
+                                        profile_image: u.profile_image ? normalizeUploadUrl(u.profile_image, "users") : null,
                                         user_type: u.user_type || "Academy User",
                                         role,
                                         isSuperAdmin: isSuper,

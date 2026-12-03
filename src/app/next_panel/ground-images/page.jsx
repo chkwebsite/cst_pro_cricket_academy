@@ -4,13 +4,19 @@ import { Edit, Images, Plus, SearchSlash, Star, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useUser } from "../components/UserContext";
+import { normalizeUploadUrl } from "@/app/components/lib/upload-path";
 
 export default function GroundImagesPage() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
     const [images, setImages] = useState([]);
     const [grounds, setGrounds] = useState([]);
-    const [groundId, setGroundId] = useState("");
+    const [groundId, setGroundId] = useState(() => {
+        if (typeof window !== "undefined") {
+            return new URLSearchParams(window.location.search).get("ground_id") || "";
+        }
+        return "";
+    });
     const [busyId, setBusyId] = useState(null);
     const {user} = useUser();
     const hasSessionUser = Boolean(user);
@@ -70,9 +76,14 @@ export default function GroundImagesPage() {
         return () => controller.abort();
     }, [hasSessionUser, loadImages]);
 
-    const groundLabel = (id) => {
-        const g = grounds.find((x) => Number(x.id) === Number(id));
-        return g ? g.ground_name : `Ground #${id}`;
+    const groundLabel = (imgOrId) => {
+        if (imgOrId && typeof imgOrId === "object") {
+            if (imgOrId.ground_name) return imgOrId.ground_name;
+            const g = grounds.find((x) => Number(x.id) === Number(imgOrId.ground_id));
+            return g ? g.ground_name : `Ground #${imgOrId.ground_id}`;
+        }
+        const g = grounds.find((x) => Number(x.id) === Number(imgOrId));
+        return g ? g.ground_name : `Ground #${imgOrId}`;
     };
 
     const handleSetPrimary = async (id) => {
@@ -185,8 +196,8 @@ export default function GroundImagesPage() {
                                             <div className="position-relative">
                                                 {/* eslint-disable-next-line @next/next/no-img-element */}
                                                 <img
-                                                    src={img.ground_image}
-                                                    alt={groundLabel(img.ground_id)}
+                                                    src={normalizeUploadUrl(img.ground_image, "grounds")}
+                                                    alt={groundLabel(img)}
                                                     className="card-img-top"
                                                     style={{ height: "190px", objectFit: "cover" }}
                                                 />
@@ -199,7 +210,7 @@ export default function GroundImagesPage() {
 
                                             <div className="card-body py-2">
                                                 <div className="fw-semibold text-truncate">
-                                                    {groundLabel(img.ground_id)}
+                                                    {groundLabel(img)}
                                                 </div>
                                                 <small className="text-muted">
                                                     {img.created_at

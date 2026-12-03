@@ -6,6 +6,9 @@ import { syncOnUserProgramInsert, syncOnUserProgramUpdate } from "@/app/componen
 import { syncPlayerUserAndRole } from "@/app/components/lib/playerUserSync.js";
 import { ensurePlayerAccess } from "@/app/components/lib/playerAccessInit.js";
 import { getAuthUser } from "@/app/components/lib/rbac.js";
+import { validateUploadedFile } from "@/app/components/lib/upload-validation";
+import { normalizeUploadUrl } from "@/app/components/lib/upload-path";
+import { deleteUploadedFile } from "@/app/components/lib/upload-fs";
 
 
 // =====================================================
@@ -142,7 +145,17 @@ p.id,
 
         return NextResponse.json({
             success: true,
-            data: player
+            data: {
+                ...player,
+                aadhaar_card: player.aadhaar_card
+                    ? normalizeUploadUrl(
+                          player.aadhaar_card.startsWith("/uploads/admission-players/")
+                              ? `/images${player.aadhaar_card}`
+                              : player.aadhaar_card,
+                          "admission-players"
+                      )
+                    : null,
+            }
         });
 
 
@@ -479,39 +492,27 @@ export async function PUT(request, { params }) {
         if (
             aadhaarFile &&
             typeof aadhaarFile === "object" &&
-            aadhaarFile.name
+            aadhaarFile.name &&
+            aadhaarFile.size > 0
         ) {
+            const validated = await validateUploadedFile(aadhaarFile, {
+                allowPdf: true,
+                maxBytes: 2 * 1024 * 1024,
+                label: "Aadhaar card file",
+            });
 
-            const allowedTypes = [
-                "image/jpeg",
-                "image/png",
-                "image/webp",
-                "application/pdf"
-            ];
-
-
-            if (!allowedTypes.includes(aadhaarFile.type)) {
+            if (!validated.ok) {
                 return NextResponse.json({
                     success: false,
-                    message: "Only JPG, PNG, WEBP and PDF files are allowed"
+                    message: validated.message
                 }, { status: 400 });
             }
-
-
-            if (aadhaarFile.size > 2 * 1024 * 1024) {
-                return NextResponse.json({
-                    success: false,
-                    message: "Aadhaar card file must be less than 2MB"
-                }, { status: 400 });
-            }
-
 
             await fs.mkdir(uploadDir, {
                 recursive: true
             });
 
-
-            const extension = path.extname(aadhaarFile.name);
+            const extension = validated.extension;
 
             const fileName =
                 `aadhaar_${Date.now()}_${Math.floor(Math.random() * 100000)}${extension}`;
@@ -521,35 +522,16 @@ export async function PUT(request, { params }) {
                 fileName
             );
 
-
-            const buffer = Buffer.from(
-                await aadhaarFile.arrayBuffer()
-            );
-
-
             await fs.writeFile(
                 filePath,
-                buffer
+                validated.buffer
             );
-
 
             aadhaarCardPath = `/images/uploads/admission-players/${fileName}`;
 
-
             // DELETE OLD FILE
             if (existingPlayer[0].aadhaar_card) {
-
-                const oldFile = path.join(
-                    process.cwd(),
-                    "public",
-                    existingPlayer[0].aadhaar_card.replace(/^\//, "")
-                );
-
-                try {
-                    await fs.unlink(oldFile);
-                } catch (error) {
-                    console.log("Old Aadhaar file not found");
-                }
+                await deleteUploadedFile(existingPlayer[0].aadhaar_card, "admission-players");
             }
         }
 

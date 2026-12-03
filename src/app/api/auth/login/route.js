@@ -5,6 +5,7 @@ import pool from "@/app/components/lib/db";
 import { ensurePlayerAccess } from "@/app/components/lib/playerAccessInit.js";
 import { getUserRole, ROLES, ROLE_ALLOWED_ROUTES } from "@/app/components/lib/rbac.js";
 import { getAcademySubscription } from "@/app/components/lib/subscription-service.js";
+import { normalizeUploadUrl } from "@/app/components/lib/upload-path";
 
 export async function POST(request) {
     let connection;
@@ -302,15 +303,15 @@ export async function POST(request) {
             branch_id: user.branch_id,
             academy_name: user.academy_name || (isSuperAdmin ? "Super Admin Portal" : "CST Pro Cricket Academy"),
             academy_code: user.academy_code || null,
-            academy_logo: user.academy_logo || null,
+            academy_logo: user.academy_logo ? normalizeUploadUrl(user.academy_logo, "academy") : null,
             branch_name: user.branch_name || null,
             first_name: user.first_name,
             last_name: user.last_name,
             email: user.email,
             phone: user.phone,
-            profile_image: typeof user.profile_image === "string"
-                ? user.profile_image.trimEnd()
-                : user.profile_image,
+            profile_image: user.profile_image
+                ? normalizeUploadUrl(user.profile_image, "users")
+                : null,
             user_type: user.user_type,
             status: Number(user.status),
             last_login_at: user.last_login_at,

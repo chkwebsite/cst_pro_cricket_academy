@@ -995,6 +995,37 @@ export default function GroundBookingSection() {
                             ))}
                         </div>
                     )}
+
+                    {/* Ground Uploaded Photos */}
+                    {(Array.isArray(activeGround.images) && activeGround.images.length > 0
+                        ? activeGround.images
+                        : activeGround.ground_image
+                        ? [{ id: "primary", ground_image: activeGround.ground_image }]
+                        : []
+                    ).length > 0 && (
+                        <div className="mt-3 pt-3 border-top">
+                            <div className="small fw-bold text-navy text-uppercase mb-2">
+                                Ground Photos
+                            </div>
+                            <div className="d-flex flex-wrap gap-2">
+                                {(Array.isArray(activeGround.images) && activeGround.images.length > 0
+                                    ? activeGround.images
+                                    : [{ id: "primary", ground_image: activeGround.ground_image }]
+                                )
+                                    .slice(0, 6)
+                                    .map((img) => (
+                                        // eslint-disable-next-line @next/next/no-img-element
+                                        <img
+                                            key={`grd-img-${img.id}`}
+                                            src={img.ground_image}
+                                            alt={activeGround.ground_name || "Cricket Ground"}
+                                            className="rounded-3 border bg-white object-fit-cover"
+                                            style={{ width: 112, height: 76, objectFit: "cover" }}
+                                        />
+                                    ))}
+                            </div>
+                        </div>
+                    )}
                 </div>
 
                 {/* MAIN GRID: Left Calendar (col-lg-7) & Right Details (col-lg-5) */}

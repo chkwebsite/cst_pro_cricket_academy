@@ -2,6 +2,20 @@
 const nextConfig = {
   /* config options here */
   output: "standalone",
+  async rewrites() {
+    return {
+      beforeFiles: [
+        {
+          source: "/images/uploads/:path*",
+          destination: "/api/uploads/images/uploads/:path*",
+        },
+        {
+          source: "/uploads/:path*",
+          destination: "/api/uploads/uploads/:path*",
+        },
+      ],
+    };
+  },
   async headers() {
     return [
       {

@@ -4,6 +4,7 @@ import path from "path";
 import pool from "@/app/components/lib/db";
 import { getAuthenticatedUser } from "@/app/components/lib/tenant-isolation.js";
 import { validateUploadedFile } from "@/app/components/lib/upload-validation";
+import { normalizeUploadUrl } from "@/app/components/lib/upload-path";
 
 async function verifyGroundOwnership(connection, groundId, authUser) {
     const [rows] = await connection.query(
@@ -35,6 +36,10 @@ export async function GET(request) {
         const groundId = searchParams.get("ground_id")?.trim() || "";
         const academyId = searchParams.get("academy_id")?.trim() || "";
         const branchId = searchParams.get("branch_id")?.trim() || "";
+        const isPublicScope =
+            searchParams.get("scope") === "all" ||
+            searchParams.get("scope") === "public" ||
+            searchParams.get("public") === "true";
 
         let sql = `
             SELECT
@@ -44,6 +49,8 @@ export async function GET(request) {
                 gi.is_primary,
                 gi.status,
                 gi.created_at,
+                g.ground_name,
+                g.ground_code,
                 g.academy_id,
                 g.branch_id
             FROM cst_ground_images gi
@@ -53,21 +60,20 @@ export async function GET(request) {
 
         const values = [];
 
-        // If authenticated user, apply scoping unless public
-        const authHeader = request.headers.get("authorization");
-        if (authHeader) {
-            const { user: authUser } = await getAuthenticatedUser(request);
-            if (authUser && !authUser.isSuperAdmin && !authUser.isPlayer) {
-                sql += " AND g.academy_id = ?";
-                values.push(authUser.academy_id);
-                if (authUser.isBranchAdmin && authUser.branch_id) {
-                    sql += " AND g.branch_id = ?";
-                    values.push(authUser.branch_id);
-                } else if (!authUser.isAcademyAdmin) {
-                    const allowed = authUser.assignedBranchIds || [authUser.branch_id];
-                    sql += ` AND g.branch_id IN (${allowed.map(() => "?").join(",")})`;
-                    values.push(...allowed);
-                }
+        // If authenticated user (cookie or Bearer token), apply scoping unless public
+        const authUser = isPublicScope ? null : (await getAuthenticatedUser(request)).user;
+        if (authUser && !authUser.isSuperAdmin && !authUser.isPlayer) {
+            sql += " AND g.academy_id = ?";
+            values.push(authUser.academy_id);
+            if (authUser.isBranchAdmin && authUser.branch_id) {
+                sql += " AND g.branch_id = ?";
+                values.push(authUser.branch_id);
+            } else if (!authUser.isAcademyAdmin) {
+                const allowed = authUser.assignedBranchIds && authUser.assignedBranchIds.length > 0
+                    ? authUser.assignedBranchIds
+                    : (authUser.branch_id ? [authUser.branch_id] : [-1]);
+                sql += ` AND g.branch_id IN (${allowed.map(() => "?").join(",")})`;
+                values.push(...allowed);
             }
         }
 
@@ -95,12 +101,16 @@ export async function GET(request) {
         sql += ` ORDER BY gi.is_primary DESC, gi.id DESC`;
 
         const [rows] = await connection.execute(sql, values);
+        const normalizedRows = rows.map((row) => ({
+            ...row,
+            ground_image: normalizeUploadUrl(row.ground_image, "grounds"),
+        }));
 
         return NextResponse.json({
             success: true,
             message: "Ground images fetched successfully",
-            data: rows,
-            total: rows.length
+            data: normalizedRows,
+            total: normalizedRows.length
         });
 
     } catch (error) {

@@ -5,6 +5,8 @@ import path from "path";
 import { getAuthenticatedUser } from "@/app/components/lib/tenant-isolation";
 import { recordSubscriptionHistory } from "@/app/components/lib/subscription-service";
 import { validateUploadedFile } from "@/app/components/lib/upload-validation";
+import { normalizeUploadUrl } from "@/app/components/lib/upload-path";
+import { deleteUploadedFile } from "@/app/components/lib/upload-fs";
 
 // GET SINGLE ACADEMY LIST
 
@@ -32,7 +34,7 @@ export async function GET(req, { params }) {
         }
         const academy = rows[0];
         if (academy.logo) {
-            academy.logo = `/images/uploads/academy/${academy.logo}`;
+            academy.logo = normalizeUploadUrl(academy.logo, "academy");
         }
         return NextResponse.json({
             success: true,
@@ -202,12 +204,7 @@ export async function PUT(req, { params }) {
             await fs.writeFile(filePath, validated.buffer);
 
             if (existingAcademy.logo) {
-                const oldLogoPath = path.join(uploadDir, existingAcademy.logo);
-                try {
-                    await fs.unlink(oldLogoPath)
-                } catch (unlinkError) {
-                    console.log("Old logo not found", unlinkError.message)
-                }
+                await deleteUploadedFile(existingAcademy.logo, "academy");
             }
             logoName = newLogoName;
         }

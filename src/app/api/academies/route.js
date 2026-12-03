@@ -4,6 +4,7 @@ import fs from "fs/promises";
 import path from "path";
 import { getAuthenticatedUser } from "@/app/components/lib/tenant-isolation";
 import { validateUploadedFile } from "@/app/components/lib/upload-validation";
+import { normalizeUploadUrl } from "@/app/components/lib/upload-path";
 
 
 // GET ACADEMY LIST WITH FILTER
@@ -77,12 +78,16 @@ export async function GET(request) {
         sql += ` ORDER BY id DESC`;
 
         const [rows] = await pool.query(sql, params);
+        const normalizedRows = rows.map((row) => ({
+            ...row,
+            logo: row.logo ? normalizeUploadUrl(row.logo, "academy") : null,
+        }));
 
         return NextResponse.json(
             {
                 success: true,
                 message: "Academy list fetched successfully",
-                data: rows,
+                data: normalizedRows,
             },
             { status: 200 }
         );

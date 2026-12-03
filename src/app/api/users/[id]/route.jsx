@@ -5,6 +5,8 @@ import path from "path";
 import pool from "@/app/components/lib/db";
 import { getAuthenticatedUser, validateBranchBelongsToAcademy } from "@/app/components/lib/tenant-isolation";
 import { validateUploadedFile } from "@/app/components/lib/upload-validation";
+import { normalizeUploadUrl } from "@/app/components/lib/upload-path";
+import { deleteUploadedFile } from "@/app/components/lib/upload-fs";
 
 // =====================================================
 // GET SINGLE USER
@@ -113,7 +115,12 @@ export async function GET(
             {
                 success: true,
                 message: "User fetched successfully",
-                data: rows[0]
+                data: {
+                    ...rows[0],
+                    profile_image: rows[0].profile_image
+                        ? normalizeUploadUrl(rows[0].profile_image, "users")
+                        : null,
+                }
             },
             {
                 status: 200
@@ -1127,21 +1134,9 @@ export async function PUT(request, { params }) {
 
         if (
             newUploadedFilePath &&
-            oldImagePath &&
-            oldImagePath !== newUploadedFilePath
+            existingUser.profile_image
         ) {
-
-            try {
-
-                await fs.unlink(
-                    oldImagePath
-                );
-
-            } catch {
-
-                // Old image may not exist
-            }
-
+            await deleteUploadedFile(existingUser.profile_image, "users");
         }
 
 
@@ -1188,7 +1183,7 @@ export async function PUT(request, { params }) {
 
                     profile_image:
                         imageName
-                            ? (imageName.startsWith("/") ? imageName : `/images/uploads/users/${imageName}`)
+                            ? normalizeUploadUrl(imageName, "users")
                             : null
                 }
             },

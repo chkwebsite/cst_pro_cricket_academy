@@ -4,6 +4,8 @@ import path from "path";
 import pool from "@/app/components/lib/db";
 import { getAuthenticatedUser } from "@/app/components/lib/tenant-isolation.js";
 import { validateUploadedFile } from "@/app/components/lib/upload-validation";
+import { normalizeUploadUrl } from "@/app/components/lib/upload-path";
+import { deleteUploadedFile } from "@/app/components/lib/upload-fs";
 
 async function verifyGroundOwnership(connection, groundId, authUser) {
     const [rows] = await connection.query(
@@ -72,7 +74,10 @@ export async function GET(request, { params }) {
         return NextResponse.json(
             {
                 success: true,
-                data: rows[0],
+                data: {
+                    ...rows[0],
+                    ground_image: normalizeUploadUrl(rows[0].ground_image, "grounds"),
+                },
             },
             { status: 200 }
         );
@@ -261,17 +266,7 @@ export async function PUT(request, { params }) {
             finalImagePath = `/images/uploads/grounds/${fileName}`;
 
             if (existingImage.ground_image) {
-                const oldImagePath = path.join(
-                    process.cwd(),
-                    "public",
-                    existingImage.ground_image.replace(/^\/+/, "")
-                );
-
-                try {
-                    await fs.unlink(oldImagePath);
-                } catch (error) {
-                    console.log("Old image not found:", error.message);
-                }
+                await deleteUploadedFile(existingImage.ground_image, "grounds");
             }
         }
 
@@ -421,17 +416,7 @@ export async function DELETE(request, { params }) {
         );
 
         if (image.ground_image) {
-            const imagePath = path.join(
-                process.cwd(),
-                "public",
-                image.ground_image.replace(/^\/+/, "")
-            );
-
-            try {
-                await fs.unlink(imagePath);
-            } catch (error) {
-                console.log("Image file not found:", error.message);
-            }
+            await deleteUploadedFile(image.ground_image, "grounds");
         }
 
         if (image.is_primary === 1) {

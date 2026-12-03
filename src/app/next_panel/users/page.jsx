@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState, useEffect } from "react";
 import { useUser } from "../components/UserContext";
 import Pagination from "../components/Pagination";
+import { normalizeUploadUrl } from "@/app/components/lib/upload-path";
 
 const USER_TYPES = [
     { value: "admin", label: "Admin" },
@@ -293,7 +294,7 @@ export default function UsersPage() {
                                                     {item.profile_image ? (
                                                         // eslint-disable-next-line @next/next/no-img-element
                                                         <img
-                                                            src={`${item.profile_image}`}
+                                                            src={normalizeUploadUrl(item.profile_image, "users")}
                                                             alt={item.first_name}
                                                             width={36}
                                                             height={36}
