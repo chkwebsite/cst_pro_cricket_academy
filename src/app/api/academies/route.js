@@ -4,6 +4,7 @@ import fs from "fs/promises";
 import path from "path";
 import { getAuthenticatedUser } from "@/app/components/lib/tenant-isolation";
 import { validateUploadedFile } from "@/app/components/lib/upload-validation";
+import { saveUploadedFile } from "@/app/components/lib/upload-fs";
 import { normalizeUploadUrl } from "@/app/components/lib/upload-path";
 
 
@@ -247,7 +248,12 @@ export async function POST(request) {
 
             const filePath = path.join(uploadDir, logoName);
 
-            await fs.writeFile(filePath, validated.buffer);
+            await saveUploadedFile({
+                diskPath: filePath,
+                publicUrl: `/images/uploads/academy/${logoName}`,
+                buffer: validated.buffer,
+                mimeType: validated.mimeType,
+            });
         }
 
         const [result] = await connection.query(`

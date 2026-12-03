@@ -4,6 +4,7 @@ import path from "path";
 import pool from "@/app/components/lib/db";
 import { getAuthenticatedUser } from "@/app/components/lib/tenant-isolation.js";
 import { validateUploadedFile } from "@/app/components/lib/upload-validation";
+import { saveUploadedFile } from "@/app/components/lib/upload-fs";
 import { normalizeUploadUrl } from "@/app/components/lib/upload-path";
 
 async function verifyGroundOwnership(connection, groundId, authUser) {
@@ -239,13 +240,18 @@ export async function POST(request) {
 
             const filePath = path.join(uploadDir, fileName);
 
-            await fs.writeFile(filePath, validated.buffer);
-
             const isPrimary =
                 !hasPrimary && uploadedImages.length === 0 ? 1 : 0;
 
             const imagePath =
                 `/images/uploads/grounds/${fileName}`;
+
+            await saveUploadedFile({
+                diskPath: filePath,
+                publicUrl: imagePath,
+                buffer: validated.buffer,
+                mimeType: validated.mimeType,
+            });
 
             const [result] = await connection.query(
                 `INSERT INTO cst_ground_images

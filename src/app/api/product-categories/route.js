@@ -5,6 +5,7 @@ import fs from "fs/promises";
 import crypto from "crypto";
 import { getAuthenticatedUser } from "@/app/components/lib/tenant-isolation";
 import { validateUploadedFile } from "@/app/components/lib/upload-validation";
+import { deleteUploadedFile, saveUploadedFile } from "@/app/components/lib/upload-fs";
 
 export const runtime = "nodejs";
 
@@ -34,9 +35,16 @@ async function saveCategoryImage(file) {
     const fileName =
         `${Date.now()}_${crypto.randomBytes(12).toString("hex")}${validated.extension}`;
 
-    await fs.writeFile(path.join(UPLOAD_DIR, fileName), validated.buffer);
+    const publicUrl = `${UPLOAD_URL}${fileName}`;
 
-    return `${UPLOAD_URL}${fileName}`;
+    await saveUploadedFile({
+        diskPath: path.join(UPLOAD_DIR, fileName),
+        publicUrl,
+        buffer: validated.buffer,
+        mimeType: validated.mimeType,
+    });
+
+    return publicUrl;
 }
 
 async function removeCategoryImage(imagePath) {

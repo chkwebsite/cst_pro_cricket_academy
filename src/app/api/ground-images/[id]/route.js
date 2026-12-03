@@ -5,7 +5,7 @@ import pool from "@/app/components/lib/db";
 import { getAuthenticatedUser } from "@/app/components/lib/tenant-isolation.js";
 import { validateUploadedFile } from "@/app/components/lib/upload-validation";
 import { normalizeUploadUrl } from "@/app/components/lib/upload-path";
-import { deleteUploadedFile } from "@/app/components/lib/upload-fs";
+import { deleteUploadedFile, saveUploadedFile } from "@/app/components/lib/upload-fs";
 
 async function verifyGroundOwnership(connection, groundId, authUser) {
     const [rows] = await connection.query(
@@ -261,9 +261,14 @@ export async function PUT(request, { params }) {
 
             const filePath = path.join(uploadDir, fileName);
 
-            await fs.writeFile(filePath, validated.buffer);
-
             finalImagePath = `/images/uploads/grounds/${fileName}`;
+
+            await saveUploadedFile({
+                diskPath: filePath,
+                publicUrl: finalImagePath,
+                buffer: validated.buffer,
+                mimeType: validated.mimeType,
+            });
 
             if (existingImage.ground_image) {
                 await deleteUploadedFile(existingImage.ground_image, "grounds");

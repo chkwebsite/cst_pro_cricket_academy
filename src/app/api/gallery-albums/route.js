@@ -4,6 +4,7 @@ import fs from "fs/promises";
 import path from "path";
 import { getAuthenticatedUser, verifyRecordAccess } from "@/app/components/lib/tenant-isolation";
 import { validateUploadedFile } from "@/app/components/lib/upload-validation";
+import { saveUploadedFile } from "@/app/components/lib/upload-fs";
 
 
 // GET: All Gallery Albums
@@ -314,13 +315,14 @@ export async function POST(request) {
 
             const extension = path.extname(cover_image.name).toLowerCase();
             const fileName = `${Date.now()}-${Math.random().toString(16).slice(2)}${extension}`;
-
-            await fs.writeFile(
-                path.join(uploadDir, fileName),
-                Buffer.from(await cover_image.arrayBuffer())
-            );
-
             coverImagePath = `/images/uploads/gallery-albums/${fileName}`;
+
+            await saveUploadedFile({
+                diskPath: path.join(uploadDir, fileName),
+                publicUrl: coverImagePath,
+                buffer: Buffer.from(await cover_image.arrayBuffer()),
+                mimeType: cover_image.type,
+            });
         }
 
         const [result] = await connection.execute(

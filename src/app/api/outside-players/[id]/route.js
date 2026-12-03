@@ -5,6 +5,7 @@ import path from "path";
 import pool from "@/app/components/lib/db";
 import { getAuthenticatedUser } from "@/app/components/lib/tenant-isolation.js";
 import { validateUploadedFile } from "@/app/components/lib/upload-validation";
+import { deleteUploadedFile, saveUploadedFile } from "@/app/components/lib/upload-fs";
 
 /*
 |--------------------------------------------------------------------------
@@ -432,25 +433,18 @@ export async function PUT(request, { params }) {
 
             const filePath = path.join(uploadDir, fileName);
 
-            await fs.writeFile(filePath, validated.buffer);
-
             profileImagePath = `/images/uploads/outside-players/${fileName}`;
+
+            await saveUploadedFile({
+                diskPath: filePath,
+                publicUrl: profileImagePath,
+                buffer: validated.buffer,
+                mimeType: validated.mimeType,
+            });
 
             // DELETE OLD IMAGE
             if (existingPlayer.profile_image) {
-                const oldImagePath = path.join(
-                    process.cwd(),
-                    "public",
-                    existingPlayer.profile_image.replace(/^\/+/, "")
-                );
-
-                if (fsSync.existsSync(oldImagePath) && fsSync.statSync(oldImagePath).isFile()) {
-                    try {
-                        await fs.unlink(oldImagePath);
-                    } catch (deleteError) {
-                        console.error("OLD IMAGE DELETE ERROR:", deleteError);
-                    }
-                }
+                await deleteUploadedFile(existingPlayer.profile_image, "outside-players");
             }
         }
 

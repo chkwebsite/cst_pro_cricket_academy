@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 import fs from "fs/promises";
 import path from "path";
 import pool from "@/app/components/lib/db";
+import { saveUploadedFile } from "@/app/components/lib/upload-fs";
 import {
     formatDateToYMD,
     addMonths,
@@ -231,7 +232,12 @@ export async function POST(request) {
             uploadedLogoPath = path.join(uploadDir, logoName);
 
             const bytes = await logoFile.arrayBuffer();
-            await fs.writeFile(uploadedLogoPath, Buffer.from(bytes));
+            await saveUploadedFile({
+                diskPath: uploadedLogoPath,
+                publicUrl: `/images/uploads/academy/${logoName}`,
+                buffer: Buffer.from(bytes),
+                mimeType: logoFile.type,
+            });
         }
 
         const hashedPassword = await bcrypt.hash(password, 10);

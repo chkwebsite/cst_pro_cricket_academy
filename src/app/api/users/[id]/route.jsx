@@ -6,7 +6,7 @@ import pool from "@/app/components/lib/db";
 import { getAuthenticatedUser, validateBranchBelongsToAcademy } from "@/app/components/lib/tenant-isolation";
 import { validateUploadedFile } from "@/app/components/lib/upload-validation";
 import { normalizeUploadUrl } from "@/app/components/lib/upload-path";
-import { deleteUploadedFile } from "@/app/components/lib/upload-fs";
+import { deleteUploadedFile, saveUploadedFile } from "@/app/components/lib/upload-fs";
 
 // =====================================================
 // GET SINGLE USER
@@ -784,12 +784,14 @@ export async function PUT(request, { params }) {
                 Buffer.from(bytes);
 
 
-            await fs.writeFile(
-                newUploadedFilePath,
-                buffer
-            );
-
             imageName = `/images/uploads/users/${fileName}`;
+
+            await saveUploadedFile({
+                diskPath: newUploadedFilePath,
+                publicUrl: imageName,
+                buffer,
+                mimeType: validated.mimeType,
+            });
 
         }
 

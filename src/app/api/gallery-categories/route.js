@@ -4,6 +4,7 @@ import fs from "fs/promises";
 import path from "path";
 import { getAuthenticatedUser } from "@/app/components/lib/tenant-isolation";
 import { validateUploadedFile } from "@/app/components/lib/upload-validation";
+import { saveUploadedFile } from "@/app/components/lib/upload-fs";
 
 // GET: All Gallery Categories
 export async function GET(request) {
@@ -197,13 +198,14 @@ export async function POST(request) {
 
             const extension = validatedFeatured.extension;
             const fileName = `${Date.now()}-${Math.random().toString(16).slice(2)}${extension}`;
-
-            await fs.writeFile(
-                path.join(uploadDir, fileName),
-                validatedFeatured.buffer
-            );
-
             imagePath = `/images/uploads/gallery-categories/${fileName}`;
+
+            await saveUploadedFile({
+                diskPath: path.join(uploadDir, fileName),
+                publicUrl: imagePath,
+                buffer: validatedFeatured.buffer,
+                mimeType: validatedFeatured.mimeType,
+            });
         }
 
         const [result] = await connection.execute(

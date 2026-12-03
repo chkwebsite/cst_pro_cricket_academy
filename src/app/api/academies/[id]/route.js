@@ -6,7 +6,7 @@ import { getAuthenticatedUser } from "@/app/components/lib/tenant-isolation";
 import { recordSubscriptionHistory } from "@/app/components/lib/subscription-service";
 import { validateUploadedFile } from "@/app/components/lib/upload-validation";
 import { normalizeUploadUrl } from "@/app/components/lib/upload-path";
-import { deleteUploadedFile } from "@/app/components/lib/upload-fs";
+import { deleteUploadedFile, saveUploadedFile } from "@/app/components/lib/upload-fs";
 
 // GET SINGLE ACADEMY LIST
 
@@ -201,7 +201,12 @@ export async function PUT(req, { params }) {
             const extension = validated.extension;
             const newLogoName = `academy_${Date.now()}_${Math.random().toString(10).substring(2, 8)}${extension}`;
             const filePath = path.join(uploadDir, newLogoName);
-            await fs.writeFile(filePath, validated.buffer);
+            await saveUploadedFile({
+                diskPath: filePath,
+                publicUrl: `/images/uploads/academy/${newLogoName}`,
+                buffer: validated.buffer,
+                mimeType: validated.mimeType,
+            });
 
             if (existingAcademy.logo) {
                 await deleteUploadedFile(existingAcademy.logo, "academy");

@@ -4,6 +4,7 @@ import fs from "fs/promises";
 import path from "path";
 import { getAuthenticatedUser, verifyRecordAccess } from "@/app/components/lib/tenant-isolation";
 import { validateUploadedFile } from "@/app/components/lib/upload-validation";
+import { saveUploadedFile } from "@/app/components/lib/upload-fs";
 
 const MAX_VIDEO_SIZE = 20 * 1024 * 1024; // 20 MB
 const MAX_THUMBNAIL_SIZE = 2 * 1024 * 1024; // 2 MB
@@ -30,8 +31,15 @@ async function saveFile(file, folder, fallbackExtension) {
   const uploadDir = path.join(process.cwd(), "public", "images", "uploads", folder);
   await fs.mkdir(uploadDir, { recursive: true });
   const fileName = `${Date.now()}-${crypto.randomUUID()}${safeExtension(file.name, fallbackExtension)}`;
-  await fs.writeFile(path.join(uploadDir, fileName), Buffer.from(await file.arrayBuffer()), { flag: "wx" });
-  return `/images/uploads/${folder}/${fileName}`;
+  const publicUrl = `/images/uploads/${folder}/${fileName}`;
+  await saveUploadedFile({
+    diskPath: path.join(uploadDir, fileName),
+    publicUrl,
+    buffer: Buffer.from(await file.arrayBuffer()),
+    mimeType: file.type,
+    flag: "wx",
+  });
+  return publicUrl;
 }
 
 // GET /api/gallery-videos?album_id=1&status=1&search=final
@@ -232,8 +240,14 @@ export async function POST(request) {
       const thumbDir = path.join(process.cwd(), "public", "images", "uploads", "gallery-video-thumbnails");
       await fs.mkdir(thumbDir, { recursive: true });
       const thumbName = `${Date.now()}-${crypto.randomUUID()}${validatedThumb.extension}`;
-      await fs.writeFile(path.join(thumbDir, thumbName), validatedThumb.buffer, { flag: "wx" });
       savedThumbnailPath = `/images/uploads/gallery-video-thumbnails/${thumbName}`;
+      await saveUploadedFile({
+        diskPath: path.join(thumbDir, thumbName),
+        publicUrl: savedThumbnailPath,
+        buffer: validatedThumb.buffer,
+        mimeType: validatedThumb.mimeType,
+        flag: "wx",
+      });
     }
 
     const [result] = await connection.execute(

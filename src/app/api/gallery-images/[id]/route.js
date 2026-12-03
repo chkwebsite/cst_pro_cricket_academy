@@ -4,6 +4,7 @@ import fs from "fs/promises";
 import path from "path";
 import { getAuthenticatedUser, verifyRecordAccess } from "@/app/components/lib/tenant-isolation";
 import { validateUploadedFile } from "@/app/components/lib/upload-validation";
+import { saveUploadedFile } from "@/app/components/lib/upload-fs";
 
 // GET /api/gallery-images/:id
 export async function GET(request, { params }) {
@@ -115,12 +116,14 @@ export async function PUT(request, { params }) {
             const uploadDir = path.join(process.cwd(), "public", "images", "uploads", "gallery-images");
             await fs.mkdir(uploadDir, { recursive: true });
             const fileName = `gallery-${Date.now()}-${crypto.randomUUID()}${validatedImage.extension}`;
-            await fs.writeFile(
-                path.join(uploadDir, fileName),
-                validatedImage.buffer,
-                { flag: "wx" }
-            );
             newImagePath = `/images/uploads/gallery-images/${fileName}`;
+            await saveUploadedFile({
+                diskPath: path.join(uploadDir, fileName),
+                publicUrl: newImagePath,
+                buffer: validatedImage.buffer,
+                mimeType: validatedImage.mimeType,
+                flag: "wx",
+            });
         }
 
         await connection.execute(

@@ -4,6 +4,7 @@ import fs from "fs/promises";
 import path from "path";
 import { getAuthenticatedUser, validateBranchBelongsToAcademy } from "@/app/components/lib/tenant-isolation";
 import { validateUploadedFile } from "@/app/components/lib/upload-validation";
+import { saveUploadedFile } from "@/app/components/lib/upload-fs";
 
 const UPLOAD_DIR = path.join(process.cwd(), "public", "images", "uploads", "programs");
 const MAX_FILE_SIZE = 2 * 1024 * 1024; // 2MB
@@ -27,10 +28,17 @@ async function saveProgramImage(file) {
     const fileName = `program_${Date.now()}_${Math.floor(Math.random() * 1000000)}${validated.extension}`;
     const filePath = path.join(UPLOAD_DIR, fileName);
 
-    await fs.writeFile(filePath, validated.buffer);
+    const dbPath = `/images/uploads/programs/${fileName}`;
+
+    await saveUploadedFile({
+        diskPath: filePath,
+        publicUrl: dbPath,
+        buffer: validated.buffer,
+        mimeType: validated.mimeType,
+    });
 
     return {
-        dbPath: `/images/uploads/programs/${fileName}`,
+        dbPath,
         filePath
     };
 }

@@ -8,7 +8,7 @@ import { ensurePlayerAccess } from "@/app/components/lib/playerAccessInit.js";
 import { getAuthUser } from "@/app/components/lib/rbac.js";
 import { validateUploadedFile } from "@/app/components/lib/upload-validation";
 import { normalizeUploadUrl } from "@/app/components/lib/upload-path";
-import { deleteUploadedFile } from "@/app/components/lib/upload-fs";
+import { deleteUploadedFile, saveUploadedFile } from "@/app/components/lib/upload-fs";
 
 
 // =====================================================
@@ -522,12 +522,14 @@ export async function PUT(request, { params }) {
                 fileName
             );
 
-            await fs.writeFile(
-                filePath,
-                validated.buffer
-            );
-
             aadhaarCardPath = `/images/uploads/admission-players/${fileName}`;
+
+            await saveUploadedFile({
+                diskPath: filePath,
+                publicUrl: aadhaarCardPath,
+                buffer: validated.buffer,
+                mimeType: validated.mimeType,
+            });
 
             // DELETE OLD FILE
             if (existingPlayer[0].aadhaar_card) {

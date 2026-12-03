@@ -4,6 +4,7 @@ import fs from "fs/promises";
 import path from "path";
 import { getAuthenticatedUser, verifyRecordAccess } from "@/app/components/lib/tenant-isolation";
 import { validateUploadedFile } from "@/app/components/lib/upload-validation";
+import { saveUploadedFile } from "@/app/components/lib/upload-fs";
 
 function jsonError(message, status = 400, errors = null) {
   return NextResponse.json({ success: false, message, ...(errors ? { errors } : {}) }, { status });
@@ -147,8 +148,14 @@ export async function PUT(request, context) {
         await fs.mkdir(uploadDir, { recursive: true });
         const ext = path.extname(videoFile.name || "").toLowerCase() || ".mp4";
         const fileName = `${Date.now()}-${crypto.randomUUID()}${ext}`;
-        await fs.writeFile(path.join(uploadDir, fileName), Buffer.from(await videoFile.arrayBuffer()), { flag: "wx" });
         savedVideoPath = `/images/uploads/gallery-videos/${fileName}`;
+        await saveUploadedFile({
+          diskPath: path.join(uploadDir, fileName),
+          publicUrl: savedVideoPath,
+          buffer: Buffer.from(await videoFile.arrayBuffer()),
+          mimeType: videoFile.type,
+          flag: "wx",
+        });
         finalVideoUrl = savedVideoPath;
       }
     }
@@ -158,8 +165,14 @@ export async function PUT(request, context) {
       const uploadDir = path.join(process.cwd(), "public", "images", "uploads", "gallery-video-thumbnails");
       await fs.mkdir(uploadDir, { recursive: true });
       const fileName = `${Date.now()}-${crypto.randomUUID()}${validatedThumb.extension}`;
-      await fs.writeFile(path.join(uploadDir, fileName), validatedThumb.buffer, { flag: "wx" });
       savedThumbnailPath = `/images/uploads/gallery-video-thumbnails/${fileName}`;
+      await saveUploadedFile({
+        diskPath: path.join(uploadDir, fileName),
+        publicUrl: savedThumbnailPath,
+        buffer: validatedThumb.buffer,
+        mimeType: validatedThumb.mimeType,
+        flag: "wx",
+      });
       finalThumbnailPath = savedThumbnailPath;
     }
 

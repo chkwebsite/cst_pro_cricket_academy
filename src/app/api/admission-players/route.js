@@ -8,7 +8,7 @@ import { ensurePlayerAccess } from "@/app/components/lib/playerAccessInit.js";
 import { getAuthenticatedUser } from "@/app/components/lib/tenant-isolation.js";
 import { validateUploadedFile } from "@/app/components/lib/upload-validation";
 import { normalizeUploadUrl } from "@/app/components/lib/upload-path";
-import { deleteUploadedFile } from "@/app/components/lib/upload-fs";
+import { deleteUploadedFile, saveUploadedFile } from "@/app/components/lib/upload-fs";
 
 const uploadDir = path.join(
     process.cwd(),
@@ -76,13 +76,17 @@ async function saveAadhaarFile(file) {
         fileName
     );
 
-    await fs.writeFile(
-        filePath,
-        validated.buffer
-    );
+    const publicUrl = `/images/uploads/admission-players/${fileName}`;
+
+    await saveUploadedFile({
+        diskPath: filePath,
+        publicUrl,
+        buffer: validated.buffer,
+        mimeType: validated.mimeType,
+    });
 
     return {
-        url: `/images/uploads/admission-players/${fileName}`,
+        url: publicUrl,
         filePath,
     };
 }

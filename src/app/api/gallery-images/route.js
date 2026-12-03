@@ -4,6 +4,7 @@ import fs from "fs/promises";
 import path from "path";
 import { getAuthenticatedUser, verifyRecordAccess } from "@/app/components/lib/tenant-isolation";
 import { validateUploadedFile } from "@/app/components/lib/upload-validation";
+import { saveUploadedFile } from "@/app/components/lib/upload-fs";
 
 const MAX_IMAGE_SIZE = 2 * 1024 * 1024; // 2 MB
 
@@ -20,12 +21,15 @@ async function saveImage(file) {
     await fs.mkdir(uploadDir, { recursive: true });
 
     const fileName = `gallery-${Date.now()}-${crypto.randomUUID()}${validated.extension}`;
-    await fs.writeFile(
-        path.join(uploadDir, fileName),
-        validated.buffer,
-        { flag: "wx" }
-    );
-    return `/images/uploads/gallery-images/${fileName}`;
+    const publicUrl = `/images/uploads/gallery-images/${fileName}`;
+    await saveUploadedFile({
+        diskPath: path.join(uploadDir, fileName),
+        publicUrl,
+        buffer: validated.buffer,
+        mimeType: validated.mimeType,
+        flag: "wx",
+    });
+    return publicUrl;
 }
 
 // GET /api/gallery-images?album_id=1&status=1

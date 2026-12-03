@@ -5,6 +5,7 @@ import db from "@/app/components/lib/db";
 import path from "path";
 import fs from "fs/promises";
 import crypto from "crypto";
+import { saveUploadedFile } from "@/app/components/lib/upload-fs";
 
 export const runtime = "nodejs";
 
@@ -161,8 +162,13 @@ export async function POST(request) {
                     const uploadDir = path.join(process.cwd(), "public", "images", "uploads", "public-users");
                     await fs.mkdir(uploadDir, { recursive: true });
                     const fileName = `${Date.now()}-${crypto.randomBytes(8).toString("hex")}.${ext}`;
-                    await fs.writeFile(path.join(uploadDir, fileName), bytes);
                     profileImage = `/images/uploads/public-users/${fileName}`;
+                    await saveUploadedFile({
+                        diskPath: path.join(uploadDir, fileName),
+                        publicUrl: profileImage,
+                        buffer: bytes,
+                        mimeType: value.type,
+                    });
                 } else {
                     body[key] = value;
                 }
@@ -377,9 +383,14 @@ export async function PUT(request) {
                 await fs.mkdir(uploadDir, { recursive: true });
                 const fileName = `${Date.now()}-${crypto.randomBytes(8).toString("hex")}.${ext}`;
                 const absolutePath = path.join(uploadDir, fileName);
-                await fs.writeFile(absolutePath, bytes);
-                uploadedFilePath = absolutePath;
                 profileImage = `/images/uploads/public-users/${fileName}`;
+                await saveUploadedFile({
+                    diskPath: absolutePath,
+                    publicUrl: profileImage,
+                    buffer: bytes,
+                    mimeType: image.type,
+                });
+                uploadedFilePath = absolutePath;
             }
         } else {
             const jsonBody = await request.json().catch(() => ({}));

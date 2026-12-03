@@ -4,6 +4,7 @@ import path from "path";
 import pool from "@/app/components/lib/db";
 import { getAuthenticatedUser } from "@/app/components/lib/tenant-isolation.js";
 import { validateUploadedFile } from "@/app/components/lib/upload-validation";
+import { saveUploadedFile } from "@/app/components/lib/upload-fs";
 
 let schemaEnsured = false;
 async function ensureOutsidePlayersSchema(connection) {
@@ -475,12 +476,14 @@ export async function POST(request) {
 
             const filePath = path.join(uploadDir, fileName);
 
-            fs.writeFileSync(
-                filePath,
-                validated.buffer
-            );
-
             profileImagePath = `/images/uploads/outside-players/${fileName}`;
+
+            await saveUploadedFile({
+                diskPath: filePath,
+                publicUrl: profileImagePath,
+                buffer: validated.buffer,
+                mimeType: validated.mimeType,
+            });
         }
 
         const [result] = await connection.query(
