@@ -39,16 +39,6 @@ async function saveCategoryImage(file) {
     return `${UPLOAD_URL}${fileName}`;
 }
 
-    await fs.mkdir(UPLOAD_DIR, { recursive: true });
-
-    const fileName =
-        `${Date.now()}_${crypto.randomBytes(12).toString("hex")}.${extension}`;
-
-    await fs.writeFile(path.join(UPLOAD_DIR, fileName), buffer);
-
-    return `${UPLOAD_URL}${fileName}`;
-}
-
 async function removeCategoryImage(imagePath) {
     if (!imagePath || !imagePath.startsWith(UPLOAD_URL)) return;
 
