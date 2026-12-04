@@ -345,9 +345,9 @@ export async function POST(request) {
             syncResult = await syncOnUserProgramInsert({
                 connection,
                 userProgramId: result.insertId,
-                admissionPlayersId,
-                programId,
-                branchId,
+                admissionPlayersId: admission_players_id,
+                programId: program_id,
+                branchId: branch_id,
                 userId: user_id || null,
                 startDate: start_date || null,
                 endDate: end_date || null,

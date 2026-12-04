@@ -175,7 +175,7 @@ export async function PUT(request, { params }) {
         // Check existing record
         const [existingRows] = await connection.query(
             `
-            SELECT up.id, up.branch_id, up.program_id, p.academy_id
+            SELECT up.id, up.user_id, up.admission_players_id, up.branch_id, up.program_id, up.start_date, up.end_date, up.status, p.academy_id
             FROM cst_user_programs up
             LEFT JOIN cst_programs p ON p.id = up.program_id
             WHERE up.id = ? AND up.is_deleted = 0
@@ -321,13 +321,13 @@ export async function PUT(request, { params }) {
             await syncOnUserProgramUpdate({
                 connection,
                 userProgramId: id,
-                admissionPlayersId,
-                programId: program_id,
-                branchId: branch_id,
-                userId: user_id,
-                startDate: start_date,
-                endDate: end_date,
-                status,
+                admissionPlayersId: admission_players_id ?? existingRecord.admission_players_id,
+                programId: program_id ?? existingRecord.program_id,
+                branchId: branch_id ?? existingRecord.branch_id,
+                userId: user_id ?? existingRecord.user_id,
+                startDate: start_date ?? existingRecord.start_date,
+                endDate: end_date ?? existingRecord.end_date,
+                status: status ?? existingRecord.status,
                 paymentInfo:
                     body.paid_amount || body.initial_payment
                         ? {
