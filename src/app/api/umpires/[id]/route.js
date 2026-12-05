@@ -2,6 +2,12 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import pool from "@/app/components/lib/db";
 import { getAuthenticatedUser } from "@/app/components/lib/tenant-isolation.js";
+import { findDuplicateUmpireContact } from "@/app/components/lib/user-uniqueness";
+import {
+    createStaffAndUserForUmpire,
+    splitUmpireName,
+    syncStaffForExistingUmpireUser,
+} from "@/app/components/lib/umpire-staff-sync";
 
 const VALID_MATCH_TYPES = ["T20", "ODI", "Test", "Practice", "Friendly", "Tournament"];
 const VALID_PAYMENT_TYPES = ["Per Match", "Per Day", "Per Hour"];
@@ -209,6 +215,25 @@ export async function PUT(request, { params }) {
             errors.mobile = "Mobile number is required.";
         } else {
             const cleanMobile = mobile.trim();
+        const cleanEmail = email && email.trim() ? email.trim() : null;
+
+        // Validate duplicate email & phone across cst_users and cst_umpires
+        const duplicateContact = await findDuplicateUmpireContact(connection, {
+            email: cleanEmail,
+            mobile: cleanMobile,
+            excludeUmpireId: umpireId,
+            excludeUserId: currentUmpire.user_id,
+        });
+        if (duplicateContact) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: duplicateContact.message,
+                    errors: duplicateContact.errors,
+                },
+                { status: 409 }
+            );
+        }
             if (cleanMobile.length < 7 || cleanMobile.length > 20) {
                 errors.mobile = "Please provide a valid mobile number (7 to 20 digits).";
             }
@@ -226,6 +251,25 @@ export async function PUT(request, { params }) {
         }
 
         const cleanMobile = mobile.trim();
+        const cleanEmail = email && email.trim() ? email.trim() : null;
+
+        // Validate duplicate email & phone across cst_users and cst_umpires
+        const duplicateContact = await findDuplicateUmpireContact(connection, {
+            email: cleanEmail,
+            mobile: cleanMobile,
+            excludeUmpireId: umpireId,
+            excludeUserId: currentUmpire.user_id,
+        });
+        if (duplicateContact) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: duplicateContact.message,
+                    errors: duplicateContact.errors,
+                },
+                { status: 409 }
+            );
+        }
 
         // Validate branch if provided
         if (branch_id) {
@@ -283,6 +327,25 @@ export async function PUT(request, { params }) {
         // START TRANSACTION
         await connection.beginTransaction();
 
+        const txDuplicateContact = await findDuplicateUmpireContact(connection, {
+            email: cleanEmail,
+            mobile: cleanMobile,
+            excludeUmpireId: umpireId,
+            excludeUserId: currentUmpire.user_id,
+            forUpdate: true,
+        });
+        if (txDuplicateContact) {
+            await connection.rollback();
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: txDuplicateContact.message,
+                    errors: txDuplicateContact.errors,
+                },
+                { status: 409 }
+            );
+        }
+
         // Update umpire record
         await connection.query(
             `UPDATE cst_umpires
@@ -302,7 +365,7 @@ export async function PUT(request, { params }) {
                 academy_id,
                 branch_id || null,
                 umpire_name.trim(),
-                email ? email.trim() : null,
+                cleanEmail,
                 cleanMobile,
                 alternate_mobile ? alternate_mobile.trim() : null,
                 parseInt(experience_years, 10) || 0,
@@ -313,10 +376,8 @@ export async function PUT(request, { params }) {
             ]
         );
 
-        // Sync with cst_users account
-        const nameParts = umpire_name.trim().split(" ");
-        const firstName = nameParts[0] || "Umpire";
-        const lastName = nameParts.slice(1).join(" ") || "";
+        // Sync with cst_users & cst_staff accounts
+        const { firstName, lastName } = splitUmpireName(umpire_name);
         const userStatus = status === 0 ? 0 : 1;
 
         if (currentUmpire.user_id) {
@@ -324,46 +385,47 @@ export async function PUT(request, { params }) {
                 const passHash = await bcrypt.hash(String(body.password).trim(), 10);
                 await connection.query(
                     `UPDATE cst_users
-                     SET first_name = ?, last_name = ?, email = ?, phone = ?, status = ?, password = ?
+                     SET academy_id = ?, branch_id = ?, first_name = ?, last_name = ?, email = ?, phone = ?, status = ?, password = ?
                      WHERE id = ?`,
-                    [firstName, lastName, email ? email.trim() : null, cleanMobile, userStatus, passHash, currentUmpire.user_id]
+                    [academy_id, branch_id || null, firstName, lastName, cleanEmail, cleanMobile, userStatus, passHash, currentUmpire.user_id]
                 );
             } else {
                 await connection.query(
                     `UPDATE cst_users
-                     SET first_name = ?, last_name = ?, email = ?, phone = ?, status = ?
+                     SET academy_id = ?, branch_id = ?, first_name = ?, last_name = ?, email = ?, phone = ?, status = ?
                      WHERE id = ?`,
-                    [firstName, lastName, email ? email.trim() : null, cleanMobile, userStatus, currentUmpire.user_id]
+                    [academy_id, branch_id || null, firstName, lastName, cleanEmail, cleanMobile, userStatus, currentUmpire.user_id]
                 );
             }
+
+            await syncStaffForExistingUmpireUser(connection, {
+                userId: currentUmpire.user_id,
+                academyId: academy_id,
+                branchId: branch_id || null,
+                umpireName: umpire_name.trim(),
+                qualification,
+                experienceYears: experience_years,
+                status,
+            });
         } else {
-            // Create user account if not yet linked
-            const userEmail = email && email.trim() ? email.trim() : `umpire_${umpireId}_${Date.now()}@cstacademy.in`;
-            const appointmentNo = `UMP-${String(umpireId).padStart(4, "0")}`;
-            const rawPassword = body.password && String(body.password).trim() ? String(body.password).trim() : "123456";
-            const passHash = await bcrypt.hash(rawPassword, 10);
-
-            const [insUser] = await connection.query(
-                `INSERT INTO cst_users (
-                    appointment_no, academy_id, branch_id, first_name, last_name,
-                    email, phone, password, user_type, status, is_deleted
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Umpire', 1, 0)`,
-                [appointmentNo, academy_id, branch_id || null, firstName, lastName, userEmail, cleanMobile, passHash]
-            );
-            const newUserId = insUser.insertId;
-
-            const [umpRole] = await connection.query(
-                "SELECT id FROM cst_roles WHERE LOWER(role_name) = 'umpire' LIMIT 1"
-            );
-            const roleId = umpRole.length > 0 ? umpRole[0].id : 31;
-            await connection.query(
-                "INSERT IGNORE INTO cst_user_roles (user_id, role_id) VALUES (?, ?)",
-                [newUserId, roleId]
-            );
+            // Create staff and user accounts if not yet linked
+            const created = await createStaffAndUserForUmpire(connection, {
+                academyId: academy_id,
+                branchId: branch_id || null,
+                umpireName: umpire_name.trim(),
+                email: cleanEmail,
+                mobile: cleanMobile,
+                qualification,
+                experienceYears: experience_years,
+                gender: body.gender,
+                dob: body.dob,
+                password: body.password,
+                status,
+            });
 
             await connection.query(
                 "UPDATE cst_umpires SET user_id = ? WHERE id = ?",
-                [newUserId, umpireId]
+                [created.userId, umpireId]
             );
         }
 
@@ -410,6 +472,27 @@ export async function PUT(request, { params }) {
     } catch (error) {
         if (connection) await connection.rollback();
         console.error("PUT Umpire Error:", error);
+        if (error.code === "ER_DUP_ENTRY") {
+            const msg = String(error.message || "").toLowerCase();
+            const isEmailDup = msg.includes("email");
+            const isPhoneDup = msg.includes("phone") || msg.includes("mobile");
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: isEmailDup
+                        ? "Email already exists"
+                        : isPhoneDup
+                        ? "Phone number already exists"
+                        : "Duplicate umpire record",
+                    errors: isEmailDup
+                        ? { email: "A user with this email address already exists." }
+                        : isPhoneDup
+                        ? { mobile: "A user with this phone number already exists.", phone: "A user with this phone number already exists." }
+                        : undefined,
+                },
+                { status: 409 }
+            );
+        }
         return NextResponse.json(
             {
                 success: false,
@@ -521,10 +604,14 @@ export async function DELETE(request, { params }) {
             [umpireId]
         );
 
-        // Deactivate linked user account if exists
+        // Deactivate linked user and staff accounts if they exist
         if (umpire.user_id) {
             await connection.query(
-                "UPDATE cst_users SET status = 0 WHERE id = ?",
+                "UPDATE cst_users SET status = 0, is_deleted = 1 WHERE id = ?",
+                [umpire.user_id]
+            );
+            await connection.query(
+                "UPDATE cst_staff SET status = 0, is_deleted = 1 WHERE user_id = ?",
                 [umpire.user_id]
             );
         }

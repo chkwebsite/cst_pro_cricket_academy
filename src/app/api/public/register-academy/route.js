@@ -4,6 +4,7 @@ import fs from "fs/promises";
 import path from "path";
 import pool from "@/app/components/lib/db";
 import { saveUploadedFile } from "@/app/components/lib/upload-fs";
+import { findDuplicateUserContact } from "@/app/components/lib/user-uniqueness";
 import {
     formatDateToYMD,
     addMonths,
@@ -203,16 +204,16 @@ export async function POST(request) {
             );
         }
 
-        const [existingUserEmail] = await connection.query(
-            "SELECT id FROM cst_users WHERE LOWER(email) = LOWER(?) LIMIT 1",
-            [email]
-        );
-        if (existingUserEmail.length > 0) {
+        const duplicateContact = await findDuplicateUserContact(connection, {
+            email,
+            phone,
+        });
+        if (duplicateContact) {
             return NextResponse.json(
                 {
                     success: false,
-                    message: "An account with this email address already exists.",
-                    errors: { email: "An account with this email address already exists." },
+                    message: duplicateContact.detail,
+                    errors: duplicateContact.errors,
                 },
                 { status: 409 }
             );

@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
-import bcrypt from "bcryptjs";
 import pool from "@/app/components/lib/db";
 import { getAuthenticatedUser } from "@/app/components/lib/tenant-isolation.js";
+import { findDuplicateUmpireContact } from "@/app/components/lib/user-uniqueness";
+import { createStaffAndUserForUmpire, syncStaffForExistingUmpireUser } from "@/app/components/lib/umpire-staff-sync";
 
 const VALID_MATCH_TYPES = ["T20", "ODI", "Test", "Practice", "Friendly", "Tournament"];
 const VALID_PAYMENT_TYPES = ["Per Match", "Per Day", "Per Hour"];
@@ -290,6 +291,7 @@ export async function POST(request) {
         }
 
         const cleanMobile = mobile.trim();
+        const cleanEmail = email && email.trim() ? email.trim() : null;
 
         connection = await pool.getConnection();
 
@@ -359,69 +361,79 @@ export async function POST(request) {
             }
         }
 
+        // Validate duplicate email & phone across cst_users and cst_umpires
+        const preCheckUserId = body.user_id ? Number(body.user_id) : null;
+        const duplicateContact = await findDuplicateUmpireContact(connection, {
+            email: cleanEmail,
+            mobile: cleanMobile,
+            excludeUserId: preCheckUserId,
+        });
+        if (duplicateContact) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: duplicateContact.message,
+                    errors: duplicateContact.errors,
+                },
+                { status: 409 }
+            );
+        }
+
         // START TRANSACTION
         await connection.beginTransaction();
 
+        const txDuplicateContact = await findDuplicateUmpireContact(connection, {
+            email: cleanEmail,
+            mobile: cleanMobile,
+            excludeUserId: preCheckUserId,
+            forUpdate: true,
+        });
+        if (txDuplicateContact) {
+            await connection.rollback();
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: txDuplicateContact.message,
+                    errors: txDuplicateContact.errors,
+                },
+                { status: 409 }
+            );
+        }
+
         // ==========================================
-        // CREATE / LINK CST_USERS ACCOUNT FOR UMPIRE
+        // CREATE CST_STAFF THEN CST_USERS FOR UMPIRE
         // ==========================================
-        let targetUserId = body.user_id ? Number(body.user_id) : null;
+        let targetUserId = preCheckUserId;
+        let staffId = null;
+        let appointmentNo = null;
 
         if (!targetUserId) {
-            // Check if user already exists with this email or mobile
-            if (email && email.trim()) {
-                const [userByEmail] = await connection.query(
-                    "SELECT id FROM cst_users WHERE email = ? AND is_deleted = 0 LIMIT 1",
-                    [email.trim()]
-                );
-                if (userByEmail.length > 0) targetUserId = userByEmail[0].id;
-            }
-
-            if (!targetUserId && cleanMobile) {
-                const [userByPhone] = await connection.query(
-                    "SELECT id FROM cst_users WHERE phone = ? AND is_deleted = 0 LIMIT 1",
-                    [cleanMobile]
-                );
-                if (userByPhone.length > 0) targetUserId = userByPhone[0].id;
-            }
-
-            if (!targetUserId) {
-                const nameParts = umpire_name.trim().split(" ");
-                const firstName = nameParts[0] || "Umpire";
-                const lastName = nameParts.slice(1).join(" ") || "";
-                const userEmail = email && email.trim() ? email.trim() : `umpire_${Date.now()}@cstacademy.in`;
-                const appointmentNo = `UMP-${Date.now().toString().slice(-4)}`;
-                const rawPassword = body.password && String(body.password).trim() ? String(body.password).trim() : "123456";
-                const passwordHash = await bcrypt.hash(rawPassword, 10);
-
-                const [insUser] = await connection.query(
-                    `INSERT INTO cst_users (
-                        appointment_no, academy_id, branch_id, first_name, last_name,
-                        email, phone, password, user_type, status, is_deleted
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Umpire', 1, 0)`,
-                    [
-                        appointmentNo,
-                        academy_id,
-                        branch_id || null,
-                        firstName,
-                        lastName,
-                        userEmail,
-                        cleanMobile,
-                        passwordHash
-                    ]
-                );
-                targetUserId = insUser.insertId;
-
-                // Assign Umpire role
-                const [umpRole] = await connection.query(
-                    "SELECT id FROM cst_roles WHERE LOWER(role_name) = 'umpire' LIMIT 1"
-                );
-                const roleId = umpRole.length > 0 ? umpRole[0].id : 31;
-                await connection.query(
-                    "INSERT IGNORE INTO cst_user_roles (user_id, role_id) VALUES (?, ?)",
-                    [targetUserId, roleId]
-                );
-            }
+            const created = await createStaffAndUserForUmpire(connection, {
+                academyId: academy_id,
+                branchId: branch_id || null,
+                umpireName: umpire_name.trim(),
+                email: cleanEmail,
+                mobile: cleanMobile,
+                qualification,
+                experienceYears: experience_years,
+                gender: body.gender,
+                dob: body.dob,
+                password: body.password,
+                status,
+            });
+            targetUserId = created.userId;
+            staffId = created.staffId;
+            appointmentNo = created.appointmentNo;
+        } else {
+            staffId = await syncStaffForExistingUmpireUser(connection, {
+                userId: targetUserId,
+                academyId: academy_id,
+                branchId: branch_id || null,
+                umpireName: umpire_name.trim(),
+                qualification,
+                experienceYears: experience_years,
+                status,
+            });
         }
 
         const [insertResult] = await connection.query(
@@ -484,9 +496,13 @@ export async function POST(request) {
             message: "Umpire added successfully",
             data: {
                 id: newUmpireId,
+                user_id: targetUserId,
+                staff_id: staffId,
+                appointment_no: appointmentNo,
                 academy_id,
                 branch_id: branch_id || null,
                 umpire_name: umpire_name.trim(),
+                email: cleanEmail,
                 mobile: cleanMobile,
                 status: status === 0 ? 0 : 1,
                 fees: validatedFees
@@ -496,6 +512,27 @@ export async function POST(request) {
     } catch (error) {
         if (connection) await connection.rollback();
         console.error("POST Umpire Error:", error);
+        if (error.code === "ER_DUP_ENTRY") {
+            const msg = String(error.message || "").toLowerCase();
+            const isEmailDup = msg.includes("email");
+            const isPhoneDup = msg.includes("phone") || msg.includes("mobile");
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: isEmailDup
+                        ? "Email already exists"
+                        : isPhoneDup
+                        ? "Phone number already exists"
+                        : "Duplicate umpire record",
+                    errors: isEmailDup
+                        ? { email: "A user with this email address already exists." }
+                        : isPhoneDup
+                        ? { mobile: "A user with this phone number already exists.", phone: "A user with this phone number already exists." }
+                        : undefined,
+                },
+                { status: 409 }
+            );
+        }
         return NextResponse.json(
             {
                 success: false,

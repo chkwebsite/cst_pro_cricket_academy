@@ -9,6 +9,7 @@ import { getAuthenticatedUser, validateBranchBelongsToAcademy } from "@/app/comp
 import { validateUploadedFile } from "@/app/components/lib/upload-validation";
 import { normalizeUploadUrl } from "@/app/components/lib/upload-path";
 import { saveUploadedFile } from "@/app/components/lib/upload-fs";
+import { findDuplicateUserContact } from "@/app/components/lib/user-uniqueness";
 
 
 // =====================================================
@@ -526,36 +527,22 @@ export async function POST(request) {
 
 
         // =====================================================
-        // DUPLICATE EMAIL
+        // DUPLICATE EMAIL & PHONE
         // =====================================================
 
-        if (email) {
-
-            const [existingEmail] =
-                await connection.query(
-                    `
-                    SELECT id
-                    FROM cst_users
-                    WHERE email = ?
-                    LIMIT 1
-                    `,
-                    [email]
-                );
-
-
-            if (existingEmail.length > 0) {
-
-                return NextResponse.json(
-                    {
-                        success: false,
-                        message: "Email already exists",
-                        errors: { email: "A user with this email address already exists." }
-                    },
-                    { status: 409 }
-                );
-
-            }
-
+        const duplicateContact = await findDuplicateUserContact(connection, {
+            email,
+            phone,
+        });
+        if (duplicateContact) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: duplicateContact.message,
+                    errors: duplicateContact.errors,
+                },
+                { status: 409 }
+            );
         }
 
 
@@ -776,6 +763,24 @@ export async function POST(request) {
         await connection.beginTransaction();
 
         transactionStarted = true;
+
+        const txDuplicateContact = await findDuplicateUserContact(connection, {
+            email,
+            phone,
+            forUpdate: true,
+        });
+        if (txDuplicateContact) {
+            await connection.rollback();
+            transactionStarted = false;
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: txDuplicateContact.message,
+                    errors: txDuplicateContact.errors,
+                },
+                { status: 409 }
+            );
+        }
 
 
         // =====================================================
@@ -1075,6 +1080,28 @@ VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             "Create User Error:",
             error
         );
+
+        if (error.code === "ER_DUP_ENTRY") {
+            const msg = String(error.message || "");
+            const isEmailDup = msg.toLowerCase().includes("email");
+            const isPhoneDup = msg.toLowerCase().includes("phone");
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: isEmailDup
+                        ? "Email already exists"
+                        : isPhoneDup
+                        ? "Phone number already exists"
+                        : "Duplicate user record",
+                    errors: isEmailDup
+                        ? { email: "A user with this email address already exists." }
+                        : isPhoneDup
+                        ? { phone: "A user with this phone number already exists." }
+                        : undefined,
+                },
+                { status: 409 }
+            );
+        }
 
 
         return NextResponse.json(
