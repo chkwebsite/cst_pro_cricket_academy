@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState, useRef } from "react";
 import Slider from "react-slick";
+import { useResponsiveSlides } from "../lib/useResponsiveSlides";
 import {
   ChevronLeft,
   ChevronRight,
@@ -226,14 +227,16 @@ export default function ProgramsSection({
     return qs ? `/programs?${qs}` : actionLink;
   })();
 
-  // Slick Slider Settings: up to 4 items on desktop, responsive on tablet & mobile
+  const activeSlidesToShow = useResponsiveSlides(programs.length, 4);
+
+  // Slick Slider Settings: 1 item on mobile (<768px), 2 on tablet, 3 on small desktop, up to 4 on large desktop
   const sliderSettings = {
     dots: false,
-    infinite: programs.length > 4,
+    infinite: programs.length > activeSlidesToShow,
     speed: 500,
-    slidesToShow: Math.min(4, Math.max(1, programs.length)),
+    slidesToShow: activeSlidesToShow,
     slidesToScroll: 1,
-    autoplay: programs.length > 4,
+    autoplay: programs.length > activeSlidesToShow,
     autoplaySpeed: 4000,
     pauseOnHover: true,
     swipe: true,
@@ -242,33 +245,6 @@ export default function ProgramsSection({
     touchThreshold: 10,
     arrows: false,
     adaptiveHeight: false,
-    responsive: [
-      {
-        breakpoint: 1200,
-        settings: {
-          slidesToShow: Math.min(3, Math.max(1, programs.length)),
-          slidesToScroll: 1,
-          infinite: programs.length > 3,
-        },
-      },
-      {
-        breakpoint: 992,
-        settings: {
-          slidesToShow: Math.min(2, Math.max(1, programs.length)),
-          slidesToScroll: 1,
-          infinite: programs.length > 2,
-        },
-      },
-      {
-        breakpoint: 576,
-        settings: {
-          slidesToShow: 1,
-          slidesToScroll: 1,
-          infinite: programs.length > 1,
-          dots: false,
-        },
-      },
-    ],
   };
 
   return (
@@ -471,7 +447,11 @@ export default function ProgramsSection({
           </div>
         ) : (
           <div className="cst-slider-wrapper">
-            <Slider ref={sliderRef} {...sliderSettings}>
+            <Slider
+              key={`programs-slider-${activeSlidesToShow}-${programs.length}`}
+              ref={sliderRef}
+              {...sliderSettings}
+            >
               {programs.map((p, i) => (
                 <div key={p.id || i} className="h-100">
                   <article

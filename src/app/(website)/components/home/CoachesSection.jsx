@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState, useRef } from "react";
 import Slider from "react-slick";
+import { useResponsiveSlides } from "../lib/useResponsiveSlides";
 import { ChevronLeft, ChevronRight, Award, MapPin, ArrowRight } from "lucide-react";
 
 const REAL_COACH_FALLBACKS = [
@@ -139,14 +140,16 @@ export default function CoachesSection({
     };
   }, []);
 
-  // Slick Slider Settings: 3 records on desktop, responsive across tablets and phones
+  const activeSlidesToShow = useResponsiveSlides(coaches.length, 3);
+
+  // Slick Slider Settings: 1 item on mobile (<768px), 2 on tablet, up to 3 on desktop
   const sliderSettings = {
     dots: false,
-    infinite: coaches.length > 3,
+    infinite: coaches.length > activeSlidesToShow,
     speed: 500,
-    slidesToShow: 3,
+    slidesToShow: activeSlidesToShow,
     slidesToScroll: 1,
-    autoplay: true,
+    autoplay: coaches.length > activeSlidesToShow,
     autoplaySpeed: 4000,
     pauseOnHover: true,
     swipe: true,
@@ -155,25 +158,6 @@ export default function CoachesSection({
     touchThreshold: 10,
     arrows: false,
     adaptiveHeight: false,
-    responsive: [
-      {
-        breakpoint: 992,
-        settings: {
-          slidesToShow: 2,
-          slidesToScroll: 1,
-          infinite: coaches.length > 2,
-        },
-      },
-      {
-        breakpoint: 640,
-        settings: {
-          slidesToShow: 1,
-          slidesToScroll: 1,
-          infinite: coaches.length > 1,
-          dots: false,
-        },
-      },
-    ],
   };
 
   return (
@@ -233,7 +217,11 @@ export default function CoachesSection({
 
         {/* Slick Slider Responsive Container */}
         <div className="cst-slider-wrapper">
-          <Slider ref={sliderRef} {...sliderSettings}>
+          <Slider
+            key={`coaches-slider-${activeSlidesToShow}-${coaches.length}`}
+            ref={sliderRef}
+            {...sliderSettings}
+          >
             {coaches.map((c, i) => {
               const numStr = String(i + 1).padStart(2, "0");
 

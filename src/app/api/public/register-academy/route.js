@@ -22,16 +22,33 @@ async function generateUniqueAppointmentNo(connection, academyId) {
     const year = new Date().getFullYear();
     const base = `ACAD-${year}-${String(academyId).padStart(4, "0")}`;
 
-    const [existing] = await connection.query(
-        "SELECT id FROM cst_users WHERE appointment_no = ? LIMIT 1",
-        [base]
-    );
-    if (existing.length === 0) {
+    const isTaken = async (candidate) => {
+        const [userRows] = await connection.query(
+            "SELECT id FROM cst_users WHERE appointment_no = ? LIMIT 1",
+            [candidate]
+        );
+        if (userRows.length > 0) return true;
+
+        const [staffRows] = await connection.query(
+            "SELECT id FROM cst_staff WHERE appointment_no = ? LIMIT 1",
+            [candidate]
+        );
+        return staffRows.length > 0;
+    };
+
+    if (!(await isTaken(base))) {
         return base;
     }
 
-    const suffix = Math.floor(100 + Math.random() * 900);
-    return `${base}-${suffix}`;
+    for (let i = 0; i < 10; i++) {
+        const suffix = Math.floor(100 + Math.random() * 900);
+        const candidate = `${base}-${suffix}`;
+        if (!(await isTaken(candidate))) {
+            return candidate;
+        }
+    }
+
+    return `${base}-${Date.now().toString().slice(-5)}`;
 }
 
 function splitContactName(contactPerson, fallbackFirst) {
@@ -271,27 +288,25 @@ export async function POST(request) {
         );
         const academyId = academyRes.insertId;
 
-        // 2. Create Academy Admin User Account
-        const appointmentNo = await generateUniqueAppointmentNo(connection, academyId);
-        const [userRes] = await connection.query(
-            `INSERT INTO cst_users (
-                appointment_no, academy_id, branch_id,
-                first_name, last_name, email, phone,
-                password, profile_image, user_type, status, is_deleted
-            ) VALUES (?, ?, NULL, ?, ?, ?, ?, ?, NULL, 'Academy Admin', 1, 0)`,
-            [
-                appointmentNo,
-                academyId,
-                firstName,
-                lastName,
-                email,
-                phone,
-                hashedPassword,
-            ]
-        );
-        const adminUserId = userRes.insertId;
+        const todayStr = formatDateToYMD(new Date());
+        const genderRaw = String(fields.gender || "").trim().toLowerCase();
+        const staffGender = ["male", "female", "other"].includes(genderRaw) ? genderRaw : "other";
+        const staffSpeciality = String(fields.speciality || "").trim() || "Academy Administration";
+        const staffExperience =
+            fields.experience !== undefined &&
+            fields.experience !== null &&
+            String(fields.experience).trim() !== "" &&
+            !Number.isNaN(Number(fields.experience)) &&
+            Number(fields.experience) >= 0
+                ? Number(fields.experience)
+                : 0;
+        const staffDob = /^\d{4}-\d{2}-\d{2}$/.test(String(fields.dob || "").trim())
+            ? String(fields.dob).trim()
+            : "1990-01-01";
+        const safeFirstName = firstName.slice(0, 100);
+        const safeLastName = lastName ? lastName.slice(0, 100) : null;
 
-        // 3. Provision Academy Admin Role & Permissions for the new Academy
+        // 2. Provision Academy Admin Role & Permissions for the new Academy
         const [roleRes] = await connection.query(
             `INSERT INTO cst_roles (role_name, role_desc, academy_id, branch_id, status)
              VALUES (?, ?, ?, NULL, 1)`,
@@ -313,15 +328,65 @@ export async function POST(request) {
             );
         }
 
+        // 3. Create Academy Admin Staff Record with unique Appointment No
+        const appointmentNo = await generateUniqueAppointmentNo(connection, academyId);
+        const [staffRes] = await connection.query(
+            `INSERT INTO cst_staff (
+                user_id, appointment_no, role_id, academy_id, branch_id,
+                first_name, last_name, gender, speciality, experience,
+                last_salary, current_salary, dob, date_of_joining, date_of_appointment,
+                status, is_deleted
+            ) VALUES (NULL, ?, ?, ?, NULL, ?, ?, ?, ?, ?, 0.00, 0.00, ?, ?, ?, 1, 0)`,
+            [
+                appointmentNo,
+                roleId,
+                academyId,
+                safeFirstName,
+                safeLastName,
+                staffGender,
+                staffSpeciality.slice(0, 255),
+                staffExperience,
+                staffDob,
+                todayStr,
+                todayStr,
+            ]
+        );
+        const staffId = staffRes.insertId;
+
+        // 4. Create Academy Admin User Account using the same Appointment No
+        const [userRes] = await connection.query(
+            `INSERT INTO cst_users (
+                appointment_no, academy_id, branch_id,
+                first_name, last_name, email, phone,
+                password, profile_image, user_type, status, is_deleted
+            ) VALUES (?, ?, NULL, ?, ?, ?, ?, ?, NULL, 'Academy Admin', 1, 0)`,
+            [
+                appointmentNo,
+                academyId,
+                safeFirstName,
+                safeLastName,
+                email,
+                phone,
+                hashedPassword,
+            ]
+        );
+        const adminUserId = userRes.insertId;
+
+        // Link staff record to the newly created user & assign role
+        await connection.query(
+            "UPDATE cst_staff SET user_id = ? WHERE id = ?",
+            [adminUserId, staffId]
+        );
+
         await connection.query(
             "INSERT INTO cst_user_roles (user_id, role_id, created_at) VALUES (?, ?, NOW())",
             [adminUserId, roleId]
         );
 
-        // 4. Activate the One Month Free Subscription for the new Academy
+        // 5. Activate the One Month Free Subscription for the new Academy
         const durationMonths = Number(freePlan.duration_months || 1);
         const graceDays = 5;
-        const startDateStr = formatDateToYMD(new Date());
+        const startDateStr = todayStr;
         const endDateStr = addMonths(startDateStr, durationMonths);
         const graceEndDateStr = addDays(endDateStr, graceDays);
         const invoiceNo = generateInvoiceNumber(academyId);
@@ -378,6 +443,7 @@ export async function POST(request) {
                 invoice_number: invoiceNo,
                 admin_email: email,
                 admin_appointment_no: appointmentNo,
+                admin_staff_id: staffId,
             },
             changedBy: adminUserId,
             remarks: `Self-registered academy "${academy_name}" with ${freePlan.plan_name} and Academy Admin account (${email})`,
@@ -404,13 +470,28 @@ export async function POST(request) {
                     },
                     admin: {
                         id: adminUserId,
+                        staff_id: staffId,
+                        role_id: roleId,
                         appointment_no: appointmentNo,
-                        first_name: firstName,
-                        last_name: lastName,
-                        name: [firstName, lastName].filter(Boolean).join(" "),
+                        first_name: safeFirstName,
+                        last_name: safeLastName,
+                        name: [safeFirstName, safeLastName].filter(Boolean).join(" "),
                         email,
                         phone,
                         user_type: "Academy Admin",
+                    },
+                    staff: {
+                        id: staffId,
+                        user_id: adminUserId,
+                        appointment_no: appointmentNo,
+                        role_id: roleId,
+                        academy_id: academyId,
+                        branch_id: null,
+                        first_name: safeFirstName,
+                        last_name: safeLastName,
+                        speciality: staffSpeciality.slice(0, 255),
+                        date_of_joining: todayStr,
+                        date_of_appointment: todayStr,
                     },
                     subscription: {
                         id: subscriptionId,

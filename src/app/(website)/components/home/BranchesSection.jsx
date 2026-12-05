@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState, useRef, useMemo } from "react";
 import Slider from "react-slick";
+import { useResponsiveSlides } from "../lib/useResponsiveSlides";
 import {
   ChevronLeft,
   ChevronRight,
@@ -332,14 +333,16 @@ export default function BranchesSection({
     return qs ? `/branches?${qs}` : "/branches";
   }, [selectedAcademy, selectedBranch]);
 
-  // Slick Slider Settings: up to 3 cards on desktop, responsive
+  const activeSlidesToShow = useResponsiveSlides(displayedBranches.length, 3);
+
+  // Slick Slider Settings: 1 item on mobile (<768px), 2 on tablet, up to 3 on desktop
   const sliderSettings = {
     dots: false,
-    infinite: displayedBranches.length > 3,
+    infinite: displayedBranches.length > activeSlidesToShow,
     speed: 500,
-    slidesToShow: Math.min(3, Math.max(1, displayedBranches.length)),
+    slidesToShow: activeSlidesToShow,
     slidesToScroll: 1,
-    autoplay: displayedBranches.length > 3,
+    autoplay: displayedBranches.length > activeSlidesToShow,
     autoplaySpeed: 4500,
     pauseOnHover: true,
     swipe: true,
@@ -348,24 +351,6 @@ export default function BranchesSection({
     touchThreshold: 10,
     arrows: false,
     adaptiveHeight: false,
-    responsive: [
-      {
-        breakpoint: 992,
-        settings: {
-          slidesToShow: Math.min(2, Math.max(1, displayedBranches.length)),
-          slidesToScroll: 1,
-          infinite: displayedBranches.length > 2,
-        },
-      },
-      {
-        breakpoint: 640,
-        settings: {
-          slidesToShow: 1,
-          slidesToScroll: 1,
-          infinite: displayedBranches.length > 1,
-        },
-      },
-    ],
   };
 
   return (
@@ -574,7 +559,11 @@ export default function BranchesSection({
         ) : (
           /* Slick Slider Responsive Container */
           <div className="cst-slider-wrapper">
-            <Slider ref={sliderRef} {...sliderSettings}>
+            <Slider
+              key={`branches-slider-${activeSlidesToShow}-${displayedBranches.length}`}
+              ref={sliderRef}
+              {...sliderSettings}
+            >
               {displayedBranches.map((b, i) => (
                 <div key={b.id || i} className="h-100">
                   <article
