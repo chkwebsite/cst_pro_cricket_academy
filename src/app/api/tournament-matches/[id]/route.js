@@ -409,7 +409,7 @@ export async function PUT(request, { params }) {
         }
 
         // Rule: Tournament match scores and results cannot be recorded before match date
-        // or before both teams have at least 9 players in the match squad.
+        // or before both teams meet the minimum match squad size.
         const hasScoreUpdate = Boolean(
             (body.team_a_runs !== undefined && body.team_a_runs !== null && body.team_a_runs !== "") ||
             (body.team_a_wickets !== undefined && body.team_a_wickets !== null && body.team_a_wickets !== "") ||

@@ -6,16 +6,24 @@ import { useEffect, useState } from "react";
 import useCurrentUser from "../teams/useCurrentUser";
 import useTournamentOptions from "../tournament-teams/useTournamentOptions";
 
-export default function TournamentStandingsPage() {
+export default function TournamentStandingsPage({
+    embeddedInTournamentManagement = false,
+    initialTournamentId = "",
+    onInitialTournamentApplied,
+} = {}) {
     const me = useCurrentUser();
     const { tournaments, loading: tournamentsLoading } = useTournamentOptions(me);
 
-    const [selectedTournamentId, setSelectedTournamentId] = useState("");
+    const [selectedTournamentId, setSelectedTournamentId] = useState(() => String(initialTournamentId || ""));
     const [selectedGroup, setSelectedGroup] = useState("ALL");
     const [loading, setLoading] = useState(false);
     const [syncing, setSyncing] = useState(false);
     const [error, setError] = useState(null);
     const [data, setData] = useState(null);
+
+    useEffect(() => {
+        if (initialTournamentId) onInitialTournamentApplied?.();
+    }, [initialTournamentId, onInitialTournamentApplied]);
 
     // Auto-select first active tournament
     useEffect(() => {
@@ -69,9 +77,11 @@ export default function TournamentStandingsPage() {
             <div className="bg-white rounded-4 shadow-sm p-4 mb-4">
                 <div className="d-flex flex-wrap justify-content-between align-items-center gap-3">
                     <div>
-                        <Link href="/next_panel/tournament-management" className="btn btn-sm btn-outline-secondary mb-3">
-                            <ArrowLeft size={16} className="me-2" /> Back to Tournament Hub
-                        </Link>
+                        {!embeddedInTournamentManagement && (
+                            <Link href="/next_panel/tournament-management" className="btn btn-sm btn-outline-secondary mb-3">
+                                <ArrowLeft size={16} className="me-2" /> Back to Tournament Hub
+                            </Link>
+                        )}
                         <h3 className="mb-1 d-flex align-items-center gap-2">
                             <Trophy className="text-primary" /> Tournament Points Table &amp; Team Scores
                         </h3>

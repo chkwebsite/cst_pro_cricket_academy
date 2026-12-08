@@ -20,12 +20,19 @@ export async function GET(request) {
         const category_id = searchParams.get("category_id");
         const status = searchParams.get("status");
         const is_featured = searchParams.get("is_featured");
+        const isPublicScope =
+            searchParams.get("scope") === "all" ||
+            searchParams.get("scope") === "public" ||
+            searchParams.get("public") === "true";
 
         connection = await pool.getConnection();
 
         let sql = `
 SELECT
 ga.*,
+    (SELECT COUNT(*) FROM cst_gallery_images gi_count
+        WHERE gi_count.album_id = ga.id
+        AND gi_count.is_deleted = 0${isPublicScope ? " AND gi_count.status = 1" : ""}) AS image_count,
     gc.category_name,
     a.academy_name,
         b.branch_name,
@@ -44,11 +51,6 @@ ga.*,
     `;
 
         const values = [];
-
-        const isPublicScope =
-            searchParams.get("scope") === "all" ||
-            searchParams.get("scope") === "public" ||
-            searchParams.get("public") === "true";
 
         const authResult = isPublicScope ? null : await getAuthenticatedUser(request);
         const authUser = authResult?.user || authResult;

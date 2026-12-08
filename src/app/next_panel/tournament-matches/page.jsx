@@ -57,7 +57,11 @@ const getEffectiveStatus = (item) => {
     return raw || "Scheduled";
 };
 
-export default function TournamentMatchesPage() {
+export default function TournamentMatchesPage({
+    embeddedInTournamentManagement = false,
+    initialTournamentId = "",
+    onInitialTournamentApplied,
+} = {}) {
     const me = useCurrentUser();
     const { tournaments } = useTournamentOptions(me);
 
@@ -70,13 +74,17 @@ export default function TournamentMatchesPage() {
     const [groundDetailsId, setGroundDetailsId] = useState(null);
 
     const [search, setSearch] = useState("");
-    const [tournamentId, setTournamentId] = useState("");
+    const [tournamentId, setTournamentId] = useState(() => String(initialTournamentId || ""));
     const [roundType, setRoundType] = useState("");
     const [groupName, setGroupName] = useState("");
     const [status, setStatus] = useState("");
     const [dateFrom, setDateFrom] = useState("");
     const [dateTo, setDateTo] = useState("");
     const [reload, setReload] = useState(0);
+
+    useEffect(() => {
+        if (initialTournamentId) onInitialTournamentApplied?.();
+    }, [initialTournamentId, onInitialTournamentApplied]);
 
     // Score Entry Modal State
     const [scoreModalMatch, setScoreModalMatch] = useState(null);
@@ -188,7 +196,7 @@ export default function TournamentMatchesPage() {
             return;
         }
 
-        // Rule: Both teams must have minimum 9 players in the match squad before Quick Score
+        // Rule: Both teams must have the minimum squad size before Quick Score
         const squadStatus = evaluateMatchSquadReadiness(scoreModalMatch, null, MIN_MATCH_PLAYERS_PER_TEAM);
         if (!squadStatus.ready) {
             setScoreError(squadStatus.message);
@@ -314,9 +322,11 @@ export default function TournamentMatchesPage() {
                     <div className="bg-white rounded-4 shadow-sm p-4 mb-4">
                         <div className="d-flex justify-content-between align-items-center gap-3">
                             <div>
-                                <Link href="tournament-management" className="btn btn-sm btn-outline-secondary mb-3">
-                                <ArrowLeft size={16} className="me-2"/> Back to match management
-                                </Link>
+                                {!embeddedInTournamentManagement && (
+                                    <Link href="tournament-management" className="btn btn-sm btn-outline-secondary mb-3">
+                                        <ArrowLeft size={16} className="me-2"/> Back to match management
+                                    </Link>
+                                )}
                                 <h3 className="mb-0"><Trophy /> Tournament Matches</h3>
                                 <p className="text-muted mb-0">Build the fixture list for each tournament and track results.</p>
                             </div>

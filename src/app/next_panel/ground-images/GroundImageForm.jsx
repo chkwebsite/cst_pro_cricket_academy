@@ -10,6 +10,7 @@ import { normalizeUploadUrl } from "@/app/components/lib/upload-path";
 const ALLOWED_TYPES = ["image/jpeg", "image/jpg", "image/pjpeg", "image/png", "image/webp", "image/x-webp"];
 const ALLOWED_EXTS = [".jpg", ".jpeg", ".png", ".webp"];
 const MAX_SIZE = 2 * 1024 * 1024; // 2 MB (same limit as the API)
+const MAX_GROUND_IMAGES = 4;
 
 export default function GroundImageForm({ id = null, defaultGroundId = "" }) {
     const router = useRouter();
@@ -40,6 +41,8 @@ export default function GroundImageForm({ id = null, defaultGroundId = "" }) {
     const [fetching, setFetching] = useState(false);
     const [error, setError] = useState("");
     const [fieldErrors, setFieldErrors] = useState({});
+    const selectedGround = grounds.find((ground) => Number(ground.id) === Number(groundId));
+    const existingImageCount = Number(selectedGround?.image_count) || 0;
 
     const clearError = (field) => {
         if (fieldErrors[field]) {
@@ -58,6 +61,10 @@ export default function GroundImageForm({ id = null, defaultGroundId = "" }) {
         }
         if (!isEdit && selected.length === 0) {
             errors.ground_images = "Please select at least one image.";
+        }
+        if (!isEdit && existingImageCount + selected.length > MAX_GROUND_IMAGES) {
+            errors.ground_images =
+                `A ground can have up to ${MAX_GROUND_IMAGES} images. This ground already has ${existingImageCount}; remove images or select fewer files.`;
         }
 
         setFieldErrors(errors);
@@ -157,6 +164,13 @@ export default function GroundImageForm({ id = null, defaultGroundId = "" }) {
             if (f.size > MAX_SIZE) {
                 return setError(`${f.name} exceeds the 2MB limit`);
             }
+        }
+        const remaining = MAX_GROUND_IMAGES - existingImageCount - selected.length;
+        if (!isEdit && picked.length > remaining) {
+            setError(
+                `A ground can have up to ${MAX_GROUND_IMAGES} images. This ground already has ${existingImageCount + selected.length}; you can select ${Math.max(remaining, 0)} more.`
+            );
+            return;
         }
         setError("");
         clearError("ground_images");
@@ -295,7 +309,10 @@ export default function GroundImageForm({ id = null, defaultGroundId = "" }) {
                             onChange={handleFiles}
                         />
                         <FormError error={fieldErrors.ground_images} />
-                        <div className="form-text">JPG, PNG or WEBP, up to 2MB each.</div>
+                        <div className="form-text">
+                            JPG, PNG or WEBP, up to 2 MB each.
+                            {!isEdit && groundId && ` ${existingImageCount} of ${MAX_GROUND_IMAGES} images already uploaded.`}
+                        </div>
                     </div>
 
                     {/* Previews */}

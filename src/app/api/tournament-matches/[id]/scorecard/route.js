@@ -265,7 +265,7 @@ export async function POST(request, { params }) {
             }
         }
 
-        // 5. Only auto-initialize Innings 1 and Innings 2 if both teams have >= 9 match players
+        // 5. Only auto-initialize innings when both teams meet the minimum squad size
         const squadCheck = await validateMatchSquadMinPlayers(
             connection,
             matchId,

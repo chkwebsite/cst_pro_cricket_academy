@@ -525,14 +525,14 @@ export default function MatchScorecardForm({ id = null, returnTo = "/next_panel/
                     </div>
                 )}
 
-                {/* Minimum 9 Players Per Team Gate */}
+                {/* Minimum Squad Size Per Team Gate */}
                 {isSquadIncomplete && (
                     <div className="col-12">
                         <div className="alert alert-danger border border-danger-subtle d-flex flex-wrap align-items-center justify-content-between gap-2 mb-0 shadow-sm">
                             <div className="d-flex align-items-start gap-2">
                                 <Lock size={18} className="text-danger flex-shrink-0 mt-1" />
                                 <span>
-                                    <strong>Squad Minimum Not Met ({squadStatus.teamAName}: {squadStatus.teamACount}/9, {squadStatus.teamBName}: {squadStatus.teamBCount}/9):</strong> {squadStatus.message}
+                                    <strong>Squad Minimum Not Met ({squadStatus.teamAName}: {squadStatus.teamACount}/{MIN_MATCH_PLAYERS_PER_TEAM}, {squadStatus.teamBName}: {squadStatus.teamBCount}/{MIN_MATCH_PLAYERS_PER_TEAM}):</strong> {squadStatus.message}
                                 </span>
                             </div>
                             {formData.match_id && (

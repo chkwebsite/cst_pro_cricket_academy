@@ -46,6 +46,7 @@ export async function GET(request, { params }) {
 export async function PUT(request, { params }) {
     let connection;
     let newImagePath = null;
+    let transactionStarted = false;
     try {
         const { id } = await params;
         const formData = await request.formData();
@@ -57,20 +58,26 @@ export async function PUT(request, { params }) {
         const imageFile = formData.get("image");
 
         connection = await pool.getConnection();
+        await connection.beginTransaction();
+        transactionStarted = true;
         const [existing] = await connection.execute(
             `SELECT gi.*, ga.academy_id, ga.branch_id 
              FROM cst_gallery_images gi 
              INNER JOIN cst_gallery_albums ga ON ga.id = gi.album_id 
-             WHERE gi.id = ? AND gi.is_deleted = 0 LIMIT 1`,
+             WHERE gi.id = ? AND gi.is_deleted = 0 LIMIT 1 FOR UPDATE`,
             [id]
         );
         if (!existing.length) {
+            await connection.rollback();
+            transactionStarted = false;
             return NextResponse.json({ success: false, message: "Gallery image not found" }, { status: 404 });
         }
         const currentRecord = existing[0];
 
         const authUser = await getAuthenticatedUser(request);
         if (authUser && !verifyRecordAccess(authUser, { academy_id: currentRecord.academy_id, branch_id: currentRecord.branch_id })) {
+            await connection.rollback();
+            transactionStarted = false;
             return NextResponse.json({
                 success: false,
                 message: "Forbidden. Gallery image belongs to another academy or branch."
@@ -94,17 +101,30 @@ export async function PUT(request, { params }) {
             }
         }
 
-        if (album_id) {
-            const [albumRows] = await connection.execute(
-                "SELECT id FROM cst_gallery_albums WHERE id = ? AND is_deleted = 0 LIMIT 1",
+        const [albumRows] = await connection.execute(
+            "SELECT id, academy_id, branch_id FROM cst_gallery_albums WHERE id = ? AND is_deleted = 0 LIMIT 1 FOR UPDATE",
+            [targetAlbumId]
+        );
+        if (!albumRows.length) {
+            errors.album_id = "Selected gallery album does not exist.";
+        } else if (
+            authUser &&
+            !verifyRecordAccess(authUser, { academy_id: albumRows[0].academy_id, branch_id: albumRows[0].branch_id })
+        ) {
+            errors.album_id = "Forbidden. Selected gallery album belongs to another academy or branch.";
+        } else if (Number(targetAlbumId) !== Number(currentRecord.album_id)) {
+            const [countRows] = await connection.execute(
+                "SELECT COUNT(*) AS image_count FROM cst_gallery_images WHERE album_id = ? AND is_deleted = 0",
                 [targetAlbumId]
             );
-            if (!albumRows.length) {
-                errors.album_id = "Selected gallery album does not exist.";
+            if (Number(countRows[0]?.image_count || 0) >= 10) {
+                errors.album_id = "The selected album already has the maximum of 10 images.";
             }
         }
 
         if (Object.keys(errors).length > 0) {
+            await connection.rollback();
+            transactionStarted = false;
             return NextResponse.json({
                 success: false,
                 message: Object.values(errors)[0],
@@ -140,6 +160,8 @@ export async function PUT(request, { params }) {
                 id,
             ]
         );
+        await connection.commit();
+        transactionStarted = false;
 
         if (newImagePath && currentRecord.image_path) {
             const uploadPrefix = "/images/uploads/gallery-images/";
@@ -152,6 +174,13 @@ export async function PUT(request, { params }) {
         return NextResponse.json({ success: true, message: "Gallery image updated successfully" });
     } catch (error) {
         console.error("PUT Gallery Image Error:", error);
+        if (connection && transactionStarted) {
+            try {
+                await connection.rollback();
+            } catch (rollbackError) {
+                console.error("Rollback Gallery Image Error:", rollbackError);
+            }
+        }
         if (newImagePath) {
             const fileName = path.basename(newImagePath);
             await fs.unlink(path.join(process.cwd(), "public", "images", "uploads", "gallery-images", fileName)).catch(() => {});

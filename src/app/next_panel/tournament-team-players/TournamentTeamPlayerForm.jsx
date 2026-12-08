@@ -1,8 +1,10 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { FormError, RequiredLabel } from "@/app/components/form";
+import ExternalTeamPlayerForm from "../external-team-players/ExternalTeamPlayerForm";
+import OutsidePlayerForm from "../outside-players/OutsidePlayerForm";
 import useCurrentUser from "../teams/useCurrentUser";
 import useTournamentOptions from "../tournament-teams/useTournamentOptions";
 
@@ -14,12 +16,13 @@ const EMPTY_FORM = {
     tournament_id: "",
     tournament_team_id: "",
     team_id: "",
-    player_source: "user", // "user" | "outside"
+    player_source: "user",
     user_id: "",
     outside_player_id: "",
+    external_team_player_id: "",
     jersey_no: "",
     player_role: "Player",
-    player_fee: null,
+    player_fee: 0,
     paid_amount: 0,
     payment_mode: "Cash",
     transaction_no: "",
@@ -29,16 +32,26 @@ const EMPTY_FORM = {
 
 export default function TournamentTeamPlayerForm({ id = null, returnTo = "/next_panel/tournament-team-players" }) {
     const router = useRouter();
+    const searchParams = useSearchParams();
     const isEdit = Boolean(id);
     const me = useCurrentUser();
     const { tournaments, error: tournamentError } = useTournamentOptions(me);
+    const initialTournamentTeamId = searchParams.get("tournament_team_id") || "";
 
-    const [formData, setFormData] = useState(EMPTY_FORM);
+    const [formData, setFormData] = useState({
+        ...EMPTY_FORM,
+        tournament_id: searchParams.get("tournament_id") || "",
+        tournament_team_id: initialTournamentTeamId,
+    });
     const [tournamentTeams, setTournamentTeams] = useState([]);
     const [enrolledTournamentPlayers, setEnrolledTournamentPlayers] = useState([]);
+    const [enrolledPlayersLoading, setEnrolledPlayersLoading] = useState(false);
     const [registeredPlayers, setRegisteredPlayers] = useState([]);
     const [outsidePlayers, setOutsidePlayers] = useState([]);
+    const [externalTeamPlayers, setExternalTeamPlayers] = useState([]);
     const [playerOptionsLoading, setPlayerOptionsLoading] = useState(false);
+    const [selectedPlayerIds, setSelectedPlayerIds] = useState([]);
+    const [showPlayerModal, setShowPlayerModal] = useState(false);
     const [loading, setLoading] = useState(false);
     const [fetching, setFetching] = useState(false);
     const [error, setError] = useState("");
@@ -97,12 +110,24 @@ export default function TournamentTeamPlayerForm({ id = null, returnTo = "/next_
         const teamErr = validateField("tournament_team_id", formData.tournament_team_id);
         if (teamErr) errs.tournament_team_id = teamErr;
 
-        const selPlayerId = formData.player_source === "user" ? formData.user_id : formData.outside_player_id;
-        const playerErr = validateField("player_id", selPlayerId);
-        if (playerErr) errs.player_id = playerErr;
+        if (isEdit) {
+            const playerField = formData.player_source === "user"
+                ? "user_id"
+                : formData.player_source === "outside"
+                ? "outside_player_id"
+                : "external_team_player_id";
+            const selPlayerId = formData[playerField];
+            const playerErr = validateField("player_id", selPlayerId);
+            if (playerErr) errs.player_id = playerErr;
+        } else if (selectedPlayerIds.length === 0) {
+            errs.player_id = "Select at least one player.";
+        }
 
         const selectedReg = tournamentTeams.find((item) => Number(item.id) === Number(formData.tournament_team_id));
         const isExternalTeam = selectedReg?.team_type === "External" || formData.team_type === "External";
+        if (formData.player_source === "external" && !isExternalTeam) {
+            errs.player_id = "External team players can only be added to an external tournament team.";
+        }
 
         if (!isExternalTeam) {
             const feeErr = validateField("player_fee", formData.player_fee);
@@ -146,9 +171,14 @@ export default function TournamentTeamPlayerForm({ id = null, returnTo = "/next_
                     tournament_team_id: d.tournament_team_id ?? "",
                     team_id: d.team_id ?? "",
                     team_type: d.team_type || "",
-                    player_source: d.user_id ? "user" : "outside",
+                    player_source: d.user_id
+                        ? "user"
+                        : d.external_team_player_id
+                        ? "external"
+                        : "outside",
                     user_id: d.user_id ?? "",
                     outside_player_id: d.outside_player_id ?? "",
+                    external_team_player_id: d.external_team_player_id ?? "",
                     jersey_no: d.jersey_no ?? "",
                     player_role: d.player_role || "Player",
                     player_fee: d.player_fee ?? 0,
@@ -168,11 +198,14 @@ export default function TournamentTeamPlayerForm({ id = null, returnTo = "/next_
     }, [id]);
 
     useEffect(() => {
-        if (!formData.tournament_id) return;
+        if (!formData.tournament_id) {
+            return;
+        }
 
         const controller = new AbortController();
         const loadTournamentData = async () => {
             try {
+                setEnrolledPlayersLoading(true);
                 const [teamsRes, playersRes] = await Promise.all([
                     fetch(`/api/tournament-teams?tournament_id=${formData.tournament_id}`, {
                         signal: controller.signal,
@@ -186,33 +219,67 @@ export default function TournamentTeamPlayerForm({ id = null, returnTo = "/next_
                 if (!teamsRes.ok || !teamsJson.success) {
                     throw new Error(teamsJson.message || "Unable to load tournament teams");
                 }
-                setTournamentTeams((teamsJson.data || []).filter((item) => !["Withdrawn", "Disqualified"].includes(item.status)));
+                const availableTeams = (teamsJson.data || []).filter(
+                    (item) => !["Withdrawn", "Disqualified"].includes(item.status)
+                );
+                setTournamentTeams(availableTeams);
+                const selectedTeam = availableTeams.find(
+                    (item) => Number(item.id) === Number(initialTournamentTeamId)
+                );
+                if (selectedTeam) {
+                    setFormData((prev) => ({
+                        ...prev,
+                        team_id: String(selectedTeam.team_id),
+                        team_type: selectedTeam.team_type || "",
+                        player_fee: selectedTeam.team_type === "External" ? 0 : prev.player_fee,
+                        paid_amount: selectedTeam.team_type === "External" ? 0 : prev.paid_amount,
+                    }));
+                }
 
                 const playersJson = await playersRes.json();
-                if (playersRes.ok && playersJson.success) {
-                    setEnrolledTournamentPlayers(playersJson.data || []);
+                if (!playersRes.ok || !playersJson.success) {
+                    throw new Error(playersJson.message || "Unable to load enrolled tournament players");
                 }
+                setEnrolledTournamentPlayers(playersJson.data || []);
             } catch (err) {
                 if (err.name !== "AbortError") setError(err.message);
+            } finally {
+                if (!controller.signal.aborted) setEnrolledPlayersLoading(false);
             }
         };
 
         loadTournamentData();
         return () => controller.abort();
-    }, [formData.tournament_id]);
+    }, [formData.tournament_id, initialTournamentTeamId]);
 
     useEffect(() => {
+        if (!me.ready) return;
         const controller = new AbortController();
 
         const loadPlayers = async () => {
             try {
                 setPlayerOptionsLoading(true);
                 setError("");
+                if (formData.player_source === "user") setRegisteredPlayers([]);
+                if (formData.player_source === "outside") setOutsidePlayers([]);
+                if (formData.player_source === "external") setExternalTeamPlayers([]);
                 const scoped = me.role !== "super_admin";
-                const academyParam = scoped && me.academyId ? `&academy_id=${me.academyId}` : "";
                 const endpoint = formData.player_source === "user"
-                    ? `/api/users?user_type=Player${academyParam}`
-                    : `/api/outside-players${scoped && me.academyId ? `?academy_id=${me.academyId}` : ""}`;
+                    ? formData.team_id
+                        ? `/api/team-players?team_id=${formData.team_id}`
+                        : ""
+                    : formData.player_source === "outside"
+                    ? `/api/outside-players${scoped && me.academyId ? `?academy_id=${me.academyId}` : ""}`
+                    : formData.team_id && formData.team_type === "External"
+                    ? `/api/external-team-players?${new URLSearchParams({
+                        team_id: formData.team_id,
+                        status: "1",
+                        limit: "200",
+                    }).toString()}`
+                    : "";
+                if (!endpoint) {
+                    return;
+                }
                 const res = await fetch(endpoint, { signal: controller.signal });
                 const result = await res.json();
 
@@ -221,14 +288,24 @@ export default function TournamentTeamPlayerForm({ id = null, returnTo = "/next_
                 }
 
                 let rows = result.data || [];
+                if (formData.player_source === "user") {
+                    rows = rows.filter((player) => player.user_id);
+                }
+                if (formData.player_source === "external") {
+                    rows = rows.filter((player) =>
+                        !player.tournament_id || Number(player.tournament_id) === Number(formData.tournament_id)
+                    );
+                }
                 if (scoped && me.academyId) {
                     rows = rows.filter((p) => !p.academy_id || Number(p.academy_id) === Number(me.academyId));
                 }
 
                 if (formData.player_source === "user") {
                     setRegisteredPlayers(rows);
-                } else {
+                } else if (formData.player_source === "outside") {
                     setOutsidePlayers(rows);
+                } else {
+                    setExternalTeamPlayers(rows);
                 }
             } catch (err) {
                 if (err.name !== "AbortError") setError(err.message);
@@ -239,12 +316,16 @@ export default function TournamentTeamPlayerForm({ id = null, returnTo = "/next_
 
         loadPlayers();
         return () => controller.abort();
-    }, [formData.player_source, me.role, me.academyId]);
+    }, [formData.player_source, formData.team_id, formData.team_type, formData.tournament_id, me.ready, me.role, me.academyId]);
 
     const handleChange = (e) => {
         const { name, value } = e.target;
         clearError(name);
-        if (name === "user_id" || name === "outside_player_id") {
+        if (name === "user_id" || name === "outside_player_id" || name === "external_team_player_id") {
+            clearError("player_id");
+        }
+        if (["tournament_id", "tournament_team_id", "player_source"].includes(name)) {
+            setSelectedPlayerIds([]);
             clearError("player_id");
         }
 
@@ -254,16 +335,16 @@ export default function TournamentTeamPlayerForm({ id = null, returnTo = "/next_
                 player_source: value,
                 user_id: "",
                 outside_player_id: "",
+                external_team_player_id: "",
             }));
             clearError("player_id");
             return;
         }
 
         if (name === "tournament_id") {
-            if (!value) {
-                setTournamentTeams([]);
-                setEnrolledTournamentPlayers([]);
-            }
+            setTournamentTeams([]);
+            setEnrolledTournamentPlayers([]);
+            setEnrolledPlayersLoading(false);
             setFormData((prev) => ({
                 ...prev,
                 tournament_id: value,
@@ -271,20 +352,20 @@ export default function TournamentTeamPlayerForm({ id = null, returnTo = "/next_
                 team_id: "",
                 user_id: "",
                 outside_player_id: "",
+                external_team_player_id: "",
+                team_type: "",
             }));
             clearError("tournament_team_id");
             clearError("player_id");
             return;
         }
 
-        if ((name === "user_id" || name === "outside_player_id") && value) {
+        if ((name === "user_id" || name === "outside_player_id" || name === "external_team_player_id") && value) {
             const selectedId = Number(value);
-            const isUser = name === "user_id";
+            const playerSourceField = name;
             const enrolled = enrolledTournamentPlayers.find((ttp) => {
                 if (isEdit && Number(ttp.id) === Number(id)) return false;
-                if (isUser && Number(ttp.user_id) === selectedId) return true;
-                if (!isUser && Number(ttp.outside_player_id) === selectedId) return true;
-                return false;
+                return Number(ttp[playerSourceField]) === selectedId;
             });
 
             if (enrolled) {
@@ -309,6 +390,10 @@ export default function TournamentTeamPlayerForm({ id = null, returnTo = "/next_
                 tournament_team_id: value,
                 team_id: registration ? String(registration.team_id) : "",
                 team_type: registration?.team_type || "",
+                user_id: "",
+                outside_player_id: "",
+                external_team_player_id: "",
+                player_source: isExt ? prev.player_source : prev.player_source === "external" ? "user" : prev.player_source,
                 player_fee: isExt ? 0 : prev.player_fee,
                 paid_amount: isExt ? 0 : prev.paid_amount,
             }));
@@ -332,75 +417,107 @@ export default function TournamentTeamPlayerForm({ id = null, returnTo = "/next_
         const teamId = Number(formData.team_id);
         const tournamentId = Number(formData.tournament_id);
 
-        const isUser = formData.player_source === "user";
-        const playerId = Number(isUser ? formData.user_id : formData.outside_player_id);
-
-        const enrolled = enrolledTournamentPlayers.find((ttp) => {
-            if (isEdit && Number(ttp.id) === Number(id)) return false;
-            if (isUser && Number(ttp.user_id) === playerId) return true;
-            if (!isUser && Number(ttp.outside_player_id) === playerId) return true;
-            return false;
-        });
-
-        if (enrolled) {
-            const teamName = enrolled.team_name || "another team";
-            const msg = `Player is already enrolled in this tournament under team "${teamName}". A player cannot be enrolled twice in the same tournament.`;
+        const playerSourceField = formData.player_source === "user"
+            ? "user_id"
+            : formData.player_source === "outside"
+            ? "outside_player_id"
+            : "external_team_player_id";
+        const refs = isEdit
+            ? [String(formData[playerSourceField])]
+            : [...new Set(selectedPlayerIds)];
+        const duplicate = refs.find((ref) => enrolledTournamentPlayers.some((ttp) =>
+            !(isEdit && Number(ttp.id) === Number(id)) &&
+            Number(ttp[playerSourceField]) === Number(ref)
+        ));
+        if (duplicate) {
+            const enrolled = enrolledTournamentPlayers.find((ttp) =>
+                !(isEdit && Number(ttp.id) === Number(id)) &&
+                Number(ttp[playerSourceField]) === Number(duplicate)
+            );
+            const teamName = enrolled?.team_name || "another team";
+            const msg = `Player is already enrolled in this tournament under team "${teamName}".`;
             setError(msg);
             setFieldErrors((prev) => ({ ...prev, player_id: msg }));
-            alert(msg);
             return;
         }
 
         const selectedReg = tournamentTeams.find((item) => Number(item.id) === tournamentTeamId);
         const isExternalTeam = selectedReg?.team_type === "External" || formData.team_type === "External";
-
         const fee = isExternalTeam ? 0 : Number(formData.player_fee);
         const paidAmount = isExternalTeam ? 0 : Number(formData.paid_amount);
 
         try {
             setLoading(true);
             setError("");
+            const added = [];
+            const failed = [];
 
-            const res = await fetch(isEdit ? `/api/tournament-team-players/${id}` : `/api/tournament-team-players`, {
-                method: isEdit ? "PUT" : "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
+            for (const ref of refs) {
+                const playerRecord = playerOptions.find((player) =>
+                    Number(formData.player_source === "user" ? player.user_id : player.id) === Number(ref)
+                );
+                const body = {
                     tournament_team_id: tournamentTeamId,
                     tournament_id: tournamentId,
                     team_id: teamId,
-                    // exactly one player source - the other is explicitly cleared
-                    user_id: isUser ? playerId : null,
-                    outside_player_id: isUser ? null : playerId,
-                    jersey_no: String(formData.jersey_no).trim() || null,
+                    user_id: formData.player_source === "user" ? Number(ref) : null,
+                    outside_player_id: formData.player_source === "outside" ? Number(ref) : null,
+                    external_team_player_id: formData.player_source === "external" ? Number(ref) : null,
+                    jersey_no: refs.length === 1
+                        ? String(formData.jersey_no).trim() || playerRecord?.jersey_no || playerRecord?.jersey_number || null
+                        : playerRecord?.jersey_no || playerRecord?.jersey_number || null,
                     player_role: formData.player_role,
                     player_fee: fee,
                     paid_amount: paidAmount,
                     payment_mode: formData.payment_mode,
                     transaction_no: String(formData.transaction_no).trim() || null,
-                    created_by: me.id,
+                    created_by: me.id || null,
                     payment_status: isExternalTeam ? "Pending" : formData.payment_status,
                     status: formData.status,
-                }),
-            });
+                };
 
-            const data = await res.json();
-
-            if (!res.ok || !data.success) {
-                if (data.errors) {
-                    setFieldErrors(data.errors);
-                    const firstKey = Object.keys(data.errors)[0];
-                    if (firstKey) {
-                        const el = document.querySelector(`[name="${firstKey}"], #${firstKey}`);
-                        if (el) {
-                            el.scrollIntoView({ behavior: "smooth", block: "center" });
-                            el.focus();
+                try {
+                    const res = await fetch(
+                        isEdit ? `/api/tournament-team-players/${id}` : "/api/tournament-team-players",
+                        {
+                            method: isEdit ? "PUT" : "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify(body),
                         }
+                    );
+                    const result = await res.json();
+                    if (!res.ok || !result.success) {
+                        if (result.errors && isEdit) setFieldErrors(result.errors);
+                        failed.push({ ref, message: result.message || "Unable to save player." });
+                    } else {
+                        added.push({ ref });
                     }
+                } catch (requestError) {
+                    failed.push({ ref, message: requestError.message || "Unable to save player." });
                 }
-                throw new Error(data.message || "Something went wrong");
             }
 
-            alert(isEdit ? "Player updated successfully" : "Player added successfully");
+            if (added.length && !isEdit) {
+                setEnrolledTournamentPlayers((current) => [
+                    ...current,
+                    ...added.map(({ ref }) => ({
+                        id: `new-${ref}`,
+                        team_name: selectedReg?.team_name,
+                        [playerSourceField]: Number(ref),
+                    })),
+                ]);
+            }
+
+            if (failed.length) {
+                const addedIds = new Set(added.map(({ ref }) => String(ref)));
+                setSelectedPlayerIds((current) => current.filter((ref) => !addedIds.has(String(ref))));
+                setError(
+                    `${added.length} player${added.length === 1 ? "" : "s"} added; ${failed.length} failed. ${failed[0].message}`
+                );
+                return;
+            }
+
+            alert(isEdit ? "Player updated successfully" : `${added.length} player${added.length === 1 ? "" : "s"} added successfully`);
 
             router.push(returnTo);
             router.refresh();
@@ -416,16 +533,35 @@ export default function TournamentTeamPlayerForm({ id = null, returnTo = "/next_
     }
 
     const isUser = formData.player_source === "user";
-    const playerOptions = isUser ? registeredPlayers : outsidePlayers;
+    const isOutsidePlayer = formData.player_source === "outside";
+    const playerSourceField = isUser
+        ? "user_id"
+        : isOutsidePlayer
+        ? "outside_player_id"
+        : "external_team_player_id";
+    const playerSourceLabel = isUser
+        ? "Registered Player"
+        : isOutsidePlayer
+        ? "Outside Player"
+        : "External Team Player";
+    const playerOptions = isUser
+        ? registeredPlayers
+        : isOutsidePlayer
+        ? outsidePlayers
+        : externalTeamPlayers;
     const teamChoices = tournamentTeams.filter(
         (registration) => Number(registration.tournament_id) === Number(formData.tournament_id)
     );
     const selectedRegistration = tournamentTeams.find(
         (registration) => Number(registration.id) === Number(formData.tournament_team_id)
     );
+    const selectedTournament = tournaments.find(
+        (tournament) => Number(tournament.id) === Number(formData.tournament_id)
+    );
     const isExternalTeam = selectedRegistration?.team_type === "External" || formData.team_type === "External";
 
     return (
+        <>
         <div className="card shadow-sm">
             <div className="card-header">
                 <h5 className="mb-0">{isEdit ? "Edit Tournament Player" : "Add Tournament Player"}</h5>
@@ -494,65 +630,156 @@ export default function TournamentTeamPlayerForm({ id = null, returnTo = "/next_
                             >
                                 <option value="user">Registered user</option>
                                 <option value="outside">Outside player</option>
+                                <option value="external" disabled={!isExternalTeam}>External Team Player</option>
                             </select>
                         </div>
 
                         <div className="col-md-8 mb-3">
-                            <label className="form-label">{isUser ? "Registered Player" : "Outside Player"} <RequiredLabel /></label>
-                            <select
-                                name={isUser ? "user_id" : "outside_player_id"}
-                                id="player_id"
-                                className={`form-select ${fieldErrors.player_id ? "is-invalid border-danger" : ""}`}
-                                value={isUser ? formData.user_id : formData.outside_player_id}
-                                onChange={handleChange}
-                                onBlur={(e) => handleBlur("player_id", e.target.value)}
-                                disabled={playerOptionsLoading}
-                            >
-                                <option value="">
-                                    {playerOptionsLoading ? "Loading players..." : `Choose ${isUser ? "registered" : "outside"} player`}
-                                </option>
-                                {isUser
-                                    ? playerOptions.map((player) => {
-                                          const enrolled = enrolledTournamentPlayers.find(
-                                              (ttp) => (!isEdit || Number(ttp.id) !== Number(id)) && Number(ttp.user_id) === Number(player.id)
-                                          );
-                                          return (
-                                              <option
-                                                  key={player.id}
-                                                  value={player.id}
-                                                  disabled={Boolean(enrolled)}
-                                              >
-                                                  {player.first_name} {player.last_name}
-                                                  {player.appointment_no ? ` (${player.appointment_no})` : ""}
-                                                  {player.phone ? ` - ${player.phone}` : ""}
-                                                  {enrolled ? ` — [Already enrolled in ${enrolled.team_name || "another team"}]` : ""}
-                                              </option>
-                                          );
-                                      })
-                                    : playerOptions.map((player) => {
-                                          const enrolled = enrolledTournamentPlayers.find(
-                                              (ttp) => (!isEdit || Number(ttp.id) !== Number(id)) && Number(ttp.outside_player_id) === Number(player.id)
-                                          );
-                                          return (
-                                              <option
-                                                  key={player.id}
-                                                  value={player.id}
-                                                  disabled={Boolean(enrolled)}
-                                              >
-                                                  {player.player_name}
-                                                  {player.phone ? ` - ${player.phone}` : ""}
-                                                  {enrolled ? ` — [Already enrolled in ${enrolled.team_name || "another team"}]` : ""}
-                                              </option>
-                                          );
-                                      })}
-                            </select>
+                            <label className="form-label">{playerSourceLabel} <RequiredLabel /></label>
+                            {!isEdit ? (
+                                <div
+                                    className={`border rounded-3 p-3 ${fieldErrors.player_id ? "border-danger" : ""}`}
+                                    id="player_id"
+                                    tabIndex="-1"
+                                    aria-label={`${playerSourceLabel} list`}
+                                >
+                                    {!formData.tournament_team_id ? (
+                                        <div className="text-muted small">Choose a tournament team to load players.</div>
+                                    ) : playerOptionsLoading ? (
+                                        <div className="text-muted small">Loading players...</div>
+                                    ) : playerOptions.length === 0 ? (
+                                        <div className="text-muted small">
+                                            No {isUser
+                                                ? "registered players in this team's roster"
+                                                : isOutsidePlayer
+                                                ? "outside players"
+                                                : "external team players"} found.
+                                        </div>
+                                    ) : (
+                                        <div className="d-flex flex-column gap-2" style={{ maxHeight: 250, overflowY: "auto" }}>
+                                            {playerOptions.map((player) => {
+                                                const playerId = isUser ? player.user_id : player.id;
+                                                const enrolled = enrolledTournamentPlayers.find((ttp) =>
+                                                    (!isEdit || Number(ttp.id) !== Number(id)) &&
+                                                    Number(ttp[playerSourceField]) === Number(playerId)
+                                                );
+                                                const checked = selectedPlayerIds.includes(String(playerId));
+                                                const playerName = isUser
+                                                    ? player.player_name || `User #${playerId}`
+                                                    : player.player_name || `${playerSourceLabel} #${playerId}`;
+                                                const secondary = isUser
+                                                    ? player.player_email || player.player_phone || player.jersey_no
+                                                    : isOutsidePlayer
+                                                    ? player.phone || player.email
+                                                    : player.mobile || player.jersey_number;
+
+                                                return (
+                                                    <label
+                                                        key={`${formData.player_source}-${playerId}`}
+                                                        className={`d-flex align-items-center gap-2 border rounded-2 px-2 py-2 ${enrolled ? "bg-light text-muted" : ""}`}
+                                                    >
+                                                        <input
+                                                            className="form-check-input m-0"
+                                                            type="checkbox"
+                                                            checked={checked}
+                                                            disabled={Boolean(enrolled) || loading || enrolledPlayersLoading}
+                                                            onChange={() => {
+                                                                clearError("player_id");
+                                                                setSelectedPlayerIds((current) => checked
+                                                                    ? current.filter((value) => value !== String(playerId))
+                                                                    : [...current, String(playerId)]
+                                                                );
+                                                            }}
+                                                        />
+                                                        <span className="flex-grow-1">
+                                                            <span className="d-block">{playerName}</span>
+                                                            {secondary && <small className="text-muted">{secondary}</small>}
+                                                            {enrolled && (
+                                                                <small className="d-block text-danger">
+                                                                    Already enrolled in {enrolled.team_name || "this tournament"}
+                                                                </small>
+                                                            )}
+                                                        </span>
+                                                    </label>
+                                                );
+                                            })}
+                                        </div>
+                                    )}
+                                    <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-2">
+                                        <small className="text-muted">{selectedPlayerIds.length} selected</small>
+                                        {playerOptions.length > 0 && (
+                                            <button
+                                                type="button"
+                                                className="btn btn-link btn-sm p-0"
+                                                disabled={loading || playerOptionsLoading || enrolledPlayersLoading}
+                                                onClick={() => {
+                                                    const eligible = playerOptions
+                                                        .filter((player) => {
+                                                            const playerId = isUser ? player.user_id : player.id;
+                                                            return !enrolledTournamentPlayers.some((ttp) =>
+                                                                Number(ttp[playerSourceField]) === Number(playerId)
+                                                            );
+                                                        })
+                                                        .map((player) => String(isUser ? player.user_id : player.id));
+                                                    setSelectedPlayerIds(eligible);
+                                                    clearError("player_id");
+                                                }}
+                                            >
+                                                Select all available
+                                            </button>
+                                        )}
+                                    </div>
+                                </div>
+                            ) : (
+                                <select
+                                    name={playerSourceField}
+                                    id="player_id"
+                                    className={`form-select ${fieldErrors.player_id ? "is-invalid border-danger" : ""}`}
+                                    value={formData[playerSourceField]}
+                                    onChange={handleChange}
+                                    onBlur={(e) => handleBlur("player_id", e.target.value)}
+                                    disabled={playerOptionsLoading}
+                                >
+                                    <option value="">
+                                        {playerOptionsLoading ? "Loading players..." : `Choose ${playerSourceLabel.toLowerCase()}`}
+                                    </option>
+                                    {playerOptions.map((player) => {
+                                        const playerId = isUser ? player.user_id : player.id;
+                                        const enrolled = enrolledTournamentPlayers.find(
+                                            (ttp) => Number(ttp.id) !== Number(id) &&
+                                                Number(ttp[playerSourceField]) === Number(playerId)
+                                        );
+                                        return (
+                                            <option key={playerId} value={playerId} disabled={Boolean(enrolled)}>
+                                                {isUser
+                                                    ? player.player_name || `User #${playerId}`
+                                                    : player.player_name || `${playerSourceLabel} #${playerId}`}
+                                                {player.phone || player.player_phone || player.mobile
+                                                    ? ` - ${player.phone || player.player_phone || player.mobile}`
+                                                    : ""}
+                                                {enrolled ? ` — [Already enrolled in ${enrolled.team_name || "another team"}]` : ""}
+                                            </option>
+                                        );
+                                    })}
+                                </select>
+                            )}
                             <FormError error={fieldErrors.player_id} />
+                            {!isEdit && !isUser && (
+                                <button
+                                    type="button"
+                                    className="btn btn-outline-primary btn-sm mt-2"
+                                    onClick={() => setShowPlayerModal(true)}
+                                    disabled={!formData.tournament_team_id || (formData.player_source === "external" && !isExternalTeam)}
+                                >
+                                    {isOutsidePlayer ? "Add Outside Player" : "Add External Team Player"}
+                                </button>
+                            )}
                         </div>
                     </div>
 
                     <div className="row">
                         <div className="col-md-4 mb-3">
-                            <label className="form-label">Jersey No.</label>
+                            <label className="form-label">Jersey No. {selectedPlayerIds.length > 1 ? "(single player only)" : ""}</label>
                             <input
                                 type="text"
                                 name="jersey_no"
@@ -561,7 +788,7 @@ export default function TournamentTeamPlayerForm({ id = null, returnTo = "/next_
                                 onChange={handleChange}
                                 placeholder="e.g. 7"
                             />
-                            <div className="form-text">Must be unique within the team.</div>
+                            <div className="form-text">Must be unique within the team. Roster jersey numbers are used for bulk additions.</div>
                         </div>
 
                         <div className="col-md-4 mb-3">
@@ -602,6 +829,9 @@ export default function TournamentTeamPlayerForm({ id = null, returnTo = "/next_
                                         placeholder="e.g. 1500"
                                     />
                                     <FormError error={fieldErrors.player_fee} />
+                                    {!isEdit && selectedPlayerIds.length > 1 && (
+                                        <div className="form-text">The fee and paid amount apply to each selected player.</div>
+                                    )}
                                     {isEdit && (
                                         <div className="form-text">Cannot be less than the amount already paid.</div>
                                     )}
@@ -690,5 +920,85 @@ export default function TournamentTeamPlayerForm({ id = null, returnTo = "/next_
                 </form>
             </div>
         </div>
+        {showPlayerModal && (
+            <>
+                <div className="modal d-block" role="dialog" aria-modal="true" aria-labelledby="tournament-player-modal-title">
+                    <div className="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-xl">
+                        <div className="modal-content">
+                            <div className="modal-header">
+                                <h5 className="modal-title" id="tournament-player-modal-title">
+                                    {isOutsidePlayer ? "Add Outside Player" : "Add External Team Player"}
+                                </h5>
+                                <button
+                                    type="button"
+                                    className="btn-close"
+                                    aria-label="Close"
+                                    onClick={() => setShowPlayerModal(false)}
+                                />
+                            </div>
+                            <div className="modal-body">
+                                {isOutsidePlayer ? (
+                                    <OutsidePlayerForm
+                                        embedded
+                                        onCreated={(player) => {
+                                            if (!player?.id) {
+                                                setError("Outside player was created, but the response did not include its ID.");
+                                                return;
+                                            }
+                                            setOutsidePlayers((current) => [
+                                                player,
+                                                ...current.filter((item) => Number(item.id) !== Number(player.id)),
+                                            ]);
+                                            const alreadyEnrolled = enrolledTournamentPlayers.some(
+                                                (item) => Number(item.outside_player_id) === Number(player.id)
+                                            );
+                                            setSelectedPlayerIds((current) => alreadyEnrolled
+                                                ? current
+                                                : [...new Set([...current, String(player.id)])]
+                                            );
+                                            setShowPlayerModal(false);
+                                        }}
+                                        onCancel={() => setShowPlayerModal(false)}
+                                    />
+                                ) : (
+                                    <ExternalTeamPlayerForm
+                                        embedded
+                                        fixedTeamId={formData.team_id}
+                                        fixedTeamName={selectedRegistration?.team_name || ""}
+                                        initialValues={{
+                                            academy_id: selectedTournament?.academy_id || me.academyId || "",
+                                            branch_id: selectedTournament?.branch_id || me.branchId || "",
+                                            tournament_id: formData.tournament_id,
+                                            team_id: formData.team_id,
+                                        }}
+                                        onCancel={() => setShowPlayerModal(false)}
+                                        onCreated={(player) => {
+                                            if (!player?.id) {
+                                                setError("External team player was created, but the response did not include its ID.");
+                                                return;
+                                            }
+                                            setExternalTeamPlayers((current) => [
+                                                player,
+                                                ...current.filter((item) => Number(item.id) !== Number(player.id)),
+                                            ]);
+                                            const alreadyEnrolled = enrolledTournamentPlayers.some(
+                                                (item) => Number(item.external_team_player_id) === Number(player.id)
+                                            );
+                                            setSelectedPlayerIds((current) => alreadyEnrolled
+                                                ? current
+                                                : [...new Set([...current, String(player.id)])]
+                                            );
+                                            setShowPlayerModal(false);
+                                        }}
+                                    />
+                                )}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div className="modal-backdrop show" onClick={() => setShowPlayerModal(false)} />
+            </>
+        )}
+        </>
     );
 }

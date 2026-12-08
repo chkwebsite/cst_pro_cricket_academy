@@ -15,6 +15,10 @@ import {
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import Pagination from "../components/Pagination";
+import useCurrentUser, { ROLES } from "../teams/useCurrentUser";
+import useOrgOptions from "../teams/useOrgOptions";
+import useTeamOptions from "../team-players/useTeamOptions";
+import OrganizationScopeFilters from "../components/OrganizationScopeFilters";
 
 // Date formatter: "01 Nov 2026"
 function formatMatchHeaderDate(value) {
@@ -182,7 +186,11 @@ function getMatchTypeBadgeStyle(type) {
     };
 }
 
-export default function MatchInningsPage() {
+export default function MatchInningsPage({ embeddedInMatchManagement = false } = {}) {
+    const me = useCurrentUser();
+    const { academies, branches, error: orgError } = useOrgOptions(me);
+    const { teams, error: teamError } = useTeamOptions(me);
+    const isSuperAdmin = me.role === ROLES.SUPER;
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
     const [notice, setNotice] = useState(null);
@@ -193,7 +201,22 @@ export default function MatchInningsPage() {
     // Filters
     const [selectedType, setSelectedType] = useState("ALL");
     const [search, setSearch] = useState("");
+    const [academyId, setAcademyId] = useState("");
+    const [branchId, setBranchId] = useState("");
+    const [teamId, setTeamId] = useState("");
     const [reload, setReload] = useState(0);
+
+    const effectiveAcademyId = isSuperAdmin ? academyId : (me.academyId ?? "");
+    const effectiveBranchId = me.role === ROLES.BRANCH ? (me.branchId ?? "") : branchId;
+    const teamOptions = teams.filter((team) => {
+        const academyMatches =
+            !effectiveAcademyId ||
+            Number(team.academy_id) === Number(effectiveAcademyId) ||
+            (team.academy_id == null && team.branch_id == null);
+        const branchMatches =
+            !effectiveBranchId || Number(team.branch_id) === Number(effectiveBranchId);
+        return academyMatches && branchMatches;
+    });
 
     // Fetch innings
     useEffect(() => {
@@ -202,7 +225,12 @@ export default function MatchInningsPage() {
             setLoading(true);
             setError(null);
             try {
-                const res = await fetch("/api/match-innings", {
+                const params = new URLSearchParams();
+                if (isSuperAdmin && effectiveAcademyId) params.set("academy_id", effectiveAcademyId);
+                if (effectiveBranchId) params.set("branch_id", effectiveBranchId);
+                if (teamId) params.set("team_id", teamId);
+                const query = params.toString();
+                const res = await fetch(`/api/match-innings${query ? `?${query}` : ""}`, {
                     signal: controller.signal,
                 });
                 const json = await res.json();
@@ -221,7 +249,7 @@ export default function MatchInningsPage() {
             clearTimeout(timer);
             controller.abort();
         };
-    }, [reload]);
+    }, [isSuperAdmin, effectiveAcademyId, effectiveBranchId, teamId, reload]);
 
     // Group innings by match
     const groupedMatches = useMemo(() => {
@@ -298,6 +326,15 @@ export default function MatchInningsPage() {
 
     const handleSearchChange = (val) => {
         setSearch(val);
+        setPage(1);
+    };
+
+    const handleClearFilters = () => {
+        setSearch("");
+        setSelectedType("ALL");
+        setAcademyId("");
+        setBranchId("");
+        setTeamId("");
         setPage(1);
     };
 
@@ -426,46 +463,108 @@ export default function MatchInningsPage() {
             </div>
 
             {/* Quick search and back navigation */}
-            <div className="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
-                <Link
-                    href="/next_panel/match-management"
-                    className="text-muted text-decoration-none d-inline-flex align-items-center gap-1"
-                    style={{ fontSize: "0.825rem", fontWeight: 500 }}
-                >
-                    <ArrowLeft size={14} /> Back to Match Management
-                </Link>
-
-                <div className="d-flex align-items-center gap-2">
-                    <div className="input-group input-group-sm" style={{ width: "220px" }}>
-                        <span className="input-group-text bg-white border-end-0 text-muted">
-                            <Search size={14} />
-                        </span>
-                        <input
-                            type="text"
-                            className="form-control border-start-0 ps-0"
-                            placeholder="Search team or match..."
-                            value={search}
-                            onChange={(e) => handleSearchChange(e.target.value)}
-                        />
-                        {search && (
-                            <button
-                                className="btn btn-white border border-start-0 text-muted"
-                                type="button"
-                                onClick={() => handleSearchChange("")}
-                            >
-                                <X size={13} />
-                            </button>
-                        )}
-                    </div>
-                    <button
-                        type="button"
-                        className="btn btn-sm btn-outline-secondary"
-                        onClick={() => setReload((n) => n + 1)}
-                        title="Refresh"
-                        style={{ borderRadius: "8px" }}
+            {!embeddedInMatchManagement && (
+                <div className="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
+                    <Link
+                        href="/next_panel/match-management"
+                        className="text-muted text-decoration-none d-inline-flex align-items-center gap-1"
+                        style={{ fontSize: "0.825rem", fontWeight: 500 }}
                     >
-                        <RotateCcw size={14} />
-                    </button>
+                        <ArrowLeft size={14} /> Back to Match Management
+                    </Link>
+                </div>
+            )}
+
+            <div className="bg-white rounded-4 shadow-sm p-3 mb-4">
+                <div className="row g-2 align-items-end">
+                    <div className="col-12 col-md-6 col-xl-3">
+                        <div className="input-group">
+                            <span className="input-group-text bg-light border-end-0 text-muted">
+                                <Search size={16} />
+                            </span>
+                            <input
+                                type="text"
+                                className="form-control border-start-0"
+                                placeholder="Search team or match..."
+                                aria-label="Search team or match"
+                                value={search}
+                                onChange={(e) => handleSearchChange(e.target.value)}
+                            />
+                            {search && (
+                                <button
+                                    className="btn btn-outline-secondary"
+                                    type="button"
+                                    onClick={() => handleSearchChange("")}
+                                    aria-label="Clear search"
+                                >
+                                    <X size={14} />
+                                </button>
+                            )}
+                        </div>
+                    </div>
+
+                    <div className="col-12 col-xl-4">
+                        <div className="d-flex flex-wrap gap-2">
+                            <OrganizationScopeFilters
+                                me={me}
+                                academies={academies}
+                                branches={branches}
+                                academyId={academyId}
+                                branchId={branchId}
+                                onAcademyChange={(value) => {
+                                    setAcademyId(value);
+                                    setBranchId("");
+                                    setTeamId("");
+                                    setPage(1);
+                                }}
+                                onBranchChange={(value) => {
+                                    setBranchId(value);
+                                    setTeamId("");
+                                    setPage(1);
+                                }}
+                            />
+                        </div>
+                    </div>
+
+                    <div className="col-12 col-md-6 col-xl-3">
+                        <select
+                            className="form-select"
+                            value={teamId}
+                            onChange={(e) => {
+                                setTeamId(e.target.value);
+                                setPage(1);
+                            }}
+                            aria-label="Filter by team"
+                        >
+                            <option value="">Choose Team</option>
+                            {teamOptions.map((team) => (
+                                <option key={team.id} value={team.id}>
+                                    {team.team_name}
+                                </option>
+                            ))}
+                        </select>
+                    </div>
+
+                    <div className="col-12 col-md-6 col-xl-2">
+                        <div className="d-flex gap-2">
+                            <button
+                                type="button"
+                                className="btn btn-outline-secondary flex-fill"
+                                onClick={handleClearFilters}
+                            >
+                                Clear
+                            </button>
+                            <button
+                                type="button"
+                                className="btn btn-outline-primary"
+                                onClick={() => setReload((n) => n + 1)}
+                                title="Refresh"
+                                aria-label="Refresh innings"
+                            >
+                                <RotateCcw size={16} />
+                            </button>
+                        </div>
+                    </div>
                 </div>
             </div>
 
@@ -480,6 +579,8 @@ export default function MatchInningsPage() {
                     ></button>
                 </div>
             )}
+            {orgError && <div className="alert alert-danger mb-4">{orgError}</div>}
+            {teamError && <div className="alert alert-danger mb-4">{teamError}</div>}
             {notice && (
                 <div className="alert alert-success alert-dismissible fade show mb-4" role="alert">
                     {notice}

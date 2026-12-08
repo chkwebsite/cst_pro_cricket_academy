@@ -22,7 +22,11 @@ const STATUS_BADGE = {
     Disqualified: "bg-danger",
 };
 
-export default function TournamentTeamsPage() {
+export default function TournamentTeamsPage({
+    embeddedInTournamentManagement = false,
+    initialTournamentId = "",
+    onInitialTournamentApplied,
+} = {}) {
     const me = useCurrentUser();
     const { academies, branches, error: orgError } = useOrgOptions(me);
     const { tournaments, error: tournamentError } = useTournamentOptions(me);
@@ -40,7 +44,7 @@ export default function TournamentTeamsPage() {
     const PAGE_SIZE = 10;
 
     // Filters (all supported server-side by GET /api/tournament-teams)
-    const [tournamentId, setTournamentId] = useState("");
+    const [tournamentId, setTournamentId] = useState(() => String(initialTournamentId || ""));
     const [teamId, setTeamId] = useState("");
     const [registrationNo, setRegistrationNo] = useState("");
     const [paymentStatus, setPaymentStatus] = useState("");
@@ -58,6 +62,10 @@ export default function TournamentTeamsPage() {
             (!branchId || Number(t.branch_id) === Number(branchId))
     );
     const teamOptions = teams;
+
+    useEffect(() => {
+        if (initialTournamentId) onInitialTournamentApplied?.();
+    }, [initialTournamentId, onInitialTournamentApplied]);
 
     // Branch admin sees the whole academy, but only manages their own branch's registrations
     const isMine = (r) => isBranchAdmin && Number(r.branch_id) === Number(me.branchId);
@@ -159,9 +167,11 @@ export default function TournamentTeamsPage() {
                     <div className="bg-white rounded-4 shadow-sm p-4 mb-4">
                         <div className="d-flex justify-content-between align-items-center gap-3">
                             <div>
-                                <Link href="tournament-management" className="btn btn-sm btn-outline-secondary mb-3">
-                                <ArrowLeft size={16} className="me-2"/> Back to match management
-                                </Link>
+                                {!embeddedInTournamentManagement && (
+                                    <Link href="tournament-management" className="btn btn-sm btn-outline-secondary mb-3">
+                                        <ArrowLeft size={16} className="me-2"/> Back to match management
+                                    </Link>
+                                )}
                                 <h3 className="mb-0"><Trophy /> Tournament Teams</h3>
                                 <p className="text-muted mb-0">
                                     {isSuper && "Team registrations across all academies."}

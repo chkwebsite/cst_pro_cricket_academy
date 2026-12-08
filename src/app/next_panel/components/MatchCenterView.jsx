@@ -21,8 +21,11 @@ import {
     Users,
 } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useUser } from "./UserContext";
+import useCurrentUser, { ROLES } from "../teams/useCurrentUser";
+import useOrgOptions from "../teams/useOrgOptions";
+import OrganizationScopeFilters from "./OrganizationScopeFilters";
 import {
     DISMISSAL_TYPES,
     INNINGS_STATUS_BADGE,
@@ -84,14 +87,21 @@ const getEffectiveStatus = (m) => {
     return raw || "Scheduled";
 };
 
-export default function MatchCenterView({ initialMatchId = null }) {
+export default function MatchCenterView({
+    initialMatchId = null,
+    embeddedInMatchManagement = false,
+}) {
     const { user } = useUser();
+    const me = useCurrentUser();
+    const { academies, branches, error: orgError } = useOrgOptions(me);
     const userRole = String(user?.role || user?.user_type || user?.role_name || "").toLowerCase();
     const isSuperAdmin = Boolean(user?.isSuperAdmin || userRole === "super_admin" || userRole === "super admin");
     const isAcademyAdmin = Boolean(user?.isAcademyAdmin || userRole === "academy_admin" || userRole === "academy admin");
     const canEditCompletedInnings = isSuperAdmin || isAcademyAdmin;
 
     const [matches, setMatches] = useState([]);
+    const [academyId, setAcademyId] = useState("");
+    const [branchId, setBranchId] = useState("");
     const [selectedType, setSelectedType] = useState("Match"); // "Match" | "Tournament"
     const [tournaments, setTournaments] = useState([]);
     const [tournamentsLoading, setTournamentsLoading] = useState(false);
@@ -120,9 +130,32 @@ export default function MatchCenterView({ initialMatchId = null }) {
     const [showBowlerModal, setShowBowlerModal] = useState(false);
     const [editingBowler, setEditingBowler] = useState(null);
 
-    const fetchMatchesList = async () => {
+    const effectiveAcademyId = me.role === ROLES.SUPER ? academyId : (me.academyId ?? "");
+    const effectiveBranchId = me.role === ROLES.BRANCH ? (me.branchId ?? "") : branchId;
+
+    const clearSelectedMatch = () => {
+        setSelectedMatchId("");
+        setMatches([]);
+        setTournaments([]);
+        setSelectedTournamentId("");
+        setTournamentMatches([]);
+        setMatchDetails(null);
+        setInningsList([]);
+        setActiveInningsId("");
+        setBattingScores([]);
+        setBowlingScores([]);
+        setMatchPlayers([]);
+        setError("");
+        setNotice("");
+    };
+
+    const fetchMatchesList = useCallback(async () => {
         try {
-            const res = await fetch("/api/matches");
+            const params = new URLSearchParams();
+            if (effectiveAcademyId) params.set("academy_id", effectiveAcademyId);
+            if (effectiveBranchId) params.set("branch_id", effectiveBranchId);
+            const query = params.toString();
+            const res = await fetch(`/api/matches${query ? `?${query}` : ""}`);
             const json = await res.json();
             if (res.ok && json.success) {
                 setMatches(json.data || []);
@@ -132,12 +165,16 @@ export default function MatchCenterView({ initialMatchId = null }) {
             /* ignore */
         }
         return [];
-    };
+    }, [effectiveAcademyId, effectiveBranchId]);
 
-    const fetchTournamentsList = async () => {
+    const fetchTournamentsList = useCallback(async () => {
         try {
             setTournamentsLoading(true);
-            const res = await fetch("/api/tournaments");
+            const params = new URLSearchParams();
+            if (effectiveAcademyId) params.set("academy_id", effectiveAcademyId);
+            if (effectiveBranchId) params.set("branch_id", effectiveBranchId);
+            const query = params.toString();
+            const res = await fetch(`/api/tournaments${query ? `?${query}` : ""}`);
             const json = await res.json();
             if (res.ok && json.success) {
                 setTournaments(json.data || []);
@@ -147,19 +184,21 @@ export default function MatchCenterView({ initialMatchId = null }) {
         } finally {
             setTournamentsLoading(false);
         }
-    };
+    }, [effectiveAcademyId, effectiveBranchId]);
 
-    // Initial fetch of matches & tournaments
     useEffect(() => {
-        (async () => {
-            const mList = await fetchMatchesList();
-            await fetchTournamentsList();
-            if (!initialMatchId && !selectedMatchId && mList.length > 0) {
-                const reg = mList.find((m) => !m.tournament_id) || mList[0];
-                if (reg) setSelectedMatchId(String(reg.id));
-            }
-        })();
-    }, []);
+        fetchMatchesList();
+    }, [fetchMatchesList]);
+
+    useEffect(() => {
+        fetchTournamentsList();
+    }, [fetchTournamentsList]);
+
+    useEffect(() => {
+        if (initialMatchId || selectedMatchId || matches.length === 0) return;
+        const reg = matches.find((match) => !match.tournament_id) || matches[0];
+        if (reg) setSelectedMatchId(String(reg.id));
+    }, [initialMatchId, selectedMatchId, matches]);
 
     // Filter tournaments whose score is NOT completed (exclude fully completed ones)
     const pendingTournaments = useMemo(() => {
@@ -602,9 +641,11 @@ export default function MatchCenterView({ initialMatchId = null }) {
                     <div className="bg-white rounded-4 shadow-sm p-4 mb-2">
                         <div className="d-flex flex-wrap justify-content-between align-items-center gap-3">
                             <div>
-                                <Link href="/next_panel/match-management" className="btn btn-sm btn-outline-secondary mb-3">
-                                    <ArrowLeft size={16} className="me-2" /> Back to Match Management
-                                </Link>
+                                {!embeddedInMatchManagement && (
+                                    <Link href="/next_panel/match-management" className="btn btn-sm btn-outline-secondary mb-3">
+                                        <ArrowLeft size={16} className="me-2" /> Back to Match Management
+                                    </Link>
+                                )}
                                 <h3 className="mb-1 d-flex align-items-center gap-2">
                                     <Trophy className="text-primary" /> Match Scorecard Center
                                 </h3>
@@ -613,7 +654,23 @@ export default function MatchCenterView({ initialMatchId = null }) {
                                 </p>
                             </div>
                             {/* Dropdown Selection Controls */}
-                            <div className="d-flex flex-wrap align-items-end gap-2 bg-light p-2 rounded-3 border">
+                            <div className="d-flex flex-wrap align-items-end gap-2 bg-light p-3 rounded-3 border">
+                                                <OrganizationScopeFilters
+                                                    me={me}
+                                                    academies={academies}
+                                                    branches={branches}
+                                                    academyId={academyId}
+                                                    branchId={branchId}
+                                                    onAcademyChange={(value) => {
+                                                        setAcademyId(value);
+                                                        setBranchId("");
+                                                        clearSelectedMatch();
+                                                    }}
+                                                    onBranchChange={(value) => {
+                                                        setBranchId(value);
+                                                        clearSelectedMatch();
+                                                    }}
+                                                />
                                 {/* 1. Category / Type Dropdown */}
                                 <div>
                                     <label className="form-label small text-muted mb-1 fw-semibold d-block">
@@ -748,9 +805,9 @@ export default function MatchCenterView({ initialMatchId = null }) {
                     </div>
                 </div>
 
-                {error && (
+                {(error || orgError) && (
                     <div className="col-12">
-                        <div className="alert alert-danger mb-0">{error}</div>
+                        <div className="alert alert-danger mb-0">{error || orgError}</div>
                     </div>
                 )}
                 {notice && (
@@ -820,7 +877,7 @@ export default function MatchCenterView({ initialMatchId = null }) {
                     </div>
                 )}
 
-                {/* Minimum 9 Players Per Team Gate */}
+                {/* Minimum Squad Size Per Team Gate */}
                 {matchDetails && !loading && (
                     <div className="col-12">
                         <div

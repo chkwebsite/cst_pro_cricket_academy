@@ -15,7 +15,6 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import GalleryNavigationTabs from "../components/GalleryNavigationTabs";
 import Pagination from "../components/Pagination";
 
 export default function GalleryImagesPage() {
@@ -156,10 +155,6 @@ export default function GalleryImagesPage() {
                 </div>
 
                 {/* Navigation Tabs */}
-                <div className="col-12">
-                    <GalleryNavigationTabs imageCount={images.length} />
-                </div>
-
                 {/* Filters */}
                 <div className="col-12">
                     <div className="bg-white rounded-4 shadow-sm p-3 mb-4">

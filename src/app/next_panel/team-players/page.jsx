@@ -7,10 +7,15 @@ import useCurrentUser, { ROLES } from "../teams/useCurrentUser";
 import useOrgOptions, { inAcademy } from "../teams/useOrgOptions";
 import { PLAYER_ROLES } from "./TeamPlayerForm";
 import useTeamOptions from "./useTeamOptions";
+import OrganizationScopeFilters from "../components/OrganizationScopeFilters";
 
 const fmtDate = (v) => (v ? String(v).slice(0, 10) : "—");
 
-export default function TeamPlayersPage() {
+export default function TeamPlayersPage({
+    embeddedInMatchManagement = false,
+    initialFilters = null,
+    onInitialFiltersApplied,
+} = {}) {
     const me = useCurrentUser();
     const { branches, academies, error: orgError } = useOrgOptions(me);
     const { teams, error: teamError } = useTeamOptions(me);
@@ -28,12 +33,16 @@ export default function TeamPlayersPage() {
 
     // Filters. team/jersey/role/status/academy/branch are server-side; name is client-side
     const [search, setSearch] = useState("");
-    const [teamId, setTeamId] = useState("");
+    const [teamId, setTeamId] = useState(() => String(initialFilters?.teamId || ""));
     const [jerseyNo, setJerseyNo] = useState("");
     const [playerRole, setPlayerRole] = useState("");
     const [status, setStatus] = useState("");
     const [academyId, setAcademyId] = useState(""); // super admin only
     const [branchId, setBranchId] = useState("");
+
+    useEffect(() => {
+        if (initialFilters) onInitialFiltersApplied?.();
+    }, [initialFilters, onInitialFiltersApplied]);
 
     const effectiveAcademyId = isSuper ? academyId : me.academyId ?? "";
     const branchOptions = branches.filter((b) => !effectiveAcademyId || inAcademy(b, effectiveAcademyId));
@@ -97,15 +106,15 @@ export default function TeamPlayersPage() {
         };
     }, [me.ready, blocked, effectiveAcademyId, branchId, teamId, jerseyNo, playerRole, status]);
 
-    const handleAcademyChange = (e) => {
-        setAcademyId(e.target.value);
+    const handleAcademyChange = (value) => {
+        setAcademyId(value);
         setBranchId("");
         setTeamId("");
         setPage(1);
     };
 
-    const handleBranchChange = (e) => {
-        setBranchId(e.target.value);
+    const handleBranchChange = (value) => {
+        setBranchId(value);
         setTeamId("");
         setPage(1);
     };
@@ -137,7 +146,7 @@ export default function TeamPlayersPage() {
         }
     };
 
-    // A row is either an academy user or an outside player
+    // A row is an academy user, an outside player, or an external team player.
     const info = (r) =>
         r.user_id
             ? {
@@ -146,6 +155,14 @@ export default function TeamPlayersPage() {
                   email: r.player_email,
                   phone: r.player_phone,
                   type: "Academy",
+              }
+            : r.external_team_player_id
+            ? {
+                  name: r.external_team_player_name || `External player #${r.external_team_player_id}`,
+                  image: null,
+                  email: r.external_team_player_email,
+                  phone: r.external_team_player_mobile,
+                  type: "External Team",
               }
             : {
                   name: r.outside_player_name || `Outside #${r.outside_player_id}`,
@@ -170,9 +187,11 @@ export default function TeamPlayersPage() {
                     <div className="bg-white rounded-4 shadow-sm p-4 mb-4">
                         <div className="d-flex justify-content-between align-items-center gap-3">
                             <div>
-                                <Link href="match-management" className="btn btn-sm btn-outline-secondary mb-3">
-                                <ArrowLeft size={16} className="me-2"/> Back to match management
-                                </Link>
+                                {!embeddedInMatchManagement && (
+                                    <Link href="match-management" className="btn btn-sm btn-outline-secondary mb-3">
+                                        <ArrowLeft size={16} className="me-2"/> Back to match management
+                                    </Link>
+                                )}
                                 <h3 className="mb-0"><Users /> Team Players</h3>
                                 <p className="text-muted mb-0">
                                     {isSuper && "Players of every team across all academies."}
@@ -200,7 +219,7 @@ export default function TeamPlayersPage() {
                     <>
                         {/* Filters */}
                         <div className="col-sm-12">
-                            <div className="d-flex flex-wrap align-items-center gap-3">
+                            <div className="d-flex flex-wrap align-items-end gap-2 p-3 bg-white border rounded-4 shadow-sm">
                                 <div className="input-group" style={{ maxWidth: "230px" }}>
                                     <span className="input-group-text bg-white"><Search size={18} /></span>
                                     <input
@@ -215,31 +234,15 @@ export default function TeamPlayersPage() {
                                     />
                                 </div>
 
-                                {isSuper && (
-                                    <select
-                                        className="form-select"
-                                        value={academyId}
-                                        onChange={handleAcademyChange}
-                                        style={{ maxWidth: "190px" }}
-                                    >
-                                        <option value="">Choose Academy</option>
-                                        {academies.map((a) => (
-                                            <option key={a.id} value={a.id}>{a.academy_name}</option>
-                                        ))}
-                                    </select>
-                                )}
-
-                                <select
-                                    className="form-select"
-                                    value={branchId}
-                                    onChange={handleBranchChange}
-                                    style={{ maxWidth: "190px" }}
-                                >
-                                    <option value="">Choose Branch</option>
-                                    {branchOptions.map((b) => (
-                                        <option key={b.id} value={b.id}>{b.branch_name}</option>
-                                    ))}
-                                </select>
+                                <OrganizationScopeFilters
+                                    me={me}
+                                    academies={academies}
+                                    branches={branches}
+                                    academyId={academyId}
+                                    branchId={branchId}
+                                    onAcademyChange={handleAcademyChange}
+                                    onBranchChange={handleBranchChange}
+                                />
 
                                 <select
                                     className="form-select"
@@ -397,7 +400,7 @@ export default function TeamPlayersPage() {
                                                                     <div>
                                                                         {p.name}
                                                                         <span
-                                                                            className={`badge ms-2 ${p.type === "Academy" ? "bg-primary" : "bg-info text-dark"}`}
+                                                                            className={`badge ms-2 ${p.type === "Academy" ? "bg-primary" : p.type === "External Team" ? "bg-success" : "bg-info text-dark"}`}
                                                                         >
                                                                             {p.type}
                                                                         </span>

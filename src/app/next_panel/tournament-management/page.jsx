@@ -1,5 +1,6 @@
 import { Award, BarChart3, Layers, Shield, Swords, Trophy, Users } from "lucide-react";
 import ManagementHub from "../components/ManagementHub";
+import TournamentManagementTabs from "./TournamentManagementTabs";
 
 const sections = [
     {
@@ -50,11 +51,14 @@ const sections = [
 
 export default function TournamentManagementPage() {
     return (
-        <ManagementHub
-            title="Tournament Management System"
-            description="Complete cricket tournament lifecycle: teams, group allocations, fixtures, live team scores, standings, and match win lists."
-            activeHref="/next_panel/tournament-management"
-            sections={sections}
-        />
+        <>
+            <TournamentManagementTabs />
+            <ManagementHub
+                title="Tournament Management System"
+                description="Complete cricket tournament lifecycle: teams, group allocations, fixtures, live team scores, standings, and match win lists."
+                activeHref="/next_panel/tournament-management"
+                sections={sections}
+            />
+        </>
     );
 }

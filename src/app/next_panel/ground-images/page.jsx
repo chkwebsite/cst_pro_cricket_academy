@@ -6,12 +6,13 @@ import { useCallback, useEffect, useState } from "react";
 import { useUser } from "../components/UserContext";
 import { normalizeUploadUrl } from "@/app/components/lib/upload-path";
 
-export default function GroundImagesPage() {
+export default function GroundImagesPage({ initialGroundId = "" } = {}) {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
     const [images, setImages] = useState([]);
     const [grounds, setGrounds] = useState([]);
     const [groundId, setGroundId] = useState(() => {
+        if (initialGroundId) return String(initialGroundId);
         if (typeof window !== "undefined") {
             return new URLSearchParams(window.location.search).get("ground_id") || "";
         }

@@ -1,5 +1,6 @@
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
+import { Suspense } from "react";
 import TournamentTeamPlayerForm from "../TournamentTeamPlayerForm";
 import { resolveManagementNavigation } from "../../components/managementNavigation";
 
@@ -18,14 +19,16 @@ export default async function TournamentTeamPlayerNew({ searchParams }) {
                         <Link href={navigation.href} className="btn btn-sm btn-outline-secondary mb-3">
                             <ArrowLeft size={16} className="me-2" /> {navigation.label}
                         </Link>
-                        <h1 className="h4 mb-0">Create Tournament Player</h1>
-                        <p className="text-muted mb-0">Add a player to a tournament team. A fee record is created automatically.</p>
+                        <h1 className="h4 mb-0">Add Tournament Team Players</h1>
+                        <p className="text-muted mb-0">Choose a tournament team, then select one or more eligible players to add.</p>
                     </div>
                 </div>
 
                 <div className="col-12">
                     <div className="bg-white rounded-4 shadow-sm p-4">
-                        <TournamentTeamPlayerForm returnTo={navigation.href} />
+                        <Suspense fallback={<div className="text-center py-4">Loading...</div>}>
+                            <TournamentTeamPlayerForm returnTo={navigation.href} />
+                        </Suspense>
                     </div>
                 </div>
             </div>

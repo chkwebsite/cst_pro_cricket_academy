@@ -210,6 +210,7 @@ export default function Header({
         <div className="container">
           <div className="topbar__group">
             <a href={`tel:${phone.replace(/[^0-9+]/g, "")}`}>{phone}</a>
+            <a href="tel:+919971109868">+91 9971109868</a>
             <a href={`mailto:${email}`}>{email}</a>
           </div>
           <div className="topbar__group">

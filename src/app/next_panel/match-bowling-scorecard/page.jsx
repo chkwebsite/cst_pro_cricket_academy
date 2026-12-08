@@ -19,8 +19,13 @@ import {
     getPlayerDisplayName,
 } from "../components/cricketHelpers";
 import Pagination from "../components/Pagination";
+import useCurrentUser, { ROLES } from "../teams/useCurrentUser";
+import useOrgOptions from "../teams/useOrgOptions";
+import OrganizationScopeFilters from "../components/OrganizationScopeFilters";
 
-export default function MatchBowlingScorecardPage() {
+export default function MatchBowlingScorecardPage({ embeddedInMatchManagement = false } = {}) {
+    const me = useCurrentUser();
+    const { academies, branches, error: orgError } = useOrgOptions(me);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
     const [notice, setNotice] = useState(null);
@@ -32,22 +37,32 @@ export default function MatchBowlingScorecardPage() {
 
     // Filters
     const [search, setSearch] = useState("");
+    const [academyId, setAcademyId] = useState("");
+    const [branchId, setBranchId] = useState("");
     const [matchId, setMatchId] = useState("");
     const [inningsId, setInningsId] = useState("");
     const [reload, setReload] = useState(0);
+    const effectiveAcademyId = me.role === ROLES.SUPER ? academyId : (me.academyId ?? "");
+    const effectiveBranchId = me.role === ROLES.BRANCH ? (me.branchId ?? "") : branchId;
 
     // Fetch matches for dropdown
     useEffect(() => {
+        const controller = new AbortController();
         (async () => {
             try {
-                const res = await fetch("/api/matches");
+                const params = new URLSearchParams();
+                if (effectiveAcademyId) params.set("academy_id", effectiveAcademyId);
+                if (effectiveBranchId) params.set("branch_id", effectiveBranchId);
+                const query = params.toString();
+                const res = await fetch(`/api/matches${query ? `?${query}` : ""}`, { signal: controller.signal });
                 const json = await res.json();
                 if (res.ok && json.success) setMatches(json.data || []);
             } catch {
                 /* optional dropdown */
             }
         })();
-    }, []);
+        return () => controller.abort();
+    }, [effectiveAcademyId, effectiveBranchId]);
 
     // Fetch innings for dropdown when match is selected
     useEffect(() => {
@@ -76,6 +91,8 @@ export default function MatchBowlingScorecardPage() {
             setError(null);
             try {
                 const params = new URLSearchParams();
+                if (me.role === ROLES.SUPER && effectiveAcademyId) params.set("academy_id", effectiveAcademyId);
+                if (effectiveBranchId) params.set("branch_id", effectiveBranchId);
                 if (matchId) params.set("match_id", matchId);
                 if (inningsId) params.set("innings_id", inningsId);
 
@@ -99,7 +116,7 @@ export default function MatchBowlingScorecardPage() {
             clearTimeout(timer);
             controller.abort();
         };
-    }, [matchId, inningsId, reload]);
+    }, [me.role, effectiveAcademyId, effectiveBranchId, matchId, inningsId, reload]);
 
     // Client-side text filter
     const needle = search.trim().toLowerCase();
@@ -114,7 +131,7 @@ export default function MatchBowlingScorecardPage() {
 
     useEffect(() => {
         setPage(1);
-    }, [search, matchId, inningsId]);
+    }, [search, effectiveAcademyId, effectiveBranchId, matchId, inningsId]);
 
     const totalPages = Math.ceil(visibleBowling.length / PAGE_SIZE) || 1;
     const pagedBowling = visibleBowling.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
@@ -122,6 +139,8 @@ export default function MatchBowlingScorecardPage() {
     const handleClear = (e) => {
         e.preventDefault();
         setSearch("");
+        setAcademyId("");
+        setBranchId("");
         setMatchId("");
         setInningsId("");
     };
@@ -162,12 +181,14 @@ export default function MatchBowlingScorecardPage() {
                     <div className="bg-white rounded-4 shadow-sm p-4 mb-2">
                         <div className="d-flex flex-wrap justify-content-between align-items-center gap-3">
                             <div>
-                                <Link
-                                    href="/next_panel/match-management"
-                                    className="btn btn-sm btn-outline-secondary mb-3"
-                                >
-                                    <ArrowLeft size={16} className="me-2" /> Back to Match Management
-                                </Link>
+                                {!embeddedInMatchManagement && (
+                                    <Link
+                                        href="/next_panel/match-management"
+                                        className="btn btn-sm btn-outline-secondary mb-3"
+                                    >
+                                        <ArrowLeft size={16} className="me-2" /> Back to Match Management
+                                    </Link>
+                                )}
                                 <h3 className="mb-1 d-flex align-items-center gap-2">
                                     <Activity className="text-primary" /> Bowling Scorecard
                                 </h3>
@@ -227,7 +248,7 @@ export default function MatchBowlingScorecardPage() {
 
                 {/* Filters */}
                 <div className="col-12">
-                    <div className="d-flex flex-wrap align-items-center gap-3">
+                    <div className="d-flex flex-wrap align-items-end gap-2 p-3 bg-white border rounded-4 shadow-sm">
                         <div className="input-group" style={{ maxWidth: "260px" }}>
                             <span className="input-group-text bg-light border-end-0">
                                 <Search size={16} />
@@ -240,6 +261,25 @@ export default function MatchBowlingScorecardPage() {
                                 onChange={(e) => setSearch(e.target.value)}
                             />
                         </div>
+
+                        <OrganizationScopeFilters
+                            me={me}
+                            academies={academies}
+                            branches={branches}
+                            academyId={academyId}
+                            branchId={branchId}
+                            onAcademyChange={(value) => {
+                                setAcademyId(value);
+                                setBranchId("");
+                                setMatchId("");
+                                setInningsId("");
+                            }}
+                            onBranchChange={(value) => {
+                                setBranchId(value);
+                                setMatchId("");
+                                setInningsId("");
+                            }}
+                        />
 
                         <select
                             className="form-select"
@@ -295,6 +335,7 @@ export default function MatchBowlingScorecardPage() {
                 {/* Table */}
                 <div className="col-12">
                     {error && <div className="alert alert-danger">{error}</div>}
+                    {orgError && <div className="alert alert-danger">{orgError}</div>}
                     {notice && <div className="alert alert-success">{notice}</div>}
 
                     {loading ? (

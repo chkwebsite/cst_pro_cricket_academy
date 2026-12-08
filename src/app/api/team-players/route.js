@@ -24,6 +24,7 @@ export async function GET(request) {
         const team_id = searchParams.get("team_id");
         const user_id = searchParams.get("user_id");
         const outside_player_id = searchParams.get("outside_player_id");
+        const external_team_player_id = searchParams.get("external_team_player_id");
         const jersey_no = searchParams.get("jersey_no");
         const player_role = searchParams.get("player_role");
         const status = searchParams.get("status");
@@ -37,6 +38,7 @@ export async function GET(request) {
 
                 t.team_name,
                 t.team_code,
+                t.team_type,
                 t.academy_id,
                 a.academy_name,
                 t.branch_id,
@@ -63,6 +65,12 @@ export async function GET(request) {
                 op.email AS outside_player_email,
                 op.profile_image AS outside_profile_image,
 
+                tp.external_team_player_id,
+                etp.player_name AS external_team_player_name,
+                etp.mobile AS external_team_player_mobile,
+                etp.email AS external_team_player_email,
+                etp.jersey_number AS external_team_player_jersey_number,
+
                 tp.jersey_no,
                 tp.player_role,
                 tp.joined_date,
@@ -88,6 +96,9 @@ export async function GET(request) {
 
             LEFT JOIN cst_outside_players op
                 ON op.id = tp.outside_player_id
+
+            LEFT JOIN cst_external_team_players etp
+                ON etp.id = tp.external_team_player_id
 
             WHERE tp.is_deleted = 0
             AND t.is_deleted = 0
@@ -169,6 +180,11 @@ export async function GET(request) {
             params.push(Number(outside_player_id));
         }
 
+        if (external_team_player_id !== null && external_team_player_id !== "") {
+            sql += ` AND tp.external_team_player_id = ?`;
+            params.push(Number(external_team_player_id));
+        }
+
         if (jersey_no !== null && jersey_no !== "") {
             sql += ` AND tp.jersey_no = ?`;
             params.push(Number(jersey_no));
@@ -231,6 +247,7 @@ export async function POST(request) {
             team_id,
             user_id,
             outside_player_id,
+            external_team_player_id,
             jersey_no,
             player_role,
             joined_date,
@@ -245,11 +262,10 @@ export async function POST(request) {
 
         const hasUser = user_id !== null && user_id !== undefined && user_id !== "";
         const hasOutsidePlayer = outside_player_id !== null && outside_player_id !== undefined && outside_player_id !== "";
+        const hasExternalTeamPlayer = external_team_player_id !== null && external_team_player_id !== undefined && external_team_player_id !== "";
 
-        if (!hasUser && !hasOutsidePlayer) {
+        if ([hasUser, hasOutsidePlayer, hasExternalTeamPlayer].filter(Boolean).length !== 1) {
             errors.player_id = "Please choose a player.";
-        } else if (hasUser && hasOutsidePlayer) {
-            errors.player_id = "Only one of user or outside player can be selected.";
         }
 
         if (joined_date && left_date && left_date < joined_date) {
@@ -270,7 +286,7 @@ export async function POST(request) {
         // Validate Team & Authorization
         const [teamRows] = await connection.query(
             `
-            SELECT id, academy_id, branch_id, team_name
+            SELECT id, academy_id, branch_id, team_name, team_type
             FROM cst_teams
             WHERE id = ? AND is_deleted = 0
             LIMIT 1
@@ -344,6 +360,29 @@ export async function POST(request) {
             }
         }
 
+        if (hasExternalTeamPlayer) {
+            if (teamRows[0].team_type !== "External") {
+                return NextResponse.json(
+                    { success: false, message: "External team players can only be assigned to an External team." },
+                    { status: 400 }
+                );
+            }
+
+            const [externalRows] = await connection.query(
+                `SELECT id
+                 FROM cst_external_team_players
+                 WHERE id = ? AND team_id = ? AND status = 1
+                 LIMIT 1`,
+                [Number(external_team_player_id), Number(team_id)]
+            );
+            if (externalRows.length === 0) {
+                return NextResponse.json(
+                    { success: false, message: "Active external team player not found for this team." },
+                    { status: 404 }
+                );
+            }
+        }
+
         const allowedRoles = [
             "Player",
             "Captain",
@@ -382,9 +421,12 @@ export async function POST(request) {
         if (hasUser) {
             duplicateSql += ` AND user_id = ?`;
             duplicateParams.push(Number(user_id));
-        } else {
+        } else if (hasOutsidePlayer) {
             duplicateSql += ` AND outside_player_id = ?`;
             duplicateParams.push(Number(outside_player_id));
+        } else {
+            duplicateSql += ` AND external_team_player_id = ?`;
+            duplicateParams.push(Number(external_team_player_id));
         }
 
         duplicateSql += ` LIMIT 1`;
@@ -410,18 +452,20 @@ export async function POST(request) {
                 team_id,
                 user_id,
                 outside_player_id,
+                external_team_player_id,
                 jersey_no,
                 player_role,
                 joined_date,
                 left_date,
                 status
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             `,
             [
                 Number(team_id),
                 hasUser ? Number(user_id) : null,
                 hasOutsidePlayer ? Number(outside_player_id) : null,
+                hasExternalTeamPlayer ? Number(external_team_player_id) : null,
                 jersey_no !== null && jersey_no !== undefined && jersey_no !== "" ? Number(jersey_no) : null,
                 finalRole,
                 joined_date || null,

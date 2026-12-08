@@ -1,0 +1,426 @@
+.workspace {
+    border-color: #dce4ec !important;
+    box-shadow: 0 14px 36px rgba(15, 23, 42, 0.08) !important;
+}
+
+.header {
+    background: linear-gradient(120deg, #ffffff 0%, #f7faff 100%);
+}
+
+.stepNav {
+    background: #f7f9fc !important;
+}
+
+.stepper {
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 0.2rem;
+}
+
+.stepperSix {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 0.2rem;
+}
+
+.stepperSeven {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 0.2rem;
+}
+
+.stepperFour {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.2rem;
+}
+
+.stepItem {
+    position: relative;
+    min-width: 0;
+}
+
+.stepItem::after {
+    position: absolute;
+    z-index: 0;
+    top: 1.2rem;
+    right: calc(-50% + 1.2rem);
+    left: calc(50% + 1.2rem);
+    height: 2px;
+    background: #d7e0e9;
+    content: "";
+}
+
+.stepItem:last-child::after {
+    display: none;
+}
+
+.stepReached::after {
+    background: #8db9f4;
+}
+
+.stepButton {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    min-height: 5rem;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 0.4rem;
+    padding: 0.05rem 0.2rem 0.6rem;
+    border: 0;
+    border-radius: 0.75rem;
+    background: transparent;
+    color: #64748b;
+    transition: color 160ms ease, background-color 160ms ease;
+}
+
+.stepButton:hover {
+    background: #edf3fa;
+    color: #0b5ed7;
+}
+
+.stepButton:focus-visible {
+    outline: 3px solid rgba(13, 110, 253, 0.28);
+    outline-offset: 2px;
+}
+
+.stepButtonActive {
+    color: #0b5ed7;
+}
+
+.stepNumber {
+    display: grid;
+    width: 2.45rem;
+    height: 2.45rem;
+    flex: 0 0 2.45rem;
+    place-items: center;
+    border: 1px solid #cbd5e1;
+    border-radius: 50%;
+    background: #ffffff;
+    color: #475569;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
+    font-size: 0.75rem;
+    font-weight: 700;
+    transition: color 160ms ease, background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.stepButtonActive .stepNumber {
+    border-color: #0d6efd;
+    background: #0d6efd;
+    color: #ffffff;
+    box-shadow: 0 0 0 4px rgba(13, 110, 253, 0.12);
+}
+
+.stepLabel {
+    display: flex;
+    min-height: 2.1em;
+    max-width: 9rem;
+    align-items: center;
+    justify-content: center;
+    gap: 0.3rem;
+    color: inherit;
+    font-size: 0.72rem;
+    font-weight: 600;
+    line-height: 1.25;
+    text-align: center;
+}
+
+.stepLabel svg {
+    flex: 0 0 auto;
+}
+
+.progressSummary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-top: 0.5rem;
+    color: #64748b;
+    font-size: 0.75rem;
+}
+
+.progressSummary strong {
+    color: #334155;
+    font-weight: 600;
+}
+
+.progressTrack {
+    height: 3px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: #e2e8f0;
+}
+
+.progressFill {
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, #0d6efd 0%, #4f9cf9 100%);
+    transition: width 180ms ease;
+}
+
+.panel {
+    min-width: 0;
+}
+
+.mobileTabs {
+    display: none;
+}
+
+.mobileTabToggle {
+    position: fixed;
+    z-index: 1040;
+    top: 50%;
+    right: 0.65rem;
+    display: flex;
+    min-width: 3.25rem;
+    min-height: 3.7rem;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.2rem;
+    padding: 0.4rem;
+    transform: translateY(-50%);
+    border: 1px solid #0b5ed7;
+    border-radius: 1rem;
+    background: #0d6efd;
+    color: #ffffff;
+    box-shadow: 0 8px 24px rgba(13, 110, 253, 0.28);
+    cursor: pointer;
+    font-size: 0.65rem;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.mobileTabToggle:hover {
+    border-color: #084298;
+    background: #0b5ed7;
+}
+
+.mobileTabToggle span {
+    font-size: 0.6rem;
+}
+
+.mobileTabToggle:focus-visible,
+.mobileTabMenuClose:focus-visible,
+.mobileTabItem:focus-visible {
+    outline: 3px solid rgba(13, 110, 253, 0.35);
+    outline-offset: 2px;
+}
+
+.mobileTabMenu {
+    position: fixed;
+    z-index: 1040;
+    top: 50%;
+    right: 4.25rem;
+    width: min(17rem, calc(100vw - 5.15rem));
+    max-height: min(68vh, 34rem);
+    overflow-y: auto;
+    transform: translateY(-50%);
+    border: 1px solid #dce4ec;
+    border-radius: 1rem;
+    background: #ffffff;
+    box-shadow: 0 16px 40px rgba(15, 23, 42, 0.2);
+}
+
+.mobileTabMenuHeader {
+    position: sticky;
+    z-index: 1;
+    top: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.8rem 0.9rem;
+    border-bottom: 1px solid #e6ebf0;
+    background: #ffffff;
+}
+
+.mobileTabMenuHeader strong,
+.mobileTabMenuEyebrow {
+    display: block;
+}
+
+.mobileTabMenuHeader strong {
+    color: #1e293b;
+    font-size: 0.9rem;
+}
+
+.mobileTabMenuEyebrow {
+    margin-bottom: 0.15rem;
+    color: #64748b;
+    font-size: 0.65rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.mobileTabMenuClose {
+    display: grid;
+    width: 2rem;
+    height: 2rem;
+    flex: 0 0 2rem;
+    place-items: center;
+    border: 0;
+    border-radius: 0.5rem;
+    background: #f1f5f9;
+    color: #475569;
+}
+
+.mobileTabList {
+    display: grid;
+    gap: 0.25rem;
+    padding: 0.5rem;
+}
+
+.mobileTabItem {
+    display: flex;
+    min-height: 2.8rem;
+    align-items: center;
+    gap: 0.7rem;
+    padding: 0.45rem 0.6rem;
+    border: 1px solid transparent;
+    border-radius: 0.7rem;
+    background: #ffffff;
+    color: #475569;
+    font: inherit;
+    text-align: left;
+    text-decoration: none;
+}
+
+.mobileTabItem:hover {
+    background: #f1f6fc;
+    color: #0b5ed7;
+}
+
+.mobileTabItemActive {
+    border-color: #cfe2ff;
+    background: #eff6ff;
+    color: #0b5ed7;
+    font-weight: 700;
+}
+
+.mobileTabNumber {
+    display: grid;
+    width: 1.8rem;
+    height: 1.8rem;
+    flex: 0 0 1.8rem;
+    place-items: center;
+    border: 1px solid #d7e0e9;
+    border-radius: 50%;
+    background: #ffffff;
+    color: #64748b;
+    font-size: 0.65rem;
+    font-weight: 700;
+}
+
+.mobileTabItemActive .mobileTabNumber {
+    border-color: #0d6efd;
+    background: #0d6efd;
+    color: #ffffff;
+}
+
+.mobileTabLabel {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.8rem;
+}
+
+.mobileTabLabel svg {
+    flex: 0 0 auto;
+}
+
+.panel :global(.table td .btn) {
+    padding: 0.2625rem 0.525rem;
+}
+
+.panel :global(.table td .btn.btn-sm) {
+    padding: 0.175rem 0.35rem;
+}
+
+@media (max-width: 1199.98px) {
+    .stepper {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 0.4rem 0.25rem;
+    }
+
+    .stepperSix {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0.4rem 0.25rem;
+    }
+
+    .stepperSeven {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 0.4rem 0.25rem;
+    }
+
+    .stepperFour {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 0.4rem 0.25rem;
+    }
+
+    .stepItem::after {
+        display: none;
+    }
+}
+
+@media (max-width: 767.98px) {
+    .desktopStepNav {
+        display: none !important;
+    }
+
+    .mobileTabs {
+        display: block;
+    }
+
+    .stepper {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.25rem;
+    }
+
+    .stepperSix {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.25rem;
+    }
+
+    .stepperSeven {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.25rem;
+    }
+
+    .stepperFour {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.25rem;
+    }
+
+    .stepButton {
+        min-height: 4.5rem;
+        flex-direction: row;
+        justify-content: flex-start;
+        gap: 0.65rem;
+        padding: 0.45rem;
+        text-align: left;
+    }
+
+    .stepNumber {
+        width: 2.2rem;
+        height: 2.2rem;
+        flex-basis: 2.2rem;
+    }
+
+    .stepLabel {
+        min-height: 0;
+        justify-content: flex-start;
+        font-size: 0.75rem;
+        text-align: left;
+    }
+
+    .progressSummary {
+        font-size: 0.7rem;
+    }
+}

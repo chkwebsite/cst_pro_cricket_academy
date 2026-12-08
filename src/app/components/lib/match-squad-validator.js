@@ -2,12 +2,12 @@
  * Match Squad & Score Validation Helper
  *
  * Enforces the cricket scoring prerequisite that BOTH Team A and Team B must
- * have at least MIN_MATCH_PLAYERS_PER_TEAM (9) active players before any
+ * have at least MIN_MATCH_PLAYERS_PER_TEAM (11) active players before any
  * innings, batting scorecard, bowling scorecard, Match Scorecard Center update,
  * or tournament Quick Score / score result can be added or updated.
  */
 
-export const MIN_MATCH_PLAYERS_PER_TEAM = 9;
+export const MIN_MATCH_PLAYERS_PER_TEAM = 11;
 export const MAX_PLAYING_11_PER_TEAM = 11;
 
 /**

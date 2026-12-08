@@ -1,14 +1,19 @@
 "use client";
 
-import { ArrowLeft, Edit, Lock, Plus, Search, SearchSlash, Trash2, Users, Building2, GitBranch } from "lucide-react";
+import { ArrowLeft, Edit, Lock, Plus, Search, SearchSlash, Swords, Trash2, UserPlus, Users } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { TEAM_TYPES } from "./TeamForm";
 import useCurrentUser, { ROLES } from "./useCurrentUser";
-import useOrgOptions, { inAcademy } from "./useOrgOptions";
+import useOrgOptions from "./useOrgOptions";
 import Pagination from "../components/Pagination";
+import OrganizationScopeFilters from "../components/OrganizationScopeFilters";
 
-export default function TeamsPage() {
+export default function TeamsPage({
+    onOpenMatchesForTeam,
+    onOpenTeamPlayersForTeam,
+    embeddedInMatchManagement = false,
+} = {}) {
     const me = useCurrentUser();
     const { academies, branches, error: orgError } = useOrgOptions(me);
 
@@ -39,8 +44,6 @@ export default function TeamsPage() {
     const effectiveAcademyId = isSuper ? academyId : (me.academyId ?? "");
     // Branch admin: always their own branch. Others: chosen branch filter.
     const effectiveBranchId = isBranchAdmin ? (me.branchId ?? "") : branchId;
-
-    const branchOptions = branches.filter((b) => !effectiveAcademyId || inAcademy(b, effectiveAcademyId));
 
     // Can manage permissions
     const canManage = (t) => {
@@ -96,8 +99,8 @@ export default function TeamsPage() {
         };
     }, [me.ready, blocked, effectiveAcademyId, effectiveBranchId, teamName, teamCode, teamType, category, ageGroup, status]);
 
-    const handleAcademyChange = (e) => {
-        setAcademyId(e.target.value);
+    const handleAcademyChange = (value) => {
+        setAcademyId(value);
         setBranchId(""); // branch list depends on the academy
     };
 
@@ -139,9 +142,11 @@ export default function TeamsPage() {
                     <div className="bg-white rounded-4 shadow-sm p-4 mb-4">
                         <div className="d-flex justify-content-between align-items-center gap-3">
                             <div>
-                                <Link href="/next_panel/match-management" className="btn btn-sm btn-outline-secondary mb-3">
-                                    <ArrowLeft size={16} className="me-2"/> Back to match management
-                                </Link>
+                                {!embeddedInMatchManagement && (
+                                    <Link href="/next_panel/match-management" className="btn btn-sm btn-outline-secondary mb-3">
+                                        <ArrowLeft size={16} className="me-2"/> Back to match management
+                                    </Link>
+                                )}
                                 <h3 className="mb-0"><Users /> Teams</h3>
                                 <p className="text-muted mb-0">
                                     {isSuper && "All teams across every academy and branch."}
@@ -169,7 +174,7 @@ export default function TeamsPage() {
                     <>
                         {/* Filters */}
                         <div className="col-sm-12">
-                            <div className="d-flex flex-wrap align-items-center gap-3">
+                            <div className="d-flex flex-wrap align-items-end gap-2 p-3 bg-white border rounded-4 shadow-sm">
                                 <div className="input-group" style={{ maxWidth: "240px" }}>
                                     <span className="input-group-text bg-white"><Search size={18} /></span>
                                     <input
@@ -190,34 +195,15 @@ export default function TeamsPage() {
                                     onChange={(e) => setTeamCode(e.target.value)}
                                 />
 
-                                {isSuper && (
-                                    <select
-                                        className="form-select"
-                                        value={academyId}
-                                        onChange={handleAcademyChange}
-                                        style={{ maxWidth: "200px" }}
-                                    >
-                                        <option value="">All Academies</option>
-                                        {academies.map((a) => (
-                                            <option key={a.id} value={a.id}>{a.academy_name}</option>
-                                        ))}
-                                    </select>
-                                )}
-
-                                {(isSuper || isAcademyAdmin) && (
-                                    <select
-                                        className="form-select"
-                                        value={branchId}
-                                        onChange={(e) => setBranchId(e.target.value)}
-                                        style={{ maxWidth: "200px" }}
-                                        disabled={isSuper && !academyId}
-                                    >
-                                        <option value="">All Branches</option>
-                                        {branchOptions.map((b) => (
-                                            <option key={b.id} value={b.id}>{b.branch_name}</option>
-                                        ))}
-                                    </select>
-                                )}
+                                <OrganizationScopeFilters
+                                    me={me}
+                                    academies={academies}
+                                    branches={branches}
+                                    academyId={academyId}
+                                    branchId={branchId}
+                                    onAcademyChange={handleAcademyChange}
+                                    onBranchChange={setBranchId}
+                                />
 
                                 <select
                                     className="form-select"
@@ -328,6 +314,28 @@ export default function TeamsPage() {
                                                                     title="Only teams from your authorized academy/branch can be changed"
                                                                 >
                                                                     <Lock size={16} />
+                                                                </button>
+                                                            )}
+                                                            {onOpenMatchesForTeam && (
+                                                                <button
+                                                                    type="button"
+                                                                    className="btn btn-outline-primary"
+                                                                    onClick={() => onOpenMatchesForTeam({ id: item.id, name: item.team_name })}
+                                                                    title={`View matches for ${item.team_name}`}
+                                                                    aria-label={`View matches for ${item.team_name}`}
+                                                                >
+                                                                    <Swords size={16} />
+                                                                </button>
+                                                            )}
+                                                            {onOpenTeamPlayersForTeam && (
+                                                                <button
+                                                                    type="button"
+                                                                    className="btn btn-outline-success"
+                                                                    onClick={() => onOpenTeamPlayersForTeam({ id: item.id })}
+                                                                    title={`View players for ${item.team_name}`}
+                                                                    aria-label={`View players for ${item.team_name}`}
+                                                                >
+                                                                    <UserPlus size={16} />
                                                                 </button>
                                                             )}
                                                         </div>

@@ -8,7 +8,7 @@ const MANAGEMENT_PAGES = [
 
 export default function ManagementHub({ title, description, activeHref, sections }) {
     return (
-        <div className="container-fluid">
+        <div className="container-fluid d-none">
             <div className="bg-white rounded-3 shadow-sm p-4 mb-4">
                 <div className="d-flex flex-wrap justify-content-between align-items-center gap-3">
                     <div>

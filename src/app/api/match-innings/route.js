@@ -16,6 +16,7 @@ export async function GET(request) {
 
         const match_id = searchParams.get("match_id");
         const innings_status = searchParams.get("innings_status");
+        const team_id = searchParams.get("team_id");
 
         let sql = `
             SELECT
@@ -92,6 +93,18 @@ export async function GET(request) {
         if (match_id) {
             sql += " AND mi.match_id = ?";
             params.push(match_id);
+        }
+
+        if (team_id) {
+            const teamIdNumber = Number(team_id);
+            if (!Number.isInteger(teamIdNumber) || teamIdNumber <= 0) {
+                return NextResponse.json(
+                    { success: false, message: "team_id must be a positive integer." },
+                    { status: 400 }
+                );
+            }
+            sql += " AND (mi.batting_team_id = ? OR mi.bowling_team_id = ?)";
+            params.push(teamIdNumber, teamIdNumber);
         }
 
         if (innings_status) {
@@ -270,7 +283,7 @@ export async function POST(request) {
             );
         }
 
-        // Rule: Both teams must have minimum 9 match players before adding innings/score
+        // Rule: Both teams must meet the minimum match squad size before adding innings/score
         const squadCheck = await validateMatchSquadMinPlayers(connection, match_id, "Match innings");
         if (!squadCheck.allowed) {
             return NextResponse.json(

@@ -4,6 +4,9 @@ import { ArrowLeft, Edit, Search, SearchSlash, Trash2, UserPlus, Users } from "l
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import Pagination from "../components/Pagination";
+import useCurrentUser, { ROLES } from "../teams/useCurrentUser";
+import useOrgOptions from "../teams/useOrgOptions";
+import OrganizationScopeFilters from "../components/OrganizationScopeFilters";
 
 const formatDate = (value) => {
     if (!value) return "—";
@@ -13,15 +16,22 @@ const formatDate = (value) => {
 
 const playerName = (p) => {
     if (p.first_name || p.last_name) return `${p.first_name || ""} ${p.last_name || ""}`.trim();
+    if (p.external_team_player_name) return p.external_team_player_name;
     if (p.outside_player_id) return `Outside player #${p.outside_player_id}`;
     if (p.tournament_team_player_id) return `Tournament player #${p.tournament_team_player_id}`;
     return "—";
 };
 
 const playerSource = (p) =>
-    p.user_id ? "Registered" : p.outside_player_id ? "Outside" : p.tournament_team_player_id ? "Tournament" : "—";
+    p.user_id ? "Registered" : p.external_team_player_id ? "External team" : p.outside_player_id ? "Outside" : p.tournament_team_player_id ? "Tournament" : "—";
 
-export default function MatchPlayersPage() {
+export default function MatchPlayersPage({
+    initialFilters = null,
+    onInitialFiltersApplied,
+    embeddedInMatchManagement = false,
+} = {}) {
+    const me = useCurrentUser();
+    const { academies, branches, error: orgError } = useOrgOptions(me);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
     const [notice, setNotice] = useState(null);
@@ -32,24 +42,39 @@ export default function MatchPlayersPage() {
 
     // Filters (all supported server-side by GET /api/match-players)
     const [search, setSearch] = useState("");
-    const [matchId, setMatchId] = useState("");
-    const [teamId, setTeamId] = useState("");
+    const [academyId, setAcademyId] = useState("");
+    const [branchId, setBranchId] = useState("");
+    const [matchId, setMatchId] = useState(initialFilters?.matchId ? String(initialFilters.matchId) : "");
+    const [teamId, setTeamId] = useState(initialFilters?.teamId ? String(initialFilters.teamId) : "");
     const [selection, setSelection] = useState(""); // playing_11 | substitute | captain | vice_captain | wicket_keeper
     const [status, setStatus] = useState("");
     const [reload, setReload] = useState(0);
+    const [roleSavingId, setRoleSavingId] = useState(null);
+    const effectiveAcademyId = me.role === ROLES.SUPER ? academyId : (me.academyId ?? "");
+    const effectiveBranchId = me.role === ROLES.BRANCH ? (me.branchId ?? "") : branchId;
+
+    useEffect(() => {
+        if (initialFilters) onInitialFiltersApplied?.();
+    }, [initialFilters, onInitialFiltersApplied]);
 
     // Matches for the filter dropdown
     useEffect(() => {
+        const controller = new AbortController();
         (async () => {
             try {
-                const res = await fetch("/api/matches");
+                const params = new URLSearchParams();
+                if (effectiveAcademyId) params.set("academy_id", effectiveAcademyId);
+                if (effectiveBranchId) params.set("branch_id", effectiveBranchId);
+                const query = params.toString();
+                const res = await fetch(`/api/matches${query ? `?${query}` : ""}`, { signal: controller.signal });
                 const json = await res.json();
                 if (res.ok && json.success) setMatches(json.data || []);
             } catch {
                 /* filter dropdown is optional */
             }
         })();
-    }, []);
+        return () => controller.abort();
+    }, [effectiveAcademyId, effectiveBranchId]);
 
     const selectedMatch = matches.find((m) => String(m.id) === matchId);
 
@@ -60,6 +85,8 @@ export default function MatchPlayersPage() {
             setError(null);
             try {
                 const params = new URLSearchParams();
+                if (me.role === ROLES.SUPER && effectiveAcademyId) params.set("academy_id", effectiveAcademyId);
+                if (effectiveBranchId) params.set("branch_id", effectiveBranchId);
                 if (matchId) params.set("match_id", matchId);
                 if (teamId) params.set("team_id", teamId);
                 if (selection) params.set(selection, "1");
@@ -81,7 +108,7 @@ export default function MatchPlayersPage() {
             clearTimeout(timer);
             controller.abort();
         };
-    }, [matchId, teamId, selection, status, reload]);
+    }, [me.role, effectiveAcademyId, effectiveBranchId, matchId, teamId, selection, status, reload]);
 
     // The API has no text search, so name/team/match search is applied client-side
     const needle = search.trim().toLowerCase();
@@ -95,7 +122,7 @@ export default function MatchPlayersPage() {
 
     useEffect(() => {
         setPage(1);
-    }, [search, matchId, teamId, selection, status]);
+    }, [search, effectiveAcademyId, effectiveBranchId, matchId, teamId, selection, status]);
 
     const totalPages = Math.ceil(visible.length / PAGE_SIZE) || 1;
     const pagedItems = visible.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
@@ -103,6 +130,8 @@ export default function MatchPlayersPage() {
     const handleClear = (e) => {
         e.preventDefault();
         setSearch("");
+        setAcademyId("");
+        setBranchId("");
         setMatchId("");
         setTeamId("");
         setSelection("");
@@ -124,6 +153,39 @@ export default function MatchPlayersPage() {
         }
     };
 
+    const handleRoleToggle = async (item, role) => {
+        const next = {
+            captain: Boolean(item.captain),
+            vice_captain: Boolean(item.vice_captain),
+            wicket_keeper: Boolean(item.wicket_keeper),
+        };
+        next[role] = !next[role];
+        if (role === "captain" && next.captain) next.vice_captain = false;
+        if (role === "vice_captain" && next.vice_captain) next.captain = false;
+
+        setRoleSavingId(item.id);
+        setError(null);
+        setNotice(null);
+        try {
+            const res = await fetch(`/api/match-players/${item.id}`, {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(next),
+            });
+            const json = await res.json();
+            if (!res.ok || !json.success) throw new Error(json.message || "Unable to update player roles.");
+
+            setPlayers((current) => current.map((player) =>
+                Number(player.id) === Number(item.id) ? { ...player, ...next } : player
+            ));
+            setNotice(`${playerName(item)} roles updated.`);
+        } catch (err) {
+            setError(err.message);
+        } finally {
+            setRoleSavingId(null);
+        }
+    };
+
     const roles = (p) => {
         const list = [];
         if (p.captain) list.push(["C", "bg-warning text-dark", "Captain"]);
@@ -137,11 +199,13 @@ export default function MatchPlayersPage() {
             <div className="row g-3">
                 <div className="col-sm-12">
                     <div className="bg-white rounded-4 shadow-sm p-4 mb-4">
-                        <div className="d-flex justify-content-between align-items-center gap-3">
+                        <div className="d-flex flex-wrap justify-content-between align-items-center gap-3">
                             <div>
-                                <Link href="match-management" className="btn btn-sm btn-outline-secondary mb-3">
-                                <ArrowLeft size={16} className="me-2"/> Back to match management
-                                </Link>
+                                {!embeddedInMatchManagement && (
+                                    <Link href="match-management" className="btn btn-sm btn-outline-secondary mb-3">
+                                        <ArrowLeft size={16} className="me-2"/> Back to match management
+                                    </Link>
+                                )}
                                 <h3 className="mb-0"><Users /> Match Players</h3>
                                 <p className="text-muted mb-0">Pick the playing eleven, substitutes and roles for each match.</p>
                             </div>
@@ -156,7 +220,7 @@ export default function MatchPlayersPage() {
                 </div>
 
                 <div className="col-sm-12">
-                    <div className="d-flex flex-wrap align-items-center gap-3">
+                    <div className="d-flex flex-wrap align-items-end gap-2 p-3 bg-white border rounded-4 shadow-sm">
                         <div className="input-group" style={{ maxWidth: "280px" }}>
                             <span className="input-group-text bg-white"><Search size={18} /></span>
                             <input
@@ -167,6 +231,25 @@ export default function MatchPlayersPage() {
                                 onChange={(e) => setSearch(e.target.value)}
                             />
                         </div>
+
+                        <OrganizationScopeFilters
+                            me={me}
+                            academies={academies}
+                            branches={branches}
+                            academyId={academyId}
+                            branchId={branchId}
+                            onAcademyChange={(value) => {
+                                setAcademyId(value);
+                                setBranchId("");
+                                setMatchId("");
+                                setTeamId("");
+                            }}
+                            onBranchChange={(value) => {
+                                setBranchId(value);
+                                setMatchId("");
+                                setTeamId("");
+                            }}
+                        />
 
                         <select
                             className="form-select"
@@ -221,6 +304,7 @@ export default function MatchPlayersPage() {
 
                 <div className="col-sm-12">
                     {error && <div className="alert alert-danger">{error}</div>}
+                    {orgError && <div className="alert alert-danger">{orgError}</div>}
                     {notice && <div className="alert alert-success">{notice}</div>}
 
                     {loading ? (
@@ -287,6 +371,26 @@ export default function MatchPlayersPage() {
                                                         <span key={label} className={`badge ${cls}`} title={title}>{label}</span>
                                                     ))}
                                                     {roles(item).length === 0 && "—"}
+                                                </div>
+                                                <div className="btn-group btn-group-sm mt-2" role="group" aria-label={`Update roles for ${playerName(item)}`}>
+                                                    {[
+                                                        ["captain", "C", "Captain"],
+                                                        ["vice_captain", "VC", "Vice-captain"],
+                                                        ["wicket_keeper", "WK", "Wicket-keeper"],
+                                                    ].map(([role, label, title]) => (
+                                                        <button
+                                                            key={role}
+                                                            type="button"
+                                                            className={`btn ${item[role] ? "btn-primary" : "btn-outline-secondary"}`}
+                                                            aria-label={`${item[role] ? "Remove" : "Set"} ${title}`}
+                                                            aria-pressed={Boolean(item[role])}
+                                                            title={title}
+                                                            disabled={roleSavingId === item.id || !item.playing_11}
+                                                            onClick={() => handleRoleToggle(item, role)}
+                                                        >
+                                                            {roleSavingId === item.id ? "..." : label}
+                                                        </button>
+                                                    ))}
                                                 </div>
                                             </td>
                                             <td>

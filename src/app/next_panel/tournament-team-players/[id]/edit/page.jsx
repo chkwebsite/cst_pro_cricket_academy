@@ -1,5 +1,6 @@
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
+import { Suspense } from "react";
 import TournamentTeamPlayerForm from "../../TournamentTeamPlayerForm";
 
 export default async function TournamentTeamPlayerEdit({ params }) {
@@ -17,7 +18,9 @@ export default async function TournamentTeamPlayerEdit({ params }) {
                     </div>
                 </div>
                 <div className="col-sm-12">
-                    <TournamentTeamPlayerForm id={id} />
+                    <Suspense fallback={<div className="text-center py-4">Loading...</div>}>
+                        <TournamentTeamPlayerForm id={id} />
+                    </Suspense>
                 </div>
             </div>
         </div>

@@ -1,15 +1,21 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { ArrowLeft, BarChart3, Pencil, Plus, Search, Shield, Swords, Trash2, Users } from "lucide-react";
 import { useUser } from "../components/UserContext";
 import { BASE, STATUSES, STATUS_BADGE, formatDate, formatFee } from "./shared";
 import Pagination from "../components/Pagination";
 
 const EMPTY_FILTERS = { tournament_name: "", tournament_code: "", tournament_type: "", status: "" };
 
-export default function TournamentsPage() {
+export default function TournamentsPage({
+    embeddedInTournamentManagement = false,
+    onOpenTournamentTeams,
+    onOpenTeamPlayers,
+    onOpenTournamentMatches,
+    onOpenTournamentStandings,
+} = {}) {
     const { user } = useUser();
     const hasSessionUser = Boolean(user);
     const userRole = String(user?.user_type || "")
@@ -33,6 +39,49 @@ export default function TournamentsPage() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
     const [busyId, setBusyId] = useState(null);
+    const [teamMenu, setTeamMenu] = useState(null);
+    const teamMenuController = useRef(null);
+
+    useEffect(() => () => teamMenuController.current?.abort(), []);
+
+    const toggleTournamentTeamMenu = useCallback(async (tournament) => {
+        const tournamentId = String(tournament.id);
+        if (teamMenu?.tournamentId === tournamentId) {
+            teamMenuController.current?.abort();
+            teamMenuController.current = null;
+            setTeamMenu(null);
+            return;
+        }
+
+        teamMenuController.current?.abort();
+        const controller = new AbortController();
+        teamMenuController.current = controller;
+        setTeamMenu({ tournamentId, teams: [], loading: true, error: null });
+
+        try {
+            const res = await fetch(`/api/tournament-teams?tournament_id=${encodeURIComponent(tournamentId)}`, {
+                signal: controller.signal,
+            });
+            const json = await res.json().catch(() => ({}));
+            if (!res.ok || !json.success) {
+                throw new Error(json.message || "Failed to load registered tournament teams.");
+            }
+
+            const excludedStatuses = ["withdrawn", "disqualified"];
+            const teams = (json.data || []).filter(
+                (registration) => !excludedStatuses.includes(String(registration.status || "").toLowerCase())
+            );
+            setTeamMenu((current) => current?.tournamentId === tournamentId
+                ? { ...current, teams, loading: false }
+                : current);
+        } catch (err) {
+            if (err.name !== "AbortError") {
+                setTeamMenu((current) => current?.tournamentId === tournamentId
+                    ? { ...current, loading: false, error: err.message || "Failed to load registered tournament teams." }
+                    : current);
+            }
+        }
+    }, [teamMenu?.tournamentId]);
 
     const [filters, setFilters] = useState(EMPTY_FILTERS);
     // Filters are sent to the API after a short pause in typing.
@@ -140,9 +189,11 @@ export default function TournamentsPage() {
                 <div className="col-12">
                     <div className="bg-white rounded-4 shadow-sm p-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
                         <div>
-                            <Link href="tournament-management" className="btn btn-sm btn-outline-secondary mb-3">
-                                <ArrowLeft size={16} className="me-2"/> Back to match management
-                                </Link>
+                                {!embeddedInTournamentManagement && (
+                                    <Link href="tournament-management" className="btn btn-sm btn-outline-secondary mb-3">
+                                        <ArrowLeft size={16} className="me-2"/> Back to match management
+                                    </Link>
+                                )}
                             <h1 className="h4 mb-1">Tournaments</h1>
                             <p className="text-muted mb-0">Create tournaments and manage their dates, teams and fees.</p>
                         </div>
@@ -231,7 +282,7 @@ export default function TournamentsPage() {
                                 <thead>
                                     <tr>
                                         <th style={{ width: "50px" }}>#</th>
-                                        <th style={{ width: "110px" }}>Actions</th>
+                                        <th style={{ width: embeddedInTournamentManagement ? "250px" : "110px" }}>Actions</th>
                                         <th>Tournament</th>
                                         <th>Branch</th>
                                         <th>Format</th>
@@ -257,23 +308,106 @@ export default function TournamentsPage() {
                                             <tr key={row.id}>
                                                 <th>{(page - 1) * PAGE_SIZE + idx + 1}</th>
                                                 <td>
-                                                    <div className="d-inline-flex gap-2">
+                                                    <div className="d-inline-flex flex-wrap align-items-center gap-1">
                                                         <Link
                                                             href={`${BASE}/${row.id}/edit`}
-                                                            className="btn btn-sm btn-outline-primary"
+                                                            className="btn btn-sm btn-outline-primary p-1"
                                                             aria-label={`Edit ${row.tournament_name}`}
                                                         >
                                                             <Pencil size={14} />
                                                         </Link>
                                                         <button
                                                             type="button"
-                                                            className="btn btn-sm btn-outline-danger"
+                                                            className="btn btn-sm btn-outline-danger p-1"
                                                             disabled={busyId === row.id}
                                                             onClick={() => remove(row)}
                                                             aria-label={`Delete ${row.tournament_name}`}
                                                         >
                                                             <Trash2 size={14} />
                                                         </button>
+                                                        {embeddedInTournamentManagement && (
+                                                            <>
+                                                                <button
+                                                                    type="button"
+                                                                    className="btn btn-sm btn-outline-secondary p-1"
+                                                                    onClick={() => onOpenTournamentTeams?.(row)}
+                                                                    aria-label={`View teams for ${row.tournament_name}`}
+                                                                    title="Tournament Teams"
+                                                                >
+                                                                    <Shield size={14} />
+                                                                </button>
+                                                                <div className="position-relative">
+                                                                    <button
+                                                                        type="button"
+                                                                        className={`btn btn-sm ${teamMenu?.tournamentId === String(row.id) ? "btn-primary" : "btn-outline-secondary"} p-1`}
+                                                                        onClick={() => toggleTournamentTeamMenu(row)}
+                                                                        aria-label={`Choose a team for ${row.tournament_name} players`}
+                                                                        aria-expanded={teamMenu?.tournamentId === String(row.id)}
+                                                                        title="Team Players"
+                                                                    >
+                                                                        <Users size={14} />
+                                                                    </button>
+                                                                    {teamMenu?.tournamentId === String(row.id) && (
+                                                                        <div
+                                                                            className="dropdown-menu show p-2"
+                                                                            role="group"
+                                                                            aria-label={`Registered teams in ${row.tournament_name}`}
+                                                                            style={{
+                                                                                position: "absolute",
+                                                                                zIndex: 1090,
+                                                                                left: 0,
+                                                                                width: "min(240px, calc(100vw - 24px))",
+                                                                                maxHeight: "240px",
+                                                                                overflowY: "auto",
+                                                                                ...(idx >= pagedRows.length - 2
+                                                                                    ? { bottom: "100%" }
+                                                                                    : { top: "100%" }),
+                                                                            }}
+                                                                        >
+                                                                            {teamMenu.loading ? (
+                                                                                <span className="dropdown-item-text small text-muted">Loading teams...</span>
+                                                                            ) : teamMenu.error ? (
+                                                                                <span className="dropdown-item-text small text-danger" role="alert">{teamMenu.error}</span>
+                                                                            ) : teamMenu.teams.length === 0 ? (
+                                                                                <span className="dropdown-item-text small text-muted">No registered teams found.</span>
+                                                                            ) : (
+                                                                                teamMenu.teams.map((registration) => (
+                                                                                    <button
+                                                                                        key={registration.id}
+                                                                                        type="button"
+                                                                                        className="dropdown-item rounded d-flex align-items-center gap-2"
+                                                                                        onClick={() => onOpenTeamPlayers?.(row.id, registration.team_id)}
+                                                                                    >
+                                                                                        <Users size={14} aria-hidden="true" />
+                                                                                        <span className="text-truncate">
+                                                                                            {registration.team_name || `Team #${registration.team_id}`}
+                                                                                        </span>
+                                                                                    </button>
+                                                                                ))
+                                                                            )}
+                                                                        </div>
+                                                                    )}
+                                                                </div>
+                                                                <button
+                                                                    type="button"
+                                                                    className="btn btn-sm btn-outline-secondary p-1"
+                                                                    onClick={() => onOpenTournamentMatches?.(row)}
+                                                                    aria-label={`View fixtures for ${row.tournament_name}`}
+                                                                    title="Fixtures & Matches"
+                                                                >
+                                                                    <Swords size={14} />
+                                                                </button>
+                                                                <button
+                                                                    type="button"
+                                                                    className="btn btn-sm btn-outline-secondary p-1"
+                                                                    onClick={() => onOpenTournamentStandings?.(row)}
+                                                                    aria-label={`View standings for ${row.tournament_name}`}
+                                                                    title="Points & Standings"
+                                                                >
+                                                                    <BarChart3 size={14} />
+                                                                </button>
+                                                            </>
+                                                        )}
                                                     </div>
                                                 </td>
                                                 <td>

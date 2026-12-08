@@ -664,7 +664,7 @@ export default function MatchInningsForm({ id = null, returnTo = "/next_panel/ma
                     <div className="d-flex align-items-start gap-2">
                         <Lock size={18} className="text-danger flex-shrink-0 mt-1" />
                         <div>
-                            <strong>Squad Minimum Not Met ({squadStatus.teamAName}: {squadStatus.teamACount}/9, {squadStatus.teamBName}: {squadStatus.teamBCount}/9):</strong> {squadStatus.message}
+                            <strong>Squad Minimum Not Met ({squadStatus.teamAName}: {squadStatus.teamACount}/{MIN_MATCH_PLAYERS_PER_TEAM}, {squadStatus.teamBName}: {squadStatus.teamBCount}/{MIN_MATCH_PLAYERS_PER_TEAM}):</strong> {squadStatus.message}
                         </div>
                     </div>
                     {formData.match_id && (

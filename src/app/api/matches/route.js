@@ -111,6 +111,7 @@ export async function GET(request) {
             academy_id: searchParams.get("academy_id"),
             branch_id: searchParams.get("branch_id"),
             tournament_id: searchParams.get("tournament_id"),
+            team_id: searchParams.get("team_id"),
             team_a_id: searchParams.get("team_a_id"),
             team_b_id: searchParams.get("team_b_id"),
             match_no: searchParams.get("match_no"),
@@ -124,6 +125,13 @@ export async function GET(request) {
             exclude_status: searchParams.get("exclude_status"),
             search: searchParams.get("search"),
         };
+
+        if (filters.team_id && !isPositiveId(filters.team_id)) {
+            return NextResponse.json(
+                { success: false, message: "team_id must be a positive integer." },
+                { status: 400 }
+            );
+        }
 
         const authUser = await getAuthUser(request);
         let currentUmpireId = authUser?.umpire_id || null;
@@ -327,6 +335,11 @@ export async function GET(request) {
         if (filters.tournament_id) {
             sql += " AND m.tournament_id = ?";
             values.push(filters.tournament_id);
+        }
+
+        if (filters.team_id) {
+            sql += " AND (m.team_a_id = ? OR m.team_b_id = ?)";
+            values.push(Number(filters.team_id), Number(filters.team_id));
         }
 
         if (filters.team_a_id) {

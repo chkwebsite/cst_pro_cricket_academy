@@ -26,7 +26,8 @@ export async function GET(request) {
                 mp.team_id,
                 mp.user_id,
                 mp.outside_player_id,
-                COALESCE(CONCAT(u.first_name, ' ', COALESCE(u.last_name, '')), op.player_name, '') AS player_name
+                mp.external_team_player_id,
+                COALESCE(CONCAT(u.first_name, ' ', COALESCE(u.last_name, '')), op.player_name, etp.player_name, '') AS player_name
             FROM cst_match_bowling_scorecard bs
             INNER JOIN cst_matches m
                 ON m.id = bs.match_id
@@ -38,6 +39,8 @@ export async function GET(request) {
                 ON u.id = mp.user_id
             LEFT JOIN cst_outside_players op
                 ON op.id = mp.outside_player_id
+            LEFT JOIN cst_external_team_players etp
+                ON etp.id = mp.external_team_player_id
             WHERE 1 = 1
         `;
 
@@ -291,7 +294,7 @@ export async function POST(request) {
             );
         }
 
-        // Rule: Both teams must have minimum 9 match players before adding bowling score
+        // Rule: Both teams must meet the minimum match squad size before adding bowling score
         const squadCheck = await validateMatchSquadMinPlayers(connection, match_id, "Bowling scorecard");
         if (!squadCheck.allowed) {
             return NextResponse.json(

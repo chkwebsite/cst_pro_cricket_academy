@@ -37,6 +37,7 @@ export async function GET(request) {
             team_id: searchParams.get("team_id"),
             user_id: searchParams.get("user_id"),
             outside_player_id: searchParams.get("outside_player_id"),
+            external_team_player_id: searchParams.get("external_team_player_id"),
             jersey_no: searchParams.get("jersey_no"),
             player_role: searchParams.get("player_role"),
             payment_status: searchParams.get("payment_status"),
@@ -52,8 +53,12 @@ export async function GET(request) {
         ttp.team_id,
         ttp.user_id,
         ttp.outside_player_id,
+        ttp.external_team_player_id,
         ttp.jersey_no,
         ttp.player_role,
+        ttp.captain,
+        ttp.vice_captain,
+        ttp.wicket_keeper,
         ttp.player_fee,
         ttp.payment_status,
         ttp.status,
@@ -83,7 +88,11 @@ export async function GET(request) {
         op.player_name AS outside_player_name,
             op.phone AS outside_player_phone,
                 op.email AS outside_player_email,
-                    op.profile_image AS outside_player_image
+                    op.profile_image AS outside_player_image,
+        etp.player_name AS external_team_player_name,
+        etp.mobile AS external_team_player_mobile,
+        etp.email AS external_team_player_email,
+        etp.jersey_number AS external_team_player_jersey_number
 
         FROM cst_tournament_team_players ttp
 
@@ -101,6 +110,9 @@ export async function GET(request) {
 
         LEFT JOIN cst_outside_players op
             ON op.id = ttp.outside_player_id
+
+        LEFT JOIN cst_external_team_players etp
+            ON etp.id = ttp.external_team_player_id
 
         LEFT JOIN (
             SELECT
@@ -148,6 +160,11 @@ export async function GET(request) {
         if (filters.outside_player_id) {
             sql += " AND ttp.outside_player_id = ?";
             values.push(filters.outside_player_id);
+        }
+
+        if (filters.external_team_player_id) {
+            sql += " AND ttp.external_team_player_id = ?";
+            values.push(filters.external_team_player_id);
         }
 
         if (filters.jersey_no) {
@@ -259,6 +276,7 @@ export async function POST(request) {
             team_id,
             user_id,
             outside_player_id,
+            external_team_player_id,
             jersey_no,
             player_role = "Player",
             player_fee = 0,
@@ -283,6 +301,9 @@ export async function POST(request) {
         const hasOutsidePlayer = outside_player_id !== undefined &&
             outside_player_id !== null &&
             outside_player_id !== "";
+        const hasExternalTeamPlayer = external_team_player_id !== undefined &&
+            external_team_player_id !== null &&
+            external_team_player_id !== "";
 
         const errors = {};
         if (!tournament_id || Number(tournament_id) <= 0) {
@@ -291,8 +312,8 @@ export async function POST(request) {
         if (!Number.isInteger(tournamentTeamId) || tournamentTeamId <= 0) {
             errors.tournament_team_id = "Please choose a tournament team.";
         }
-        if (hasUser === hasOutsidePlayer) {
-            errors.player_id = "Please select either an academy player or an outside player.";
+        if ([hasUser, hasOutsidePlayer, hasExternalTeamPlayer].filter(Boolean).length !== 1) {
+            errors.player_id = "Please select exactly one registered, outside, or external team player.";
         }
         if (!Number.isFinite(playerFee) || playerFee < 0) {
             errors.player_fee = "Player tournament fee must be zero or greater.";
@@ -315,6 +336,9 @@ export async function POST(request) {
         const userId = hasUser ? Number(user_id) : null;
         const outsidePlayerId = hasOutsidePlayer
             ? Number(outside_player_id)
+            : null;
+        const externalTeamPlayerId = hasExternalTeamPlayer
+            ? Number(external_team_player_id)
             : null;
 
         if (
@@ -339,6 +363,16 @@ export async function POST(request) {
                     success: false,
                     message: "Invalid outside_player_id",
                 },
+                { status: 400 }
+            );
+        }
+
+        if (
+            hasExternalTeamPlayer &&
+            (!Number.isInteger(externalTeamPlayerId) || externalTeamPlayerId <= 0)
+        ) {
+            return NextResponse.json(
+                { success: false, message: "Invalid external_team_player_id" },
                 { status: 400 }
             );
         }
@@ -517,6 +551,15 @@ export async function POST(request) {
             );
         }
 
+        if (hasExternalTeamPlayer && registration.team_type !== "External") {
+            await connection.rollback();
+            transactionStarted = false;
+            return NextResponse.json(
+                { success: false, message: "External team players can only be enrolled in an external team." },
+                { status: 400 }
+            );
+        }
+
         // Validate registered player
         if (hasUser) {
             const [users] = await connection.execute(
@@ -571,6 +614,30 @@ export async function POST(request) {
             }
         }
 
+        if (hasExternalTeamPlayer) {
+            const [players] = await connection.execute(
+                `
+                SELECT id
+                FROM cst_external_team_players
+                WHERE id = ?
+                  AND team_id = ?
+                  AND status = 1
+                  AND (tournament_id IS NULL OR tournament_id = ?)
+                LIMIT 1
+                `,
+                [externalTeamPlayerId, teamId, registration.tournament_id]
+            );
+
+            if (players.length === 0) {
+                await connection.rollback();
+                transactionStarted = false;
+                return NextResponse.json(
+                    { success: false, message: "Active external team player for this tournament team not found" },
+                    { status: 404 }
+                );
+            }
+        }
+
         // Prevent registering the same player twice in the same tournament
         const [duplicates] = await connection.execute(
             `
@@ -592,6 +659,8 @@ export async function POST(request) {
                   (? IS NOT NULL AND ttp.user_id = ?)
                   OR
                   (? IS NOT NULL AND ttp.outside_player_id = ?)
+                  OR
+                  (? IS NOT NULL AND ttp.external_team_player_id = ?)
               )
             LIMIT 1
             `,
@@ -601,6 +670,8 @@ export async function POST(request) {
                 userId,
                 outsidePlayerId,
                 outsidePlayerId,
+                externalTeamPlayerId,
+                externalTeamPlayerId,
             ]
         );
 
@@ -661,6 +732,7 @@ export async function POST(request) {
             team_id,
             user_id,
             outside_player_id,
+            external_team_player_id,
             jersey_no,
             player_role,
             player_fee,
@@ -668,7 +740,7 @@ export async function POST(request) {
             status,
             is_deleted
         )
-    VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
+    VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
         `,
             [
                 tournamentTeamId,
@@ -676,6 +748,7 @@ export async function POST(request) {
                 teamId,
                 userId,
                 outsidePlayerId,
+                externalTeamPlayerId,
                 jersey_no || null,
                 player_role,
                 finalPlayerFee,

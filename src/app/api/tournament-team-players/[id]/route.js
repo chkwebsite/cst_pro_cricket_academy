@@ -57,7 +57,11 @@ export async function GET(request, { params }) {
         op.player_name AS outside_player_name,
             op.phone AS outside_player_phone,
                 op.email AS outside_player_email,
-                    op.profile_image AS outside_player_image
+                    op.profile_image AS outside_player_image,
+        etp.player_name AS external_team_player_name,
+        etp.mobile AS external_team_player_mobile,
+        etp.email AS external_team_player_email,
+        etp.jersey_number AS external_team_player_jersey_number
         FROM cst_tournament_team_players ttp
         INNER JOIN cst_tournament_teams tt
             ON tt.id = ttp.tournament_team_id
@@ -69,6 +73,8 @@ export async function GET(request, { params }) {
             ON u.id = ttp.user_id
         LEFT JOIN cst_outside_players op
             ON op.id = ttp.outside_player_id
+        LEFT JOIN cst_external_team_players etp
+            ON etp.id = ttp.external_team_player_id
         LEFT JOIN cst_fee_status fee
             ON fee.tournament_team_player_id = ttp.id
         WHERE ttp.id = ?
@@ -227,25 +233,26 @@ export async function PUT(request, { params }) {
             )
             : existing.outside_player_id;
 
+        const externalTeamPlayerId = body.external_team_player_id !== undefined
+            ? (
+                body.external_team_player_id === null || body.external_team_player_id === ""
+                    ? null
+                    : Number(body.external_team_player_id)
+            )
+            : existing.external_team_player_id;
+
         const jerseyNo = body.jersey_no !== undefined
             ? (body.jersey_no === "" ? null : body.jersey_no)
             : existing.jersey_no;
 
         const playerRole = body.player_role ?? existing.player_role;
 
-        const isExternalTeam = existing.team_type === "External";
-
-        const playerFee = isExternalTeam
-            ? 0
-            : (body.player_fee !== undefined
-                ? Number(body.player_fee)
-                : Number(existing.player_fee || 0));
-
-        const requestedPaidAmount = isExternalTeam
-            ? 0
-            : (body.paid_amount !== undefined
-                ? Number(body.paid_amount)
-                : null);
+        const requestedPlayerFee = body.player_fee !== undefined
+            ? Number(body.player_fee)
+            : Number(existing.player_fee || 0);
+        const requestedPaidAmount = body.paid_amount !== undefined
+            ? Number(body.paid_amount)
+            : null;
 
         const paymentStatus = body.payment_status ?? existing.payment_status;
 
@@ -272,14 +279,14 @@ export async function PUT(request, { params }) {
         }
 
         // Exactly one player source must exist
-        if ((userId === null) === (outsidePlayerId === null)) {
+        if ([userId, outsidePlayerId, externalTeamPlayerId].filter((value) => value !== null).length !== 1) {
             await connection.rollback();
             transactionStarted = false;
 
             return NextResponse.json(
                 {
                     success: false,
-                    message: "Provide either user_id or outside_player_id, not both",
+                    message: "Provide exactly one registered, outside, or external team player ID",
                 },
                 { status: 400 }
             );
@@ -289,7 +296,9 @@ export async function PUT(request, { params }) {
             (userId !== null &&
                 (!Number.isInteger(userId) || userId <= 0)) ||
             (outsidePlayerId !== null &&
-                (!Number.isInteger(outsidePlayerId) || outsidePlayerId <= 0))
+                (!Number.isInteger(outsidePlayerId) || outsidePlayerId <= 0)) ||
+            (externalTeamPlayerId !== null &&
+                (!Number.isInteger(externalTeamPlayerId) || externalTeamPlayerId <= 0))
         ) {
             await connection.rollback();
             transactionStarted = false;
@@ -300,7 +309,7 @@ export async function PUT(request, { params }) {
             );
         }
 
-        if (!Number.isFinite(playerFee) || playerFee < 0) {
+        if (!Number.isFinite(requestedPlayerFee) || requestedPlayerFee < 0) {
             await connection.rollback();
             transactionStarted = false;
 
@@ -355,7 +364,8 @@ export async function PUT(request, { params }) {
                 t.academy_id,
                 t.branch_id,
                 t.is_deleted AS tournament_deleted,
-                    tm.is_deleted AS team_deleted
+                    tm.is_deleted AS team_deleted,
+                    tm.team_type
         FROM cst_tournament_teams tt
         INNER JOIN cst_tournaments t
             ON t.id = tt.tournament_id
@@ -378,6 +388,9 @@ export async function PUT(request, { params }) {
         }
 
         const registration = registrationRows[0];
+        const isExternalTeam = registration.team_type === "External";
+        const playerFee = isExternalTeam ? 0 : requestedPlayerFee;
+        const paymentStatusForPlayer = isExternalTeam ? "Pending" : paymentStatus;
 
         const tournamentId = Number(body.tournament_id ?? registration.tournament_id);
 
@@ -414,6 +427,15 @@ export async function PUT(request, { params }) {
                     success: false,
                     message: "Invalid or inactive tournament team registration",
                 },
+                { status: 400 }
+            );
+        }
+
+        if (externalTeamPlayerId !== null && !isExternalTeam) {
+            await connection.rollback();
+            transactionStarted = false;
+            return NextResponse.json(
+                { success: false, message: "External team players can only be enrolled in an external team." },
                 { status: 400 }
             );
         }
@@ -465,6 +487,30 @@ export async function PUT(request, { params }) {
             }
         }
 
+        if (externalTeamPlayerId !== null) {
+            const [players] = await connection.execute(
+                `
+                SELECT id
+                FROM cst_external_team_players
+                WHERE id = ?
+                  AND team_id = ?
+                  AND status = 1
+                  AND (tournament_id IS NULL OR tournament_id = ?)
+                LIMIT 1
+                `,
+                [externalTeamPlayerId, teamId, registration.tournament_id]
+            );
+
+            if (players.length === 0) {
+                await connection.rollback();
+                transactionStarted = false;
+                return NextResponse.json(
+                    { success: false, message: "Active external team player for this tournament team not found" },
+                    { status: 404 }
+                );
+            }
+        }
+
         // Prevent duplicate player registration across the same tournament
         const [duplicates] = await connection.execute(
             `
@@ -487,6 +533,8 @@ export async function PUT(request, { params }) {
                   (? IS NOT NULL AND ttp.user_id = ?)
                   OR
                   (? IS NOT NULL AND ttp.outside_player_id = ?)
+                  OR
+                  (? IS NOT NULL AND ttp.external_team_player_id = ?)
               )
             LIMIT 1
             `,
@@ -497,6 +545,8 @@ export async function PUT(request, { params }) {
                 userId,
                 outsidePlayerId,
                 outsidePlayerId,
+                externalTeamPlayerId,
+                externalTeamPlayerId,
             ]
         );
 
@@ -555,7 +605,7 @@ export async function PUT(request, { params }) {
             [playerId]
         );
 
-        const paidAmount = requestedPaidAmount ?? (
+        const paidAmount = isExternalTeam ? 0 : requestedPaidAmount ?? (
             feeRows.length > 0 ? Number(feeRows[0].paid_amount) : 0
         );
 
@@ -572,7 +622,7 @@ export async function PUT(request, { params }) {
             );
         }
 
-        if (feeRows.length > 0) {
+        if (!isExternalTeam && feeRows.length > 0) {
             const fee = feeRows[0];
 
             if (
@@ -603,6 +653,7 @@ export async function PUT(request, { params }) {
         team_id = ?,
         user_id = ?,
         outside_player_id = ?,
+        external_team_player_id = ?,
         jersey_no = ?,
         player_role = ?,
         player_fee = ?,
@@ -616,17 +667,18 @@ export async function PUT(request, { params }) {
                 teamId,
                 userId,
                 outsidePlayerId,
+                externalTeamPlayerId,
                 jerseyNo || null,
                 playerRole,
                 playerFee,
-                paymentStatus,
+                paymentStatusForPlayer,
                 playerStatus,
                 playerId,
             ]
         );
 
         // Synchronize fee record with player
-        if (feeRows.length > 0) {
+        if (!isExternalTeam && feeRows.length > 0) {
             const fee = feeRows[0];
 
             let feeStatus;
@@ -673,7 +725,7 @@ export async function PUT(request, { params }) {
                 ]
             );
 
-        } else {
+        } else if (!isExternalTeam) {
             // Create fee record if it does not exist
             const feeStatus = playerStatus === 0
                 ? "Cancelled"
@@ -760,6 +812,170 @@ export async function PUT(request, { params }) {
 }
 
 // DELETE: Soft delete player and cancel fee record
+// PATCH: Assign or remove a tournament-team leadership role
+export async function PATCH(request, { params }) {
+    const { user: authUser, errorResponse } = await getAuthenticatedUser(request);
+    if (errorResponse) return errorResponse;
+
+    if (authUser.isPlayer) {
+        return NextResponse.json(
+            { success: false, message: "Forbidden. Players cannot update tournament team players." },
+            { status: 403 }
+        );
+    }
+
+    let connection;
+    let transactionStarted = false;
+
+    try {
+        const { id } = await params;
+        const playerId = Number(id);
+        if (!Number.isInteger(playerId) || playerId <= 0) {
+            return NextResponse.json({ success: false, message: "Invalid player ID" }, { status: 400 });
+        }
+
+        const body = await request.json();
+        const role = body.role;
+        const roleColumns = ["captain", "vice_captain", "wicket_keeper"];
+        if (!roleColumns.includes(role) || typeof body.enabled !== "boolean") {
+            return NextResponse.json(
+                { success: false, message: "Provide a valid role and boolean enabled value." },
+                { status: 400 }
+            );
+        }
+
+        connection = await pool.getConnection();
+        await connection.beginTransaction();
+        transactionStarted = true;
+
+        const [playerRows] = await connection.execute(
+            `SELECT ttp.id, ttp.status, ttp.tournament_team_id, ttp.captain,
+                    ttp.vice_captain, ttp.wicket_keeper, t.academy_id, t.branch_id
+             FROM cst_tournament_team_players ttp
+             INNER JOIN cst_tournament_teams tt ON tt.id = ttp.tournament_team_id
+             INNER JOIN cst_tournaments t ON t.id = tt.tournament_id
+             WHERE ttp.id = ? AND ttp.is_deleted = 0
+             FOR UPDATE`,
+            [playerId]
+        );
+        if (playerRows.length === 0) {
+            await connection.rollback();
+            transactionStarted = false;
+            return NextResponse.json(
+                { success: false, message: "Tournament team player not found" },
+                { status: 404 }
+            );
+        }
+
+        const player = playerRows[0];
+        const tournamentTeamId = Number(player.tournament_team_id);
+        const [registrationRows] = await connection.execute(
+            `SELECT id
+             FROM cst_tournament_teams
+             WHERE id = ? AND is_deleted = 0
+             FOR UPDATE`,
+            [tournamentTeamId]
+        );
+        if (registrationRows.length === 0) {
+            await connection.rollback();
+            transactionStarted = false;
+            return NextResponse.json(
+                { success: false, message: "Tournament team not found" },
+                { status: 404 }
+            );
+        }
+
+        if (!authUser.isSuperAdmin) {
+            if (Number(player.academy_id) !== Number(authUser.academy_id)) {
+                await connection.rollback();
+                transactionStarted = false;
+                return NextResponse.json(
+                    { success: false, message: "Tournament team player belongs to another academy" },
+                    { status: 403 }
+                );
+            }
+            if (authUser.isBranchAdmin && Number(player.branch_id) !== Number(authUser.branch_id)) {
+                await connection.rollback();
+                transactionStarted = false;
+                return NextResponse.json(
+                    { success: false, message: "Tournament team player belongs to another branch" },
+                    { status: 403 }
+                );
+            }
+        }
+
+        if (body.enabled && Number(player.status) !== 1) {
+            await connection.rollback();
+            transactionStarted = false;
+            return NextResponse.json(
+                { success: false, message: "Leadership roles can only be assigned to active players." },
+                { status: 409 }
+            );
+        }
+
+        if (body.enabled) {
+            const [existingRoleRows] = await connection.execute(
+                `SELECT id
+                 FROM cst_tournament_team_players
+                 WHERE tournament_team_id = ?
+                   AND ${role} = 1
+                   AND is_deleted = 0
+                   AND id <> ?
+                 LIMIT 1`,
+                [tournamentTeamId, playerId]
+            );
+            if (existingRoleRows.length > 0) {
+                const roleName = role.replace("_", " ");
+                await connection.rollback();
+                transactionStarted = false;
+                return NextResponse.json(
+                    { success: false, message: `This team already has a ${roleName}.` },
+                    { status: 409 }
+                );
+            }
+        }
+
+        const assignments = [`${role} = ?`];
+        const values = [body.enabled ? 1 : 0];
+        if (body.enabled && role === "captain") {
+            assignments.push("vice_captain = 0");
+        } else if (body.enabled && role === "vice_captain") {
+            assignments.push("captain = 0");
+        }
+        values.push(playerId);
+
+        await connection.execute(
+            `UPDATE cst_tournament_team_players
+             SET ${assignments.join(", ")}
+             WHERE id = ?`,
+            values
+        );
+
+        await connection.commit();
+        transactionStarted = false;
+        return NextResponse.json({
+            success: true,
+            message: `${role.replace("_", " ")} ${body.enabled ? "assigned" : "removed"} successfully.`,
+            data: {
+                id: playerId,
+                tournament_team_id: tournamentTeamId,
+                captain: role === "captain" ? Number(body.enabled) : (role === "vice_captain" && body.enabled ? 0 : Number(player.captain)),
+                vice_captain: role === "vice_captain" ? Number(body.enabled) : (role === "captain" && body.enabled ? 0 : Number(player.vice_captain)),
+                wicket_keeper: role === "wicket_keeper" ? Number(body.enabled) : Number(player.wicket_keeper),
+            },
+        });
+    } catch (error) {
+        if (transactionStarted && connection) await connection.rollback();
+        console.error("PATCH Tournament Team Player Role Error:", error);
+        return NextResponse.json(
+            { success: false, message: "Failed to update tournament team player role." },
+            { status: 500 }
+        );
+    } finally {
+        if (connection) connection.release();
+    }
+}
+
 export async function DELETE(request, { params }) {
     const { user: authUser, errorResponse } = await getAuthenticatedUser(request);
     if (errorResponse) return errorResponse;

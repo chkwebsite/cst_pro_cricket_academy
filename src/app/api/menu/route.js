@@ -168,6 +168,14 @@ export async function GET(request) {
                     url: "/next_panel/tournament-results",
                     order: 7,
                 },
+                {
+                    key: "external-team-players",
+                    name: "External Team Players",
+                    title: "External Team Players",
+                    icon: "users",
+                    url: "/next_panel/external-team-players",
+                    order: 8,
+                },
             ];
 
             for (const item of tournamentMenusToEnsure) {

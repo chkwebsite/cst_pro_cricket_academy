@@ -7,6 +7,7 @@ import { BootstrapJs } from "../components/utils/BootstrapClient";
 import GoogleTagManager from "../components/utils/GoogleTagManager";
 import Sidebar from "./components/Sidebar";
 import { UserProvider } from "./components/UserContext";
+import WorkspaceRouteTabs from "./components/WorkspaceRouteTabs";
 import { getServerSession } from "../components/lib/auth-session";
 
 export const metadata = {
@@ -50,7 +51,9 @@ export default async function RootLayout({ children }) {
         <GoogleTagManager />
         <BootstrapJs />
         <UserProvider initialSession={session}>
-          <Sidebar>{children}</Sidebar>
+          <Sidebar>
+            <WorkspaceRouteTabs>{children}</WorkspaceRouteTabs>
+          </Sidebar>
         </UserProvider>
       </body>
     </html>

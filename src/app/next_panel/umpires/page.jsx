@@ -346,7 +346,7 @@ export default function UmpiresPage() {
                                 <thead className="table-light">
                                     <tr>
                                         <th style={{ width: "4%" }}>#</th>
-                                        <th style={{ width: "6%" }} className="text-end pe-3">
+                                        <th style={{ width: "10%", minWidth: "112px" }} className="text-center">
                                             Actions
                                         </th>
                                         <th style={{ width: "20%" }}>Umpire</th>
@@ -363,32 +363,32 @@ export default function UmpiresPage() {
                                             <td className="text-muted small">
                                                 {(page - 1) * PAGE_SIZE + idx + 1}
                                             </td>
-                                            <td className="text-end pe-3">
-                                                <div className="d-inline-flex gap-1">
+                                            <td className="text-center">
+                                                <div className="d-inline-flex flex-nowrap gap-1">
                                                     <button
                                                         type="button"
-                                                        className="btn btn-sm btn-outline-info"
+                                                        className="btn btn-sm btn-outline-info d-inline-flex align-items-center justify-content-center flex-shrink-0 p-1"
                                                         title="Quick View"
                                                         onClick={() => setSelectedUmpire(umpire)}
                                                     >
-                                                        <Eye size={14} />
+                                                        <Eye size={14} className="flex-shrink-0" />
                                                     </button>
 
                                                     <Link
                                                         href={`/next_panel/umpires/${umpire.id}/edit`}
-                                                        className="btn btn-sm btn-outline-primary"
+                                                        className="btn btn-sm btn-outline-primary d-inline-flex align-items-center justify-content-center flex-shrink-0 p-1"
                                                         title="Edit Umpire"
                                                     >
-                                                        <Edit size={14} />
+                                                        <Edit size={14} className="flex-shrink-0" />
                                                     </Link>
 
                                                     <button
                                                         type="button"
-                                                        className="btn btn-sm btn-outline-danger"
+                                                        className="btn btn-sm btn-outline-danger d-inline-flex align-items-center justify-content-center flex-shrink-0 p-1"
                                                         title="Delete Umpire"
                                                         onClick={() => setDeleteConfirmUmpire(umpire)}
                                                     >
-                                                        <Trash2 size={14} />
+                                                        <Trash2 size={14} className="flex-shrink-0" />
                                                     </button>
                                                 </div>
                                             </td>

@@ -7,6 +7,9 @@ import { validateUploadedFile } from "@/app/components/lib/upload-validation";
 import { normalizeUploadUrl } from "@/app/components/lib/upload-path";
 import { deleteUploadedFile, saveUploadedFile } from "@/app/components/lib/upload-fs";
 
+const MAX_GROUND_IMAGES = 4;
+const MAX_GROUND_IMAGE_SIZE = 2 * 1024 * 1024;
+
 async function verifyGroundOwnership(connection, groundId, authUser) {
     const [rows] = await connection.query(
         `SELECT id, academy_id, branch_id FROM cst_ground WHERE id = ? AND is_deleted = 0 LIMIT 1`,
@@ -219,6 +222,45 @@ export async function PUT(request, { params }) {
 
         await connection.beginTransaction();
 
+        const addsActiveImage =
+            finalStatus === 1 &&
+            (Number(finalGroundId) !== Number(existingImage.ground_id) ||
+                Number(existingImage.status) !== 1);
+        if (addsActiveImage) {
+            const [lockedGround] = await connection.query(
+                `SELECT id
+                 FROM cst_ground
+                 WHERE id = ? AND is_deleted = 0
+                 FOR UPDATE`,
+                [finalGroundId]
+            );
+            if (lockedGround.length === 0) {
+                await connection.rollback();
+                return NextResponse.json(
+                    { success: false, message: "Ground not found" },
+                    { status: 404 }
+                );
+            }
+
+            const [countRows] = await connection.query(
+                `SELECT COUNT(*) AS total
+                 FROM cst_ground_images
+                 WHERE ground_id = ? AND status = 1`,
+                [finalGroundId]
+            );
+            const existingImageCount = Number(countRows[0]?.total || 0);
+            if (existingImageCount >= MAX_GROUND_IMAGES) {
+                await connection.rollback();
+                return NextResponse.json(
+                    {
+                        success: false,
+                        message: `A ground can have up to ${MAX_GROUND_IMAGES} images. This ground already has ${existingImageCount}; remove an image before moving or activating another.`,
+                    },
+                    { status: 400 }
+                );
+            }
+        }
+
         let finalImagePath = existingImage.ground_image;
 
         if (
@@ -227,7 +269,7 @@ export async function PUT(request, { params }) {
             file.size > 0
         ) {
             const validated = await validateUploadedFile(file, {
-                maxBytes: 2 * 1024 * 1024,
+                maxBytes: MAX_GROUND_IMAGE_SIZE,
                 label: "ground image",
             });
 

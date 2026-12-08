@@ -8,6 +8,7 @@ import {
     Users,
 } from "lucide-react";
 import ManagementHub from "../components/ManagementHub";
+import MatchManagementTabs from "./MatchManagementTabs";
 
 const sections = [
     {
@@ -70,11 +71,14 @@ const sections = [
 
 export default function MatchManagementPage() {
     return (
-        <ManagementHub
-            title="Match Management"
-            description="Manage matches, teams, team rosters, match squads, innings, and full scorecards."
-            activeHref="/next_panel/match-management"
-            sections={sections}
-        />
+        <>
+            <MatchManagementTabs />
+            <ManagementHub
+                title="Match Management"
+                description="Manage matches, teams, team rosters, match squads, innings, and full scorecards."
+                activeHref="/next_panel/match-management"
+                sections={sections}
+            />
+        </>
     );
 }

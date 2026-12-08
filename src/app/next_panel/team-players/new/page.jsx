@@ -19,7 +19,7 @@ export default async function TeamPlayerNew({ searchParams }) {
                             <ArrowLeft size={16} className="me-2" /> {navigation.label}
                         </Link>
                         <h1 className="h4 mb-0">Add Player to Team</h1>
-                        <p className="text-muted mb-0">Add an academy player or an outside player to a team.</p>
+                        <p className="text-muted mb-0">Add academy, outside, or external team players to a roster.</p>
                     </div>
                 </div>
 

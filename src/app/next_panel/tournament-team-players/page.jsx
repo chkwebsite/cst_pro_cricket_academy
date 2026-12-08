@@ -22,7 +22,7 @@ const formatAmount = (value) => {
     return n.toLocaleString("en-IN", { style: "currency", currency: "INR" });
 };
 
-// Registered user -> "First Last"; outside player -> player_name
+// Registered, outside, and external team players have separate display joins.
 const playerInfo = (item) => {
     if (item.user_id) {
         return {
@@ -30,6 +30,14 @@ const playerInfo = (item) => {
             phone: item.phone,
             email: item.email,
             type: "Registered",
+        };
+    }
+    if (item.external_team_player_id) {
+        return {
+            name: item.external_team_player_name || `External Team Player #${item.external_team_player_id}`,
+            phone: item.external_team_player_mobile,
+            email: item.external_team_player_email,
+            type: "External Team",
         };
     }
     return {
@@ -40,19 +48,25 @@ const playerInfo = (item) => {
     };
 };
 
-export default function TournamentTeamPlayersPage() {
+export default function TournamentTeamPlayersPage({
+    embeddedInTournamentManagement = false,
+    initialFilters = null,
+    onInitialFiltersApplied,
+} = {}) {
     const me = useCurrentUser();
     const { tournaments, error: tournamentError } = useTournamentOptions(me);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
+    const [notice, setNotice] = useState(null);
     const [players, setPlayers] = useState([]);
+    const [roleSavingId, setRoleSavingId] = useState(null);
     const [page, setPage] = useState(1);
     const PAGE_SIZE = 10;
 
     // Filters (all supported server-side by GET /api/tournament-team-players)
-    const [tournamentId, setTournamentId] = useState("");
+    const [tournamentId, setTournamentId] = useState(() => String(initialFilters?.tournamentId || ""));
     const [tournamentTeams, setTournamentTeams] = useState([]);
-    const [teamId, setTeamId] = useState("");
+    const [teamId, setTeamId] = useState(() => String(initialFilters?.teamId || ""));
     const [jerseyNo, setJerseyNo] = useState("");
     const [playerRole, setPlayerRole] = useState("");
     const [paymentStatus, setPaymentStatus] = useState("");
@@ -61,6 +75,10 @@ export default function TournamentTeamPlayersPage() {
     const selectedTournamentTeams = tournamentTeams.filter(
         (registration) => Number(registration.tournament_id) === Number(tournamentId)
     );
+
+    useEffect(() => {
+        if (initialFilters) onInitialFiltersApplied?.();
+    }, [initialFilters, onInitialFiltersApplied]);
 
     // Name search is done on the loaded rows (the API has no name filter)
     const [search, setSearch] = useState("");
@@ -154,6 +172,7 @@ export default function TournamentTeamPlayersPage() {
     const handleDelete = async (id, playerName) => {
         if (!confirm(`Remove player "${playerName}" from this team? Their fee record will be cancelled.`)) return;
         setError(null);
+        setNotice(null);
         try {
             const res = await fetch(`/api/tournament-team-players/${id}`, { method: "DELETE" });
             const json = await res.json();
@@ -166,6 +185,36 @@ export default function TournamentTeamPlayersPage() {
         }
     };
 
+    const handleRoleToggle = async (item, role) => {
+        const enabled = !Boolean(item[role]);
+        setError(null);
+        setNotice(null);
+        setRoleSavingId(item.id);
+
+        try {
+            const res = await fetch(`/api/tournament-team-players/${item.id}`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ role, enabled }),
+            });
+            const json = await res.json();
+            if (!res.ok || !json.success) {
+                throw new Error(json.message || "Unable to update team player roles.");
+            }
+
+            setPlayers((current) => current.map((player) => (
+                Number(player.id) === Number(item.id)
+                    ? { ...player, ...json.data }
+                    : player
+            )));
+            setNotice(`${playerInfo(item).name} roles updated.`);
+        } catch (err) {
+            setError(err.message);
+        } finally {
+            setRoleSavingId(null);
+        }
+    };
+
     return (
         <div className="container-fluid">
             <div className="row g-3">
@@ -174,9 +223,11 @@ export default function TournamentTeamPlayersPage() {
                     <div className="bg-white rounded-4 shadow-sm p-4 mb-4">
                         <div className="d-flex justify-content-between align-items-center gap-3">
                             <div>
-                                <Link href="tournament-management" className="btn btn-sm btn-outline-secondary mb-3">
-                                <ArrowLeft size={16} className="me-2"/> Back to match management
-                                </Link>
+                                {!embeddedInTournamentManagement && (
+                                    <Link href="tournament-management" className="btn btn-sm btn-outline-secondary mb-3">
+                                        <ArrowLeft size={16} className="me-2"/> Back to match management
+                                    </Link>
+                                )}
                                 <h3 className="mb-0"><Users /> Tournament Team Players</h3>
                                 <p className="text-muted mb-0">Manage players, roles, and fees for tournament teams.</p>
                             </div>
@@ -289,6 +340,7 @@ export default function TournamentTeamPlayersPage() {
                 {/* Table */}
                 <div className="col-sm-12">
                     {(error || tournamentError) && <div className="alert alert-danger">{error || tournamentError}</div>}
+                    {notice && <div className="alert alert-success">{notice}</div>}
 
                     {loading ? (
                         <div className="text-center py-5 text-muted">Loading players...</div>
@@ -307,6 +359,7 @@ export default function TournamentTeamPlayersPage() {
                                         <th>Team</th>
                                         <th>Jersey</th>
                                         <th>Role</th>
+                                        <th>Team Roles</th>
                                         <th className="text-end">Fee</th>
                                         <th>Payment</th>
                                         <th>Status</th>
@@ -362,6 +415,31 @@ export default function TournamentTeamPlayersPage() {
                                                 <td>{item.jersey_no || "—"}</td>
                                                 <td>
                                                     <span className="badge text-bg-light border">{item.player_role}</span>
+                                                </td>
+                                                <td>
+                                                    <div className="d-flex gap-1">
+                                                        {[
+                                                            ["captain", "C", "Captain"],
+                                                            ["vice_captain", "VC", "Vice-captain"],
+                                                            ["wicket_keeper", "WK", "Wicket-keeper"],
+                                                        ].map(([role, label, title]) => (
+                                                            <button
+                                                                key={role}
+                                                                type="button"
+                                                                className={`btn btn-sm ${item[role] ? "btn-primary" : "btn-outline-secondary"}`}
+                                                                aria-label={`${item[role] ? "Remove" : "Set"} ${title} for ${player.name}`}
+                                                                aria-pressed={Boolean(item[role])}
+                                                                title={title}
+                                                                disabled={
+                                                                    roleSavingId === item.id ||
+                                                                    (Number(item.status) !== 1 && !item[role])
+                                                                }
+                                                                onClick={() => handleRoleToggle(item, role)}
+                                                            >
+                                                                {roleSavingId === item.id ? "..." : label}
+                                                            </button>
+                                                        ))}
+                                                    </div>
                                                 </td>
                                                 <td className="text-end">
                                                     <small className="d-block text-muted">Fee: {formatAmount(item.player_fee)}</small>

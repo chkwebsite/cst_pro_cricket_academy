@@ -155,7 +155,7 @@ export async function PUT(request, { params }) {
             );
         }
 
-        // Rule: Both teams must have minimum 9 match players before updating innings/score
+        // Rule: Both teams must meet the minimum match squad size before updating innings/score
         const squadCheck = await validateMatchSquadMinPlayers(connection, existing.match_id, "Match innings");
         if (!squadCheck.allowed) {
             return NextResponse.json(

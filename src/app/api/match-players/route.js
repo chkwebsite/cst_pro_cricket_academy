@@ -22,19 +22,22 @@ const getPlayerReference = (body) => {
     const tournamentPlayerId = body.tournament_team_player_id
         ? Number(body.tournament_team_player_id)
         : null;
+    const externalTeamPlayerId = body.external_team_player_id
+        ? Number(body.external_team_player_id)
+        : null;
 
-    const count = [userId, outsidePlayerId, tournamentPlayerId]
+    const count = [userId, outsidePlayerId, tournamentPlayerId, externalTeamPlayerId]
         .filter((value) => value !== null).length;
 
     if (count !== 1) {
         return {
             valid: false,
             message:
-                "Provide exactly one of user_id, outside_player_id or tournament_team_player_id.",
+                "Provide exactly one player reference.",
         };
     }
 
-    for (const value of [userId, outsidePlayerId, tournamentPlayerId]) {
+    for (const value of [userId, outsidePlayerId, tournamentPlayerId, externalTeamPlayerId]) {
         if (value !== null && !isPositiveInt(value)) {
             return {
                 valid: false,
@@ -48,6 +51,7 @@ const getPlayerReference = (body) => {
         user_id: userId,
         outside_player_id: outsidePlayerId,
         tournament_team_player_id: tournamentPlayerId,
+        external_team_player_id: externalTeamPlayerId,
     };
 };
 
@@ -120,6 +124,28 @@ async function validatePlayer(connection, player, matchId, teamId) {
 
         if (!tournamentTeams.length) {
             return "Selected team is not registered in this tournament.";
+        }
+    }
+
+    if (player.external_team_player_id !== null) {
+        const [externalPlayers] = await connection.execute(
+            `SELECT id, team_id, match_id, status
+             FROM cst_external_team_players
+             WHERE id = ?
+             LIMIT 1`,
+            [player.external_team_player_id]
+        );
+
+        if (!externalPlayers.length || Number(externalPlayers[0].status) !== 1) {
+            return "Active external team player not found.";
+        }
+
+        const externalPlayer = externalPlayers[0];
+        if (Number(externalPlayer.team_id) !== Number(teamId)) {
+            return "External team player does not belong to the selected team.";
+        }
+        if (externalPlayer.match_id && Number(externalPlayer.match_id) !== Number(matchId)) {
+            return "External team player is assigned to another match.";
         }
     }
 
@@ -252,6 +278,7 @@ export async function GET(request) {
             tournament_team_player_id: searchParams.get(
                 "tournament_team_player_id"
             ),
+            external_team_player_id: searchParams.get("external_team_player_id"),
             playing_11: searchParams.get("playing_11"),
             substitute: searchParams.get("substitute"),
             captain: searchParams.get("captain"),
@@ -320,6 +347,7 @@ export async function GET(request) {
             "user_id",
             "outside_player_id",
             "tournament_team_player_id",
+            "external_team_player_id",
         ];
 
         for (const key of numericFilters) {
@@ -383,6 +411,7 @@ export async function GET(request) {
                 COALESCE(u.first_name, ttpu.first_name) AS first_name,
                 COALESCE(u.last_name, ttpu.last_name) AS last_name,
                 COALESCE(op.player_name, ttpop.player_name) AS outside_player_name,
+                etp.player_name AS external_team_player_name,
                 op.id AS outside_player_record_id,
                 ttp.id AS tournament_player_record_id
              FROM cst_match_players mp
@@ -395,6 +424,8 @@ export async function GET(request) {
                 ON ttp.id = mp.tournament_team_player_id
              LEFT JOIN cst_users ttpu ON ttpu.id = ttp.user_id
              LEFT JOIN cst_outside_players ttpop ON ttpop.id = ttp.outside_player_id
+             LEFT JOIN cst_external_team_players etp
+                ON etp.id = mp.external_team_player_id
              ${whereClause}
              ORDER BY mp.id DESC`,
             values
@@ -440,6 +471,11 @@ export async function POST(request) {
 
         const matchId = Number(body.match_id);
         const teamId = Number(body.team_id);
+        const createdBy = Number(authUser.id);
+        const requestedAcademyId =
+            body.academy_id === undefined || body.academy_id === null || body.academy_id === ""
+                ? null
+                : Number(body.academy_id);
 
         const errors = {};
         if (!isPositiveInt(matchId)) errors.match_id = "Please choose a match.";
@@ -534,6 +570,13 @@ export async function POST(request) {
         }
 
         const isExternalTeam = matchTeam.team?.team_type === "External";
+        if (player.external_team_player_id !== null && !isExternalTeam) {
+            await connection.rollback();
+            return NextResponse.json(
+                { success: false, message: "External team players can only be assigned to an external team." },
+                { status: 400 }
+            );
+        }
         const finalPlayerFee = isExternalTeam ? 0 : playerFee;
         const finalPaidAmount = isExternalTeam ? 0 : paidAmount;
         const finalPaymentStatus = isExternalTeam || finalPlayerFee === 0
@@ -630,6 +673,7 @@ export async function POST(request) {
         // Check whether this player has already been selected for this match (Team A or Team B).
         let resolvedUserId = player.user_id;
         let resolvedOutsideId = player.outside_player_id;
+        const resolvedExternalTeamPlayerId = player.external_team_player_id;
         if (player.tournament_team_player_id !== null) {
             const [ttpRows] = await connection.execute(
                 `SELECT user_id, outside_player_id FROM cst_tournament_team_players WHERE id = ? LIMIT 1`,
@@ -656,6 +700,8 @@ export async function POST(request) {
                    (? IS NOT NULL AND (mp.outside_player_id = ? OR ttp.outside_player_id = ?))
                    OR
                    (? IS NOT NULL AND mp.tournament_team_player_id = ?)
+                   OR
+                   (? IS NOT NULL AND mp.external_team_player_id = ?)
                )
              LIMIT 1`,
             [
@@ -663,6 +709,7 @@ export async function POST(request) {
                 resolvedUserId, resolvedUserId, resolvedUserId,
                 resolvedOutsideId, resolvedOutsideId, resolvedOutsideId,
                 player.tournament_team_player_id, player.tournament_team_player_id,
+                resolvedExternalTeamPlayerId, resolvedExternalTeamPlayerId,
             ]
         );
 
@@ -706,7 +753,7 @@ export async function POST(request) {
         }
 
         // Enforce one captain and one vice-captain per team.
-        for (const role of ["captain", "vice_captain"]) {
+        for (const role of ["captain", "vice_captain", "wicket_keeper"]) {
             if (selection.data[role]) {
                 const [existing] = await connection.execute(
                     `SELECT id
@@ -740,6 +787,7 @@ export async function POST(request) {
                 user_id,
                 outside_player_id,
                 tournament_team_player_id,
+                external_team_player_id,
                 jersey_no,
                 playing_11,
                 substitute,
@@ -750,13 +798,14 @@ export async function POST(request) {
                 player_fee,
                 paid_amount,
                 payment_status
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             [
                 matchId,
                 teamId,
                 player.user_id,
                 player.outside_player_id,
                 player.tournament_team_player_id,
+                player.external_team_player_id,
                 selection.data.jersey_no,
                 selection.data.playing_11,
                 selection.data.substitute,

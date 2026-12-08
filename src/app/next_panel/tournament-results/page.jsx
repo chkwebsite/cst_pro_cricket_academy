@@ -38,7 +38,7 @@ const formatDate = (val) => {
     return `${d}/${m}/${y}`;
 };
 
-function TournamentResultsContent() {
+function TournamentResultsContent({ embeddedInTournamentManagement }) {
     const searchParams = useSearchParams();
     const me = useCurrentUser();
     const { tournaments, loading: tournamentsLoading } = useTournamentOptions(me);
@@ -104,9 +104,11 @@ function TournamentResultsContent() {
             <div className="bg-white rounded-4 shadow-sm p-4 mb-4">
                 <div className="d-flex flex-wrap justify-content-between align-items-center gap-3">
                     <div>
-                        <Link href="/next_panel/tournament-management" className="btn btn-sm btn-outline-secondary mb-3">
-                            <ArrowLeft size={16} className="me-2" /> Back to Tournament Hub
-                        </Link>
+                        {!embeddedInTournamentManagement && (
+                            <Link href="/next_panel/tournament-management" className="btn btn-sm btn-outline-secondary mb-3">
+                                <ArrowLeft size={16} className="me-2" /> Back to Tournament Hub
+                            </Link>
+                        )}
                         <h3 className="mb-1 d-flex align-items-center gap-2">
                             <Award className="text-primary" /> Tournament Match Results &amp; Win List
                         </h3>
@@ -479,10 +481,10 @@ function TournamentResultsContent() {
     );
 }
 
-export default function TournamentResultsPage() {
+export default function TournamentResultsPage({ embeddedInTournamentManagement = false } = {}) {
     return (
         <Suspense fallback={<div className="container-fluid py-5 text-center text-muted">Loading tournament results...</div>}>
-            <TournamentResultsContent />
+            <TournamentResultsContent embeddedInTournamentManagement={embeddedInTournamentManagement} />
         </Suspense>
     );
 }

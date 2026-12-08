@@ -3,6 +3,7 @@ import pool from "@/app/components/lib/db";
 import { getAuthenticatedUser } from "@/app/components/lib/tenant-isolation.js";
 import { autoUpdateTodayLiveMatches, validateMatchDateForScoring } from "@/app/components/lib/match-date-validator";
 import {
+    MIN_MATCH_PLAYERS_PER_TEAM,
     validateTournamentMatchSquadMinPlayers,
     validateQuickScoreConsistency,
 } from "@/app/components/lib/match-squad-validator";
@@ -362,7 +363,10 @@ export async function GET(request) {
                 team_a_players_count: teamAPlayersCount,
                 team_b_players_count: teamBPlayersCount,
                 min_squad_ready: Boolean(
-                    r.team_a_id && r.team_b_id && teamAPlayersCount >= 9 && teamBPlayersCount >= 9
+                    r.team_a_id &&
+                    r.team_b_id &&
+                    teamAPlayersCount >= MIN_MATCH_PLAYERS_PER_TEAM &&
+                    teamBPlayersCount >= MIN_MATCH_PLAYERS_PER_TEAM
                 ),
             };
         });

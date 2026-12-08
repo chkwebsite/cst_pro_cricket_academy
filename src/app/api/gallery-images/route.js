@@ -7,6 +7,7 @@ import { validateUploadedFile } from "@/app/components/lib/upload-validation";
 import { saveUploadedFile } from "@/app/components/lib/upload-fs";
 
 const MAX_IMAGE_SIZE = 2 * 1024 * 1024; // 2 MB
+const MAX_IMAGES_PER_ALBUM = 10;
 
 async function saveImage(file) {
     const validated = await validateUploadedFile(file, {
@@ -112,6 +113,7 @@ export async function GET(request) {
 export async function POST(request) {
     let connection;
     let imagePath = null;
+    let transactionStarted = false;
     try {
         const formData = await request.formData();
         const album_id = formData.get("album_id");
@@ -129,10 +131,12 @@ export async function POST(request) {
         if (!image || typeof image.arrayBuffer !== "function" || image.size <= 0) {
             errors.image = "Image file is required.";
         } else {
-            if (!ALLOWED_TYPES[image.type]) {
-                errors.image = "Only JPG, PNG and WEBP images are allowed.";
-            } else if (image.size > MAX_IMAGE_SIZE) {
-                errors.image = "Image must not exceed 2MB.";
+            const validatedImage = await validateUploadedFile(image, {
+                maxBytes: MAX_IMAGE_SIZE,
+                label: "gallery image",
+            });
+            if (!validatedImage.ok) {
+                errors.image = validatedImage.message;
             }
         }
 
@@ -145,11 +149,15 @@ export async function POST(request) {
         }
 
         connection = await pool.getConnection();
+        await connection.beginTransaction();
+        transactionStarted = true;
         const [albumRows] = await connection.execute(
-            "SELECT id, academy_id, branch_id FROM cst_gallery_albums WHERE id = ? AND is_deleted = 0 LIMIT 1",
+            "SELECT id, academy_id, branch_id FROM cst_gallery_albums WHERE id = ? AND is_deleted = 0 LIMIT 1 FOR UPDATE",
             [album_id]
         );
         if (!albumRows.length) {
+            await connection.rollback();
+            transactionStarted = false;
             return NextResponse.json({
                 success: false,
                 message: "Selected gallery album does not exist.",
@@ -159,6 +167,8 @@ export async function POST(request) {
 
         const authUser = await getAuthenticatedUser(request);
         if (authUser && !verifyRecordAccess(authUser, { academy_id: albumRows[0].academy_id, branch_id: albumRows[0].branch_id })) {
+            await connection.rollback();
+            transactionStarted = false;
             return NextResponse.json({
                 success: false,
                 message: "Forbidden. Gallery album belongs to another academy or branch."
@@ -171,8 +181,24 @@ export async function POST(request) {
                 "SELECT id FROM cst_users WHERE id = ? LIMIT 1", [uploaded_by]
             );
             if (!userRows.length) {
+                await connection.rollback();
+                transactionStarted = false;
                 return NextResponse.json({ success: false, message: "Invalid uploaded_by user" }, { status: 400 });
             }
+        }
+
+        const [countRows] = await connection.execute(
+            "SELECT COUNT(*) AS image_count FROM cst_gallery_images WHERE album_id = ? AND is_deleted = 0",
+            [album_id]
+        );
+        if (Number(countRows[0]?.image_count || 0) >= MAX_IMAGES_PER_ALBUM) {
+            await connection.rollback();
+            transactionStarted = false;
+            return NextResponse.json({
+                success: false,
+                message: `This album already has the maximum of ${MAX_IMAGES_PER_ALBUM} images. Delete an image before uploading another.`,
+                errors: { album_id: `Each album can contain at most ${MAX_IMAGES_PER_ALBUM} images.` },
+            }, { status: 400 });
         }
 
         imagePath = await saveImage(image);
@@ -182,6 +208,8 @@ export async function POST(request) {
              VALUES (?, ?, ?, ?, ?, ?, ?)`,
             [album_id, imagePath, image_caption, alt_text, Number(sort_order), Number(status), uploaded_by]
         );
+        await connection.commit();
+        transactionStarted = false;
 
         return NextResponse.json({
             success: true,
@@ -190,6 +218,13 @@ export async function POST(request) {
         }, { status: 201 });
     } catch (error) {
         console.error("POST Gallery Image Error:", error);
+        if (connection && transactionStarted) {
+            try {
+                await connection.rollback();
+            } catch (rollbackError) {
+                console.error("Rollback Gallery Image Error:", rollbackError);
+            }
+        }
         if (imagePath) {
             await fs.unlink(path.join(process.cwd(), "public", imagePath.replace(/^\//, ""))).catch(() => {});
         }

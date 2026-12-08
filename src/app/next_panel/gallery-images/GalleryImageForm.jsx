@@ -14,6 +14,7 @@ const EMPTY_FORM = {
     sort_order: 0,
     status: 1,
 };
+const MAX_IMAGES_PER_ALBUM = 10;
 
 export default function GalleryImageForm({ id = null, defaultAlbumId = "" }) {
     const router = useRouter();
@@ -30,12 +31,18 @@ export default function GalleryImageForm({ id = null, defaultAlbumId = "" }) {
     const [uploadMode, setUploadMode] = useState("single"); // "single" or "bulk" (bulk only on create)
 
     const [albums, setAlbums] = useState([]);
+    const [albumsLoading, setAlbumsLoading] = useState(true);
+    const [albumLoadError, setAlbumLoadError] = useState("");
     const [loading, setLoading] = useState(false);
     const [fetching, setFetching] = useState(false);
     const [uploadProgress, setUploadProgress] = useState("");
     const [error, setError] = useState("");
     const [fieldErrors, setFieldErrors] = useState({});
     const [successMsg, setSuccessMsg] = useState("");
+
+    const selectedAlbum = albums.find((album) => String(album.id) === String(formData.album_id));
+    const selectedAlbumImageCount = Number(selectedAlbum?.image_count || 0);
+    const remainingAlbumSlots = Math.max(0, MAX_IMAGES_PER_ALBUM - selectedAlbumImageCount);
 
     const clearError = (field) => {
         if (fieldErrors[field]) {
@@ -72,6 +79,21 @@ export default function GalleryImageForm({ id = null, defaultAlbumId = "" }) {
         const albumErr = validateField("album_id", formData.album_id);
         if (albumErr) errors.album_id = albumErr;
 
+        if (!isEdit) {
+            if (albumsLoading) {
+                errors.album_id = "Please wait for album image limits to load.";
+            } else if (albumLoadError) {
+                errors.album_id = "Unable to verify this album's image limit. Reload the page and try again.";
+            } else if (formData.album_id && !selectedAlbum) {
+                errors.album_id = "Please select a valid album.";
+            } else if (selectedAlbum) {
+                const requestedCount = uploadMode === "bulk" ? multipleFiles.length : 1;
+                if (selectedAlbumImageCount + requestedCount > MAX_IMAGES_PER_ALBUM) {
+                    errors.album_id = `This album has ${selectedAlbumImageCount} of ${MAX_IMAGES_PER_ALBUM} images. You can upload up to ${remainingAlbumSlots} more.`;
+                }
+            }
+        }
+
         if (!isEdit && uploadMode === "single" && !imageFile) {
             errors.image = "Please select an image file to upload.";
         }
@@ -100,11 +122,16 @@ export default function GalleryImageForm({ id = null, defaultAlbumId = "" }) {
             try {
                 const res = await fetch("/api/gallery-albums?status=1");
                 const json = await res.json();
-                if (res.ok && json.success) {
-                    setAlbums(json.data || []);
+                if (!res.ok || !json.success) {
+                    throw new Error(json.message || "Unable to load gallery albums.");
                 }
-            } catch {
-                // Ignore
+                setAlbums(Array.isArray(json.data) ? json.data : []);
+                setAlbumLoadError("");
+            } catch (err) {
+                setAlbumLoadError(err.message);
+                setError(err.message);
+            } finally {
+                setAlbumsLoading(false);
             }
         };
         loadAlbums();
@@ -172,6 +199,14 @@ export default function GalleryImageForm({ id = null, defaultAlbumId = "" }) {
             setMultipleFiles([]);
             return;
         }
+        if (selectedAlbum && selectedAlbumImageCount + files.length > MAX_IMAGES_PER_ALBUM) {
+            const msg = `This album has ${selectedAlbumImageCount} of ${MAX_IMAGES_PER_ALBUM} images. You can select up to ${remainingAlbumSlots} more.`;
+            setFieldErrors((prev) => ({ ...prev, image: msg }));
+            setError(msg);
+            e.target.value = "";
+            setMultipleFiles([]);
+            return;
+        }
         clearError("image");
         setError("");
         setMultipleFiles(files);
@@ -186,6 +221,7 @@ export default function GalleryImageForm({ id = null, defaultAlbumId = "" }) {
             return;
         }
 
+        let bulkUploadedCount = 0;
         try {
             setLoading(true);
 
@@ -223,7 +259,6 @@ export default function GalleryImageForm({ id = null, defaultAlbumId = "" }) {
                 }, 800);
             } else if (uploadMode === "bulk") {
                 // Bulk upload images sequentially
-                let successCount = 0;
                 for (let i = 0; i < multipleFiles.length; i++) {
                     const file = multipleFiles[i];
                     setUploadProgress(`Uploading photo ${i + 1} of ${multipleFiles.length}...`);
@@ -246,10 +281,21 @@ export default function GalleryImageForm({ id = null, defaultAlbumId = "" }) {
                         method: "POST",
                         body: fd,
                     });
-                    if (res.ok) successCount++;
+                    const json = await res.json();
+                    if (!res.ok || !json.success) {
+                        throw new Error(json.message || `Failed to upload "${file.name}".`);
+                    }
+                    bulkUploadedCount++;
+                    setAlbums((previous) =>
+                        previous.map((album) =>
+                            String(album.id) === String(formData.album_id)
+                                ? { ...album, image_count: Number(album.image_count || 0) + 1 }
+                                : album
+                        )
+                    );
                 }
 
-                setSuccessMsg(`Successfully uploaded ${successCount} images!`);
+                setSuccessMsg(`Successfully uploaded ${bulkUploadedCount} images!`);
                 setTimeout(() => {
                     router.push(`/next_panel/gallery-images?album_id=${formData.album_id}`);
                 }, 1000);
@@ -288,7 +334,11 @@ export default function GalleryImageForm({ id = null, defaultAlbumId = "" }) {
                 }, 800);
             }
         } catch (err) {
-            setError(err.message);
+            setError(
+                bulkUploadedCount > 0
+                    ? `Uploaded ${bulkUploadedCount} of ${multipleFiles.length} images before stopping. ${err.message}`
+                    : err.message
+            );
         } finally {
             setLoading(false);
             setUploadProgress("");
@@ -398,6 +448,7 @@ export default function GalleryImageForm({ id = null, defaultAlbumId = "" }) {
                                         name="album_id"
                                         className={`form-select ${fieldErrors.album_id ? "is-invalid border-danger" : ""}`}
                                         value={formData.album_id}
+                                        disabled={albumsLoading}
                                         onChange={(e) => {
                                             clearError("album_id");
                                             setFormData({ ...formData, album_id: e.target.value });
@@ -413,6 +464,14 @@ export default function GalleryImageForm({ id = null, defaultAlbumId = "" }) {
                                         ))}
                                     </select>
                                     <FormError error={fieldErrors.album_id} />
+                                    {selectedAlbum && !isEdit && (
+                                        <small className={`d-block mt-1 ${remainingAlbumSlots === 0 ? "text-danger" : "text-muted"}`}>
+                                            {selectedAlbumImageCount} of {MAX_IMAGES_PER_ALBUM} images used
+                                            {remainingAlbumSlots === 0
+                                                ? ". Delete an image before uploading more."
+                                                : `; ${remainingAlbumSlots} slot(s) remaining.`}
+                                        </small>
+                                    )}
                                 </div>
 
                                 <div className="col-md-3">
@@ -497,7 +556,7 @@ export default function GalleryImageForm({ id = null, defaultAlbumId = "" }) {
                                         />
                                         <FormError error={fieldErrors.image} />
                                         <small className="text-muted d-block mt-2">
-                                            Supported formats: JPG, PNG, WEBP (Max 2MB each).
+                                            Supported formats: JPG, PNG, WEBP (Max 2MB each). Each album can contain up to 10 images.
                                         </small>
                                     </div>
                                     {multipleFiles.length > 0 && (
@@ -564,11 +623,13 @@ export default function GalleryImageForm({ id = null, defaultAlbumId = "" }) {
                             <button
                                 type="submit"
                                 className="btn btn-primary px-4 d-flex align-items-center gap-2"
-                                disabled={loading}
+                                disabled={loading || albumsLoading}
                             >
                                 <Save size={18} />
                                 {loading
                                     ? "Processing..."
+                                    : albumsLoading
+                                    ? "Loading albums..."
                                     : isEdit
                                     ? "Update Image"
                                     : uploadMode === "bulk"

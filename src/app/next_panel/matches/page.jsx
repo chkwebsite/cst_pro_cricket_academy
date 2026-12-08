@@ -1,11 +1,14 @@
 "use client";
 
-import { ArrowBigLeft, ArrowLeft, Ban, Edit, MapPin, Search, SearchSlash, Swords, Trophy } from "lucide-react";
+import { ArrowBigLeft, ArrowLeft, Ban, Edit, MapPin, Search, SearchSlash, Swords, Trophy, UsersRound } from "lucide-react";
 import Link from "next/link";
 import { useState, useEffect } from "react";
 import GroundDetailsModal from "../components/GroundDetailsModal";
 import Pagination from "../components/Pagination";
 import { useUser } from "../components/UserContext";
+import useCurrentUser, { ROLES } from "../teams/useCurrentUser";
+import useOrgOptions from "../teams/useOrgOptions";
+import OrganizationScopeFilters from "../components/OrganizationScopeFilters";
 
 const MATCH_TYPES = ["Practice", "Friendly", "League", "Tournament", "Knockout"];
 const MATCH_STATUSES = ["Scheduled", "Live", "Completed", "Cancelled", "Postponed"];
@@ -72,8 +75,15 @@ const getEffectiveStatus = (item) => {
     return raw || "Scheduled";
 };
 
-export default function MatchesPage() {
+export default function MatchesPage({
+    initialTeamFilter = null,
+    onInitialTeamFilterApplied,
+    onOpenMatchPlayersForTeam,
+    embeddedInMatchManagement = false,
+} = {}) {
     const { user } = useUser();
+    const me = useCurrentUser();
+    const { academies, branches, error: orgError } = useOrgOptions(me);
     const isUmpire = Boolean(
         user?.isUmpire ||
         String(user?.user_type || user?.role || user?.role_name || "").toLowerCase().includes("umpire")
@@ -82,19 +92,59 @@ export default function MatchesPage() {
     const [error, setError] = useState(null);
     const [notice, setNotice] = useState(null);
     const [matches, setMatches] = useState([]);
+    const [teamOptions, setTeamOptions] = useState([]);
+    const [teamOptionsError, setTeamOptionsError] = useState(null);
     const [page, setPage] = useState(1);
     const PAGE_SIZE = 10;
     const [groundDetailsId, setGroundDetailsId] = useState(null);
+    const [openPlayersMenuMatchId, setOpenPlayersMenuMatchId] = useState("");
 
     // Filters (all supported server-side by GET /api/matches)
     const [search, setSearch] = useState("");
     const [matchType, setMatchType] = useState("");
     const [status, setStatus] = useState("");
+    const [academyId, setAcademyId] = useState("");
+    const [branchId, setBranchId] = useState("");
+    const [teamId, setTeamId] = useState(initialTeamFilter?.id ? String(initialTeamFilter.id) : "");
+    const [initialTeamName] = useState(initialTeamFilter?.name || "");
     const [dateFrom, setDateFrom] = useState("");
     const [dateTo, setDateTo] = useState("");
 
     // Bumped after a cancel so the list is re-fetched from the server
     const [reload, setReload] = useState(0);
+    const effectiveAcademyId = me.role === ROLES.SUPER ? academyId : (me.academyId ?? "");
+    const effectiveBranchId = me.role === ROLES.BRANCH ? (me.branchId ?? "") : branchId;
+
+    useEffect(() => {
+        if (initialTeamFilter) onInitialTeamFilterApplied?.();
+    }, [initialTeamFilter, onInitialTeamFilterApplied]);
+
+    useEffect(() => {
+        if (!me.ready) return;
+
+        const controller = new AbortController();
+        (async () => {
+            try {
+                const params = new URLSearchParams();
+                if (effectiveAcademyId) params.set("academy_id", effectiveAcademyId);
+                if (effectiveBranchId) params.set("branch_id", effectiveBranchId);
+                const query = params.toString();
+                const res = await fetch(`/api/teams${query ? `?${query}` : ""}`, {
+                    signal: controller.signal,
+                });
+                const json = await res.json();
+                if (!res.ok || !json.success) {
+                    throw new Error(json.message || "Unable to load teams for the filter.");
+                }
+                setTeamOptions(json.data || []);
+                setTeamOptionsError(null);
+            } catch (err) {
+                if (err.name !== "AbortError") setTeamOptionsError(err.message);
+            }
+        })();
+
+        return () => controller.abort();
+    }, [me.ready, effectiveAcademyId, effectiveBranchId]);
 
     // Debounced fetch so we don't hit the API on every keystroke
     useEffect(() => {
@@ -109,6 +159,9 @@ export default function MatchesPage() {
                 if (search.trim()) params.set("search", search.trim());
                 if (matchType) params.set("match_type", matchType);
                 if (status) params.set("status", status);
+                if (me.role === ROLES.SUPER && effectiveAcademyId) params.set("academy_id", effectiveAcademyId);
+                if (effectiveBranchId) params.set("branch_id", effectiveBranchId);
+                if (teamId) params.set("team_id", teamId);
                 if (dateFrom) params.set("date_from", dateFrom);
                 if (dateTo) params.set("date_to", dateTo);
 
@@ -133,13 +186,16 @@ export default function MatchesPage() {
             clearTimeout(timer);
             controller.abort();
         };
-    }, [search, matchType, status, dateFrom, dateTo, reload]);
+    }, [search, matchType, status, me.role, effectiveAcademyId, effectiveBranchId, teamId, dateFrom, dateTo, reload]);
 
     const handleClear = (e) => {
         e.preventDefault();
         setSearch("");
         setMatchType("");
         setStatus("");
+        setAcademyId("");
+        setBranchId("");
+        setTeamId("");
         setDateFrom("");
         setDateTo("");
     };
@@ -172,16 +228,18 @@ export default function MatchesPage() {
                 {/* Header */}
                 <div className="col-sm-12">
                     <div className="bg-white rounded-4 shadow-sm p-4 mb-4">
-                        <div className="d-flex justify-content-between align-items-center gap-3">
+                        <div className="d-flex flex-wrap justify-content-between align-items-center gap-3">
                             <div>
-                                {!isUmpire ? (
-                                    <Link href="match-management" className="btn btn-sm btn-outline-secondary mb-3">
-                                        <ArrowLeft size={16} className="me-2"/> Back to match management
-                                    </Link>
-                                ) : (
-                                    <Link href="/next_panel/dashboard" className="btn btn-sm btn-outline-secondary mb-3">
-                                        <ArrowLeft size={16} className="me-2"/> Back to Dashboard
-                                    </Link>
+                                {!embeddedInMatchManagement && (
+                                    !isUmpire ? (
+                                        <Link href="match-management" className="btn btn-sm btn-outline-secondary mb-3">
+                                            <ArrowLeft size={16} className="me-2"/> Back to match management
+                                        </Link>
+                                    ) : (
+                                        <Link href="/next_panel/dashboard" className="btn btn-sm btn-outline-secondary mb-3">
+                                            <ArrowLeft size={16} className="me-2"/> Back to Dashboard
+                                        </Link>
+                                    )
                                 )}
                                 <h3 className="mb-0"><Swords /> {isUmpire ? "My Assigned Matches" : "Matches"}</h3>
                                 <p className="text-muted mb-0">
@@ -201,7 +259,7 @@ export default function MatchesPage() {
 
                 {/* Filters */}
                 <div className="col-sm-12">
-                    <div className="d-flex flex-wrap align-items-center gap-3">
+                    <div className="d-flex flex-wrap align-items-end gap-2 p-3 bg-white border rounded-4 shadow-sm">
                         <div className="input-group" style={{ maxWidth: "300px" }}>
                             <span className="input-group-text bg-white"><Search size={18} /></span>
                             <input
@@ -234,6 +292,39 @@ export default function MatchesPage() {
                             <option value="">Choose Status</option>
                             {MATCH_STATUSES.map((s) => (
                                 <option key={s} value={s}>{s}</option>
+                            ))}
+                        </select>
+
+                        <OrganizationScopeFilters
+                            me={me}
+                            academies={academies}
+                            branches={branches}
+                            academyId={academyId}
+                            branchId={branchId}
+                            onAcademyChange={(value) => {
+                                setAcademyId(value);
+                                setBranchId("");
+                                setTeamId("");
+                            }}
+                            onBranchChange={(value) => {
+                                setBranchId(value);
+                                setTeamId("");
+                            }}
+                        />
+
+                        <select
+                            className="form-select"
+                            value={teamId}
+                            onChange={(e) => setTeamId(e.target.value)}
+                            aria-label="Filter by team"
+                            style={{ maxWidth: "220px" }}
+                        >
+                            <option value="">All Teams</option>
+                            {teamId && !teamOptions.some((team) => String(team.id) === teamId) && (
+                                <option value={teamId}>{initialTeamName || `Team #${teamId}`}</option>
+                            )}
+                            {teamOptions.map((team) => (
+                                <option key={team.id} value={team.id}>{team.team_name}</option>
                             ))}
                         </select>
 
@@ -271,6 +362,7 @@ export default function MatchesPage() {
                 {/* Table */}
                 <div className="col-sm-12">
                     {error && <div className="alert alert-danger">{error}</div>}
+                    {(orgError || teamOptionsError) && <div className="alert alert-danger">{orgError || teamOptionsError}</div>}
                     {notice && <div className="alert alert-success">{notice}</div>}
 
                     {loading ? (
@@ -302,11 +394,63 @@ export default function MatchesPage() {
                                             ? Boolean(item.has_scoreboard)
                                             : (Number(item.innings_count) > 0 || Number(item.scorecard_count) > 0 || Boolean(item.team_a_score || item.team_b_score));
                                         const showWaitNotice = (effStatus === "Completed" || isPast) && !hasScoreboard;
+                                        const isLastMatchRow = idx === pagedMatches.length - 1;
+                                        const matchTeams = [
+                                            { id: item.team_a_id, name: item.team_a_name, label: "Team A" },
+                                            { id: item.team_b_id, name: item.team_b_name, label: "Team B" },
+                                        ].filter((team) => team.id);
                                         return (
                                             <tr key={item.id}>
                                                 <th>{(page - 1) * PAGE_SIZE + idx + 1}</th>
                                                 <td>
                                                     <div className="d-flex justify-content-start gap-2">
+                                                        {!isUmpire && onOpenMatchPlayersForTeam && (
+                                                            <div className={`dropdown position-relative ${isLastMatchRow ? "dropup" : ""}`}>
+                                                                <button
+                                                                    type="button"
+                                                                    className="btn btn-outline-success"
+                                                                    onClick={() => setOpenPlayersMenuMatchId((current) => String(current) === String(item.id) ? "" : String(item.id))}
+                                                                    aria-label={`Choose a team to manage players for ${item.match_no || `Match #${item.id}`}`}
+                                                                    aria-haspopup="menu"
+                                                                    aria-expanded={String(openPlayersMenuMatchId) === String(item.id)}
+                                                                    title="Manage match players"
+                                                                >
+                                                                    <UsersRound size={16} />
+                                                                </button>
+                                                                {String(openPlayersMenuMatchId) === String(item.id) && (
+                                                                    <div
+                                                                        className="dropdown-menu show p-2"
+                                                                        role="menu"
+                                                                        style={{
+                                                                            minWidth: "220px",
+                                                                            top: isLastMatchRow ? "auto" : "100%",
+                                                                            bottom: isLastMatchRow ? "100%" : "auto",
+                                                                            marginBottom: isLastMatchRow ? "0.25rem" : undefined,
+                                                                        }}
+                                                                    >
+                                                                        <div className="dropdown-header">Choose a team</div>
+                                                                        {matchTeams.map((team) => (
+                                                                            <button
+                                                                                key={team.id}
+                                                                                type="button"
+                                                                                className="dropdown-item rounded-2"
+                                                                                role="menuitem"
+                                                                                onClick={() => {
+                                                                                    setOpenPlayersMenuMatchId("");
+                                                                                    onOpenMatchPlayersForTeam({
+                                                                                        matchId: item.id,
+                                                                                        teamId: team.id,
+                                                                                    });
+                                                                                }}
+                                                                            >
+                                                                                <span className="text-muted me-2">{team.label}</span>
+                                                                                {team.name}
+                                                                            </button>
+                                                                        ))}
+                                                                    </div>
+                                                                )}
+                                                            </div>
+                                                        )}
                                                         <Link
                                                             href={`/next_panel/matches/${item.id}/scorecard`}
                                                             className={`btn ${showWaitNotice ? "btn-warning text-dark" : "btn-outline-primary"}`}

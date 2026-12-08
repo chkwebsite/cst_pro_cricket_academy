@@ -8,6 +8,9 @@ import { FormError } from "@/app/components/form";
 import { normalizeUploadUrl } from "@/app/components/lib/upload-path";
 
 const CODE_PREFIX = "GD-CODE-";
+const MAX_GROUND_IMAGES = 4;
+const MAX_GROUND_IMAGE_SIZE = 2 * 1024 * 1024;
+const GROUND_IMAGE_TYPES = ["image/jpeg", "image/jpg", "image/png", "image/webp"];
 
 const EMPTY_FORM = {
     academy_id: "",
@@ -366,6 +369,24 @@ export default function GroundForm({ id = null, initialGroundCode = "", defaultA
         if (!id || picked.length === 0) return;
 
         setImageError("");
+        const remaining = MAX_GROUND_IMAGES - groundImages.length;
+        if (picked.length > remaining) {
+            setImageError(
+                `A ground can have up to ${MAX_GROUND_IMAGES} images. This ground already has ${groundImages.length}; you can upload ${Math.max(remaining, 0)} more.`
+            );
+            return;
+        }
+        const invalidType = picked.find((file) => !GROUND_IMAGE_TYPES.includes(file.type));
+        if (invalidType) {
+            setImageError(`${invalidType.name}: choose a JPG, PNG, or WEBP image.`);
+            return;
+        }
+        const oversized = picked.find((file) => file.size > MAX_GROUND_IMAGE_SIZE);
+        if (oversized) {
+            setImageError(`${oversized.name}: each ground image must be 2 MB or smaller.`);
+            return;
+        }
+
         setImagesBusy(true);
         try {
             const fd = new FormData();
@@ -650,7 +671,7 @@ export default function GroundForm({ id = null, initialGroundCode = "", defaultA
                         <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
                             <div>
                                 <h6 className="mb-0">Ground Photos ({groundImages.length})</h6>
-                                <small className="text-muted">Upload multiple JPG, PNG or WEBP images (up to 2MB each). Photos uploaded from the mobile app also appear here.</small>
+                                <small className="text-muted">Upload up to 4 JPG, PNG or WEBP images per ground (2 MB each). Photos uploaded from the mobile app also appear here.</small>
                             </div>
                             <label className={`btn btn-sm btn-outline-primary ${imagesBusy ? "disabled" : ""}`}>
                                 <Upload size={15} className="me-1" />

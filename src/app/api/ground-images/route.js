@@ -7,6 +7,9 @@ import { validateUploadedFile } from "@/app/components/lib/upload-validation";
 import { saveUploadedFile } from "@/app/components/lib/upload-fs";
 import { normalizeUploadUrl } from "@/app/components/lib/upload-path";
 
+const MAX_GROUND_IMAGES = 4;
+const MAX_GROUND_IMAGE_SIZE = 2 * 1024 * 1024;
+
 async function verifyGroundOwnership(connection, groundId, authUser) {
     const [rows] = await connection.query(
         `SELECT id, academy_id, branch_id FROM cst_ground WHERE id = ? AND is_deleted = 0 LIMIT 1`,
@@ -149,7 +152,9 @@ export async function POST(request) {
         const formData = await request.formData();
 
         const ground_id = formData.get("ground_id");
-        const files = formData.getAll("ground_images");
+        const files = formData.getAll("ground_images").filter(
+            (file) => file && typeof file.arrayBuffer === "function" && file.size > 0
+        );
 
         const errors = {};
         if (!ground_id) {
@@ -157,6 +162,9 @@ export async function POST(request) {
         }
         if (!files || files.length === 0) {
             errors.ground_images = "At least one image is required.";
+        }
+        if (files.length > MAX_GROUND_IMAGES) {
+            errors.ground_images = `A ground can have a maximum of ${MAX_GROUND_IMAGES} images.`;
         }
 
         if (Object.keys(errors).length > 0) {
@@ -196,6 +204,41 @@ export async function POST(request) {
             recursive: true,
         });
 
+        await connection.beginTransaction();
+
+        const [lockedGround] = await connection.query(
+            `SELECT id
+             FROM cst_ground
+             WHERE id = ? AND is_deleted = 0
+             FOR UPDATE`,
+            [ground_id]
+        );
+        if (lockedGround.length === 0) {
+            await connection.rollback();
+            return NextResponse.json(
+                { success: false, message: "Ground not found" },
+                { status: 404 }
+            );
+        }
+
+        const [countRows] = await connection.query(
+            `SELECT COUNT(*) AS total
+             FROM cst_ground_images
+             WHERE ground_id = ? AND status = 1`,
+            [ground_id]
+        );
+        const existingImageCount = Number(countRows[0]?.total || 0);
+        if (existingImageCount + files.length > MAX_GROUND_IMAGES) {
+            await connection.rollback();
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: `A ground can have up to ${MAX_GROUND_IMAGES} images. This ground already has ${existingImageCount}; you can upload ${Math.max(MAX_GROUND_IMAGES - existingImageCount, 0)} more.`,
+                },
+                { status: 400 }
+            );
+        }
+
         // Check if ground already has an active primary image
         const [primaryRows] = await connection.query(
             `SELECT id
@@ -208,8 +251,6 @@ export async function POST(request) {
         );
         const hasPrimary = primaryRows.length > 0;
 
-        await connection.beginTransaction();
-
         const uploadedImages = [];
 
         for (const file of files) {
@@ -218,7 +259,7 @@ export async function POST(request) {
             }
 
             const validated = await validateUploadedFile(file, {
-                maxBytes: 2 * 1024 * 1024,
+                maxBytes: MAX_GROUND_IMAGE_SIZE,
                 label: "ground image",
             });
 

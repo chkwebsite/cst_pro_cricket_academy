@@ -105,10 +105,10 @@ export function calculateEconomy(runsConceded, ballsBowled) {
     return ((r * 6) / b).toFixed(2);
 }
 
-export const MIN_MATCH_PLAYERS_PER_TEAM = 9;
+export const MIN_MATCH_PLAYERS_PER_TEAM = 11;
 
 /**
- * Evaluates whether BOTH teams in a match/fixture have at least `minPerTeam` (9) active players.
+ * Evaluates whether BOTH teams in a match/fixture have at least `minPerTeam` active players.
  * Prefers counting `matchPlayersList` when provided (non-null), otherwise uses
  * `team_a_players_count` / `team_b_players_count` from match/fixture API payloads.
  */
@@ -227,6 +227,7 @@ export function getPlayerDisplayName(player) {
     if (player.player_name) return player.player_name;
     const parts = [player.first_name, player.last_name].filter(Boolean);
     if (parts.length > 0) return parts.join(" ");
+    if (player.external_team_player_name) return player.external_team_player_name;
     if (player.outside_player_name) return player.outside_player_name;
     if (player.outside_player_id) return `Outside player #${player.outside_player_id}`;
     if (player.tournament_team_player_id) return `Tournament player #${player.tournament_team_player_id}`;

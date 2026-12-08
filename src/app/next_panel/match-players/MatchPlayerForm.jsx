@@ -4,11 +4,13 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { FormError, RequiredLabel } from "@/app/components/form";
 import OutsidePlayerForm from "../outside-players/OutsidePlayerForm";
+import ExternalTeamPlayerForm from "../external-team-players/ExternalTeamPlayerForm";
 import useCurrentUser from "../teams/useCurrentUser";
 
 const PLAYER_SOURCES = [
     { value: "user_id", label: "Registered user" },
     { value: "outside_player_id", label: "Outside player" },
+    { value: "external_team_player_id", label: "External Team Player" },
 ];
 const PAYMENT_MODES = ["Cash", "UPI", "Card", "Bank Transfer", "Cheque"];
 
@@ -48,6 +50,9 @@ export default function MatchPlayerForm({ id = null, returnTo = "/next_panel/mat
     const [registeredPlayersLoading, setRegisteredPlayersLoading] = useState(false);
     const [outsidePlayers, setOutsidePlayers] = useState([]);
     const [outsidePlayersLoading, setOutsidePlayersLoading] = useState(false);
+    const [externalTeamPlayers, setExternalTeamPlayers] = useState([]);
+    const [externalTeamPlayersLoading, setExternalTeamPlayersLoading] = useState(false);
+    const [selectedPlayerIds, setSelectedPlayerIds] = useState([]);
     const [showOutsidePlayerModal, setShowOutsidePlayerModal] = useState(false);
     const [loading, setLoading] = useState(false);
     const [fetching, setFetching] = useState(false);
@@ -108,8 +113,12 @@ export default function MatchPlayerForm({ id = null, returnTo = "/next_panel/mat
         const tErr = validateField("team_id", formData.team_id);
         if (tErr) errs.team_id = tErr;
 
-        const pErr = validateField("player_ref", formData.player_ref);
-        if (pErr) errs.player_ref = pErr;
+        if (isEdit) {
+            const pErr = validateField("player_ref", formData.player_ref);
+            if (pErr) errs.player_ref = pErr;
+        } else if (selectedPlayerIds.length === 0) {
+            errs.player_ref = "Select at least one player.";
+        }
 
         if (!isExternalTeam) {
             const fErr = validateField("player_fee", formData.player_fee);
@@ -148,6 +157,15 @@ export default function MatchPlayerForm({ id = null, returnTo = "/next_panel/mat
     const isPlaying = formData.selection === "playing_11";
     const registeredPlayerOptions = registeredPlayersTeamId === String(formData.team_id)
         ? registeredPlayers.filter((player) => player.user_id)
+        : [];
+    const availablePlayers = formData.player_source === "user_id"
+        ? registeredPlayerOptions
+        : formData.player_source === "outside_player_id"
+        ? outsidePlayers
+        : formData.player_source === "external_team_player_id"
+        ? externalTeamPlayers.filter((player) =>
+            !player.match_id || Number(player.match_id) === Number(formData.match_id)
+        )
         : [];
 
     useEffect(() => {
@@ -247,23 +265,38 @@ export default function MatchPlayerForm({ id = null, returnTo = "/next_panel/mat
         return () => controller.abort();
     }, [formData.player_source]);
 
-    // Auto-fill player fee when match and an academy team (from any branch) are selected
     useEffect(() => {
-        if (isEdit || !formData.match_id || !formData.team_id || !selectedMatch) return;
-        if (isExternalTeam) return;
-
-        const matchFee = Number(selectedMatch.match_fee);
-        const tournFee = Number(selectedMatch.tournament_player_fee);
-        const autoFee = (Number.isFinite(matchFee) && matchFee > 0)
-            ? matchFee
-            : (Number.isFinite(tournFee) && tournFee > 0)
-            ? tournFee
-            : 0;
-
-        if (autoFee > 0 && Number(formData.player_fee) === 0) {
-            setFormData((prev) => ({ ...prev, player_fee: autoFee }));
+        if (!formData.team_id || formData.player_source !== "external_team_player_id") {
+            return;
         }
-    }, [isEdit, formData.match_id, formData.team_id, selectedMatch, isExternalTeam]);
+
+        const controller = new AbortController();
+        const loadExternalTeamPlayers = async () => {
+            try {
+                setExternalTeamPlayersLoading(true);
+                const params = new URLSearchParams({
+                    team_id: formData.team_id,
+                    status: "1",
+                    limit: "200",
+                });
+                const res = await fetch(`/api/external-team-players?${params.toString()}`, {
+                    signal: controller.signal,
+                });
+                const result = await res.json();
+                if (!res.ok || !result.success) {
+                    throw new Error(result.message || "Unable to load external team players.");
+                }
+                setExternalTeamPlayers(result.data || []);
+            } catch (err) {
+                if (err.name !== "AbortError") setError(err.message);
+            } finally {
+                if (!controller.signal.aborted) setExternalTeamPlayersLoading(false);
+            }
+        };
+
+        loadExternalTeamPlayers();
+        return () => controller.abort();
+    }, [formData.team_id, formData.player_source]);
 
     // Edit mode
     useEffect(() => {
@@ -279,6 +312,8 @@ export default function MatchPlayerForm({ id = null, returnTo = "/next_panel/mat
                 const d = result.data;
                 const playerSource = d.user_id
                     ? "user_id"
+                    : d.external_team_player_id
+                    ? "external_team_player_id"
                     : d.outside_player_id
                     ? "outside_player_id"
                     : "tournament_team_player_id";
@@ -309,24 +344,30 @@ export default function MatchPlayerForm({ id = null, returnTo = "/next_panel/mat
     const handleChange = (e) => {
         const { name, value, type, checked } = e.target;
         clearError(name);
+        if (["match_id", "team_id", "player_source"].includes(name)) {
+            setSelectedPlayerIds([]);
+        }
         const registeredPlayer = name === "player_ref" && formData.player_source === "user_id"
             ? registeredPlayerOptions.find((player) => Number(player.user_id) === Number(value))
             : null;
 
-        if (name === "match_id" && !value) {
+        if (name === "match_id") {
             setMatchExistingPlayers([]);
+            setMatchExistingPlayersLoading(Boolean(value));
         }
 
         if (name === "player_ref" && value) {
             const selectedRef = Number(value);
             const isUserSource = formData.player_source === "user_id";
             const isOutsideSource = formData.player_source === "outside_player_id";
+            const isExternalTeamSource = formData.player_source === "external_team_player_id";
             const isTournamentSource = formData.player_source === "tournament_team_player_id";
 
             const alreadyPlaying = matchExistingPlayers.find((mp) => {
                 if (isEdit && Number(mp.id) === Number(id)) return false;
                 if (isUserSource && Number(mp.user_id) === selectedRef) return true;
                 if (isOutsideSource && Number(mp.outside_player_id) === selectedRef) return true;
+                if (isExternalTeamSource && Number(mp.external_team_player_id) === selectedRef) return true;
                 if (isTournamentSource && Number(mp.tournament_team_player_id) === selectedRef) return true;
                 return false;
             });
@@ -352,6 +393,9 @@ export default function MatchPlayerForm({ id = null, returnTo = "/next_panel/mat
                 next.jersey_no = "";
                 next.player_fee = 0;
                 next.paid_amount = 0;
+                if (formData.player_source === "external_team_player_id") {
+                    next.player_source = "user_id";
+                }
             }
             if (name === "team_id") {
                 next.player_ref = "";
@@ -365,16 +409,21 @@ export default function MatchPlayerForm({ id = null, returnTo = "/next_panel/mat
                 if (teamType === "External") {
                     next.player_fee = 0;
                     next.paid_amount = 0;
-                } else if (value && currentMatch) {
-                    const matchFee = Number(currentMatch.match_fee);
-                    const tournFee = Number(currentMatch.tournament_player_fee);
-                    const autoFee = (Number.isFinite(matchFee) && matchFee > 0)
-                        ? matchFee
-                        : (Number.isFinite(tournFee) && tournFee > 0)
-                        ? tournFee
-                        : 0;
-                    if (autoFee > 0) {
-                        next.player_fee = autoFee;
+                } else {
+                    if (formData.player_source === "external_team_player_id") {
+                        next.player_source = "user_id";
+                    }
+                    if (value && currentMatch) {
+                        const matchFee = Number(currentMatch.match_fee);
+                        const tournFee = Number(currentMatch.tournament_player_fee);
+                        const autoFee = (Number.isFinite(matchFee) && matchFee > 0)
+                            ? matchFee
+                            : (Number.isFinite(tournFee) && tournFee > 0)
+                            ? tournFee
+                            : 0;
+                        if (autoFee > 0) {
+                            next.player_fee = autoFee;
+                        }
                     }
                 }
             }
@@ -407,38 +456,43 @@ export default function MatchPlayerForm({ id = null, returnTo = "/next_panel/mat
 
         const matchId = Number(formData.match_id);
         const teamId = Number(formData.team_id);
-        const ref = Number(formData.player_ref);
+        const refs = isEdit ? [String(formData.player_ref)] : [...new Set(selectedPlayerIds)];
 
         const playerFee = isExternalTeam ? 0 : Number(formData.player_fee);
         const paidAmount = isExternalTeam || isEdit ? 0 : Number(formData.paid_amount);
 
-        const alreadyPlaying = matchExistingPlayers.find((mp) => {
-            if (isEdit && Number(mp.id) === Number(id)) return false;
-            if (formData.player_source === "user_id" && Number(mp.user_id) === ref) return true;
-            if (formData.player_source === "outside_player_id" && Number(mp.outside_player_id) === ref) return true;
-            if (formData.player_source === "tournament_team_player_id" && Number(mp.tournament_team_player_id) === ref) return true;
-            return false;
-        });
-
-        if (alreadyPlaying) {
-            const teamName = alreadyPlaying.team_name || "another team";
-            alert(`Player is already participating in this match under team "${teamName}".`);
+        const duplicate = refs.find((ref) => matchExistingPlayers.some((mp) =>
+            !(isEdit && Number(mp.id) === Number(id)) &&
+            Number(mp[formData.player_source]) === Number(ref)
+        ));
+        if (duplicate) {
+            const alreadyPlaying = matchExistingPlayers.find((mp) =>
+                !(isEdit && Number(mp.id) === Number(id)) &&
+                Number(mp[formData.player_source]) === Number(duplicate)
+            );
+            const teamName = alreadyPlaying?.team_name || "another team";
             return setError(`Player is already participating in this match under team "${teamName}".`);
         }
 
         try {
             setLoading(true);
             setError("");
+            const added = [];
+            const failed = [];
+            const selectedTeamName = Number(teamId) === Number(selectedMatch?.team_a_id)
+                ? selectedMatch?.team_a_name
+                : selectedMatch?.team_b_name;
 
-            const res = await fetch(isEdit ? `/api/match-players/${id}` : "/api/match-players", {
-                method: isEdit ? "PUT" : "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
+            for (const ref of refs) {
+                const playerRecord = availablePlayers.find((player) =>
+                    Number(formData.player_source === "user_id" ? player.user_id : player.id) === Number(ref)
+                );
+                const singleSelection = refs.length === 1;
+                const body = {
                     match_id: matchId,
                     team_id: teamId,
-                    // exactly one player reference
-                    [formData.player_source]: ref,
-                    jersey_no: formData.jersey_no.trim() || null,
+                    [formData.player_source]: Number(ref),
+                    jersey_no: formData.jersey_no.trim() || playerRecord?.jersey_no || playerRecord?.jersey_number || null,
                     player_fee: playerFee,
                     ...(!isEdit ? {
                         paid_amount: paidAmount,
@@ -449,29 +503,51 @@ export default function MatchPlayerForm({ id = null, returnTo = "/next_panel/mat
                     } : {}),
                     playing_11: isPlaying,
                     substitute: !isPlaying,
-                    captain: formData.captain,
-                    vice_captain: formData.vice_captain,
-                    wicket_keeper: formData.wicket_keeper,
+                    captain: singleSelection && formData.captain,
+                    vice_captain: singleSelection && formData.vice_captain,
+                    wicket_keeper: singleSelection && formData.wicket_keeper,
                     status: Number(formData.status),
-                }),
-            });
-            const data = await res.json();
-            if (!res.ok || !data.success) {
-                if (data.errors) {
-                    setFieldErrors(data.errors);
-                    const firstKey = Object.keys(data.errors)[0];
-                    if (firstKey) {
-                        const el = document.querySelector(`[name="${firstKey}"], #${firstKey}`);
-                        if (el) {
-                            el.scrollIntoView({ behavior: "smooth", block: "center" });
-                            el.focus();
-                        }
+                };
+
+                try {
+                    const res = await fetch(isEdit ? `/api/match-players/${id}` : "/api/match-players", {
+                        method: isEdit ? "PUT" : "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify(body),
+                    });
+                    const data = await res.json();
+                    if (!res.ok || !data.success) {
+                        if (data.errors && isEdit) setFieldErrors(data.errors);
+                        failed.push({ ref, message: data.message || "Unable to add player." });
+                    } else {
+                        added.push({ ref, playerRecord });
                     }
+                } catch (requestError) {
+                    failed.push({ ref, message: requestError.message || "Unable to add player." });
                 }
-                throw new Error(data.message || "Something went wrong");
             }
 
-            alert(isEdit ? "Match player updated successfully" : "Match player added successfully");
+            if (added.length && !isEdit) {
+                setMatchExistingPlayers((current) => [
+                    ...current,
+                    ...added.map(({ ref }) => ({
+                        id: `new-${ref}`,
+                        team_name: selectedTeamName,
+                        [formData.player_source]: Number(ref),
+                    })),
+                ]);
+            }
+
+            if (failed.length) {
+                const addedIds = new Set(added.map(({ ref }) => String(ref)));
+                setSelectedPlayerIds((current) => current.filter((ref) => !addedIds.has(String(ref))));
+                setError(
+                    `${added.length} player${added.length === 1 ? "" : "s"} added; ${failed.length} failed. ${failed[0].message}`
+                );
+                return;
+            }
+
+            alert(isEdit ? "Match player updated successfully" : `${added.length} match player${added.length === 1 ? "" : "s"} added successfully`);
             router.push(returnTo);
             router.refresh();
         } catch (err) {
@@ -615,14 +691,112 @@ export default function MatchPlayerForm({ id = null, returnTo = "/next_panel/mat
                             ) : (
                                 <select name="player_source" className="form-select" value={formData.player_source} onChange={handleChange}>
                                     {PLAYER_SOURCES.map((s) => (
-                                        <option key={s.value} value={s.value}>{s.label}</option>
+                                        <option
+                                            key={s.value}
+                                            value={s.value}
+                                            disabled={s.value === "external_team_player_id" && !isExternalTeam}
+                                        >
+                                            {s.label}
+                                        </option>
                                     ))}
                                 </select>
                             )}
                         </div>
-                        <div className="col-md-4 mb-3">
+                        <div className={`${isEdit || formData.player_source === "tournament_team_player_id" ? "col-md-4" : "col-md-8"} mb-3`}>
                             <label className="form-label">{source.label} <RequiredLabel /></label>
-                            {formData.player_source === "tournament_team_player_id" ? (
+                            {!isEdit && formData.player_source !== "tournament_team_player_id" ? (
+                                <div
+                                    className={`border rounded-3 p-3 ${fieldErrors.player_ref ? "border-danger" : ""}`}
+                                    aria-label={`${source.label} list`}
+                                >
+                                    {(!formData.team_id || (formData.player_source === "user_id" && registeredPlayersLoading) ||
+                                        (formData.player_source === "outside_player_id" && outsidePlayersLoading) ||
+                                        (formData.player_source === "external_team_player_id" && externalTeamPlayersLoading)) ? (
+                                        <div className="text-muted small">
+                                            {!formData.team_id
+                                                ? "Choose a team to load players."
+                                                : formData.player_source === "user_id"
+                                                ? "Loading team players..."
+                                                : formData.player_source === "outside_player_id"
+                                                ? "Loading outside players..."
+                                                : "Loading external team players..."}
+                                        </div>
+                                    ) : availablePlayers.length === 0 ? (
+                                        <div className="text-muted small">
+                                            No {source.label.toLowerCase()} found for the selected team.
+                                        </div>
+                                    ) : (
+                                        <div className="d-flex flex-column gap-2" style={{ maxHeight: 250, overflowY: "auto" }}>
+                                            {availablePlayers.map((player) => {
+                                                const playerId = formData.player_source === "user_id"
+                                                    ? player.user_id
+                                                    : player.id;
+                                                const alreadyPlaying = matchExistingPlayers.find((mp) =>
+                                                    Number(mp[formData.player_source]) === Number(playerId)
+                                                );
+                                                const checked = selectedPlayerIds.includes(String(playerId));
+                                                const playerLabel = player.player_name ||
+                                                    [player.first_name, player.last_name].filter(Boolean).join(" ") ||
+                                                    `Player #${playerId}`;
+                                                const secondary = player.player_email || player.phone || player.mobile ||
+                                                    player.jersey_no || player.jersey_number;
+                                                return (
+                                                    <label
+                                                        key={player.id}
+                                                        className={`d-flex align-items-center gap-2 border rounded-2 px-2 py-2 ${alreadyPlaying ? "bg-light text-muted" : ""}`}
+                                                    >
+                                                        <input
+                                                            className="form-check-input m-0"
+                                                            type="checkbox"
+                                                            checked={checked}
+                                                            disabled={Boolean(alreadyPlaying) || loading || matchExistingPlayersLoading}
+                                                            onChange={() => {
+                                                                clearError("player_ref");
+                                                                setSelectedPlayerIds((current) => checked
+                                                                    ? current.filter((value) => value !== String(playerId))
+                                                                    : [...current, String(playerId)]
+                                                                );
+                                                            }}
+                                                        />
+                                                        <span className="flex-grow-1">
+                                                            <span className="d-block">{playerLabel}</span>
+                                                            {secondary && <small className="text-muted">{secondary}</small>}
+                                                            {alreadyPlaying && (
+                                                                <small className="d-block text-danger">
+                                                                    Already in this match ({alreadyPlaying.team_name || "another team"})
+                                                                </small>
+                                                            )}
+                                                        </span>
+                                                    </label>
+                                                );
+                                            })}
+                                        </div>
+                                    )}
+                                    <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-2">
+                                        <small className="text-muted">{selectedPlayerIds.length} selected</small>
+                                        {availablePlayers.length > 0 && (
+                                            <button
+                                                type="button"
+                                                className="btn btn-link btn-sm p-0"
+                                                disabled={matchExistingPlayersLoading || loading}
+                                                onClick={() => {
+                                                    const eligible = availablePlayers
+                                                        .filter((player) => !matchExistingPlayers.some((mp) =>
+                                                            Number(mp[formData.player_source]) === Number(
+                                                                formData.player_source === "user_id" ? player.user_id : player.id
+                                                            )
+                                                        ))
+                                                        .map((player) => String(formData.player_source === "user_id" ? player.user_id : player.id));
+                                                    setSelectedPlayerIds(eligible);
+                                                    clearError("player_ref");
+                                                }}
+                                            >
+                                                Select all available
+                                            </button>
+                                        )}
+                                    </div>
+                                </div>
+                            ) : formData.player_source === "tournament_team_player_id" ? (
                                 <input
                                     type="number"
                                     min="1"
@@ -641,14 +815,19 @@ export default function MatchPlayerForm({ id = null, returnTo = "/next_panel/mat
                                     value={formData.player_ref}
                                     onChange={handleChange}
                                     onBlur={handleBlur}
-                                    disabled={!formData.team_id || (formData.player_source === "user_id" && registeredPlayersLoading) || (formData.player_source === "outside_player_id" && outsidePlayersLoading)}
+                                    disabled={!formData.team_id ||
+                                        (formData.player_source === "user_id" && registeredPlayersLoading) ||
+                                        (formData.player_source === "outside_player_id" && outsidePlayersLoading) ||
+                                        (formData.player_source === "external_team_player_id" && externalTeamPlayersLoading)}
                                 >
                                     <option value="">
                                         {!formData.team_id
                                             ? "Choose team first"
                                             : formData.player_source === "user_id"
                                                 ? registeredPlayersLoading ? "Loading team players..." : "Choose registered user"
-                                                : outsidePlayersLoading ? "Loading outside players..." : "Choose outside player"}
+                                                : formData.player_source === "outside_player_id"
+                                                ? outsidePlayersLoading ? "Loading outside players..." : "Choose outside player"
+                                                : externalTeamPlayersLoading ? "Loading external team players..." : "Choose external team player"}
                                     </option>
                                     {formData.player_source === "user_id" ? (
                                         <>
@@ -667,6 +846,24 @@ export default function MatchPlayerForm({ id = null, returnTo = "/next_panel/mat
                                                         disabled={Boolean(alreadyPlaying)}
                                                     >
                                                         {player.player_name || `User #${player.user_id}`}{player.player_email ? ` (${player.player_email})` : ""}
+                                                        {alreadyPlaying ? ` — [Already playing in this match (${alreadyPlaying.team_name || "Match Team"})]` : ""}
+                                                    </option>
+                                                );
+                                            })}
+                                        </>
+                                    ) : formData.player_source === "external_team_player_id" ? (
+                                        <>
+                                            {isEdit && formData.player_ref && !externalTeamPlayers.some((player) => Number(player.id) === Number(formData.player_ref)) && (
+                                                <option value={formData.player_ref}>External team player #{formData.player_ref}</option>
+                                            )}
+                                            {externalTeamPlayers.map((player) => {
+                                                const alreadyPlaying = matchExistingPlayers.find((mp) => {
+                                                    if (isEdit && Number(mp.id) === Number(id)) return false;
+                                                    return Number(mp.external_team_player_id) === Number(player.id);
+                                                });
+                                                return (
+                                                    <option key={player.id} value={player.id} disabled={Boolean(alreadyPlaying)}>
+                                                        {player.player_name}{player.jersey_number ? ` (#${player.jersey_number})` : ""}
                                                         {alreadyPlaying ? ` — [Already playing in this match (${alreadyPlaying.team_name || "Match Team"})]` : ""}
                                                     </option>
                                                 );
@@ -701,20 +898,23 @@ export default function MatchPlayerForm({ id = null, returnTo = "/next_panel/mat
                             {formData.player_source === "tournament_team_player_id" && (
                                 <div className="form-text">Tournament team player ID.</div>
                             )}
-                            {formData.player_source === "outside_player_id" && (
+                            {(formData.player_source === "outside_player_id" || formData.player_source === "external_team_player_id") && (
                                 <button
                                     type="button"
                                     className="btn btn-outline-primary btn-sm mt-2"
                                     onClick={() => setShowOutsidePlayerModal(true)}
+                                    disabled={!formData.team_id}
                                 >
-                                    Add Outside Player
+                                    {formData.player_source === "external_team_player_id"
+                                        ? "Add External Team Player"
+                                        : "Add Outside Player"}
                                 </button>
                             )}
                         </div>
-                        <div className="col-md-4 mb-3">
+                        {(isEdit || selectedPlayerIds.length <= 1) && <div className="col-md-4 mb-3">
                             <label className="form-label">Jersey No.</label>
                             <input type="text" name="jersey_no" className="form-control" value={formData.jersey_no} onChange={handleChange} />
-                        </div>
+                        </div>}
                     </div>
 
                     <div className="row">
@@ -735,7 +935,7 @@ export default function MatchPlayerForm({ id = null, returnTo = "/next_panel/mat
                         </div>
                     </div>
 
-                    <div className="mb-3">
+                    {(isEdit || selectedPlayerIds.length <= 1) ? <div className="mb-3">
                         <label className="form-label d-block">Roles</label>
                         {[
                             ["captain", "Captain"],
@@ -756,11 +956,21 @@ export default function MatchPlayerForm({ id = null, returnTo = "/next_panel/mat
                             </div>
                         ))}
                         {!isPlaying && <div className="form-text">Roles are only available for the playing eleven.</div>}
-                    </div>
+                    </div> : (
+                        <div className="form-text mb-3">
+                            Assign Captain, Vice-captain, or Wicket-keeper per player from the Match Players grid after adding them.
+                        </div>
+                    )}
 
                     <div className="d-flex gap-2">
                         <button type="submit" className="btn btn-primary" disabled={loading}>
-                            {loading ? "Saving..." : isEdit ? "Update Match Player" : "Add Match Player"}
+                            {loading
+                                ? "Saving..."
+                                : isEdit
+                                ? "Update Match Player"
+                                : selectedPlayerIds.length
+                                ? `Add ${selectedPlayerIds.length} Match Player${selectedPlayerIds.length === 1 ? "" : "s"}`
+                                : "Add Match Players"}
                         </button>
                         <button type="button" className="btn btn-secondary" onClick={() => router.push(returnTo)}>
                             Cancel
@@ -775,22 +985,51 @@ export default function MatchPlayerForm({ id = null, returnTo = "/next_panel/mat
                     <div className="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-xl">
                         <div className="modal-content">
                             <div className="modal-header">
-                                <h5 className="modal-title" id="match-player-outside-title">Add Outside Player</h5>
+                                <h5 className="modal-title" id="match-player-outside-title">
+                                    {formData.player_source === "external_team_player_id" ? "Add External Team Player" : "Add Outside Player"}
+                                </h5>
                                 <button type="button" className="btn-close" aria-label="Close" onClick={() => setShowOutsidePlayerModal(false)} />
                             </div>
                             <div className="modal-body">
-                                <OutsidePlayerForm
-                                    embedded
-                                    onCancel={() => setShowOutsidePlayerModal(false)}
-                                    onCreated={(player) => {
-                                        setOutsidePlayers((current) => [
-                                            { ...player, player_name: player.player_name, status: 1 },
-                                            ...current.filter((item) => Number(item.id) !== Number(player.id)),
-                                        ]);
-                                        setFormData((prev) => ({ ...prev, player_ref: String(player.id) }));
-                                        setShowOutsidePlayerModal(false);
-                                    }}
-                                />
+                                {formData.player_source === "external_team_player_id" ? (
+                                    <ExternalTeamPlayerForm
+                                        embedded
+                                        fixedTeamId={formData.team_id}
+                                        fixedTeamName={Number(formData.team_id) === Number(selectedMatch?.team_a_id)
+                                            ? selectedMatch?.team_a_name
+                                            : selectedMatch?.team_b_name}
+                                        initialValues={{
+                                            academy_id: selectedMatch?.academy_id || me.academyId || "",
+                                            branch_id: selectedMatch?.branch_id || me.branchId || "",
+                                            tournament_id: selectedMatch?.tournament_id || "",
+                                            match_id: formData.match_id,
+                                            team_id: formData.team_id,
+                                        }}
+                                        onCancel={() => setShowOutsidePlayerModal(false)}
+                                        onCreated={(player) => {
+                                            setExternalTeamPlayers((current) => [
+                                                player,
+                                                ...current.filter((item) => Number(item.id) !== Number(player.id)),
+                                            ]);
+                                            setSelectedPlayerIds((current) => [...new Set([...current, String(player.id)])]);
+                                            setShowOutsidePlayerModal(false);
+                                        }}
+                                    />
+                                ) : (
+                                    <OutsidePlayerForm
+                                        embedded
+                                        onCancel={() => setShowOutsidePlayerModal(false)}
+                                        onCreated={(player) => {
+                                            setOutsidePlayers((current) => [
+                                                { ...player, player_name: player.player_name, status: 1 },
+                                                ...current.filter((item) => Number(item.id) !== Number(player.id)),
+                                            ]);
+                                            setFormData((prev) => ({ ...prev, player_ref: String(player.id) }));
+                                            setSelectedPlayerIds((current) => [...new Set([...current, String(player.id)])]);
+                                            setShowOutsidePlayerModal(false);
+                                        }}
+                                    />
+                                )}
                             </div>
                         </div>
                     </div>

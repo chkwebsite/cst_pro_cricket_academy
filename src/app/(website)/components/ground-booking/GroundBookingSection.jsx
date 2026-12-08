@@ -959,6 +959,13 @@ export default function GroundBookingSection() {
                     {/* Active Ground Academy, Branch & Quick Stats */}
                     <div className="mt-3 pt-3 border-top d-flex flex-wrap align-items-center justify-content-between gap-2 text-muted small">
                         <div className="d-flex flex-wrap align-items-center gap-2">
+                            <div className="me-2">
+                                <span className="d-block text-muted">Selected ground</span>
+                                <strong className="fs-6 text-navy">{activeGround.ground_name}</strong>
+                                {activeGround.ground_code && (
+                                    <span className="d-block text-muted">Code: {activeGround.ground_code}</span>
+                                )}
+                            </div>
                             {activeGround.academy_name && (
                                 <span className="d-inline-flex align-items-center gap-1 bg-white px-3 py-1 rounded-pill border text-navy fw-semibold">
                                     <Building2 size={14} className="text-red flex-shrink-0" />
@@ -996,6 +1003,35 @@ export default function GroundBookingSection() {
                         </div>
                     )}
 
+                    {(activeGround.contact_person || activeGround.email || activeGround.description) && (
+                        <div className="row g-3 mt-2 pt-3 border-top">
+                            {activeGround.contact_person && (
+                                <div className="col-12 col-md-6">
+                                    <div className="small text-muted">Contact person</div>
+                                    <div className="fw-semibold d-flex align-items-center gap-2">
+                                        <User size={15} className="text-primary flex-shrink-0" />
+                                        {activeGround.contact_person}
+                                    </div>
+                                </div>
+                            )}
+                            {activeGround.email && (
+                                <div className="col-12 col-md-6">
+                                    <div className="small text-muted">Email</div>
+                                    <a className="fw-semibold d-inline-flex align-items-center gap-2" href={`mailto:${activeGround.email}`}>
+                                        <Mail size={15} className="text-primary flex-shrink-0" />
+                                        {activeGround.email}
+                                    </a>
+                                </div>
+                            )}
+                            {activeGround.description && (
+                                <div className="col-12">
+                                    <div className="small fw-bold text-navy text-uppercase mb-1">About this ground</div>
+                                    <p className="text-secondary mb-0">{activeGround.description}</p>
+                                </div>
+                            )}
+                        </div>
+                    )}
+
                     {/* Ground Uploaded Photos */}
                     {(Array.isArray(activeGround.images) && activeGround.images.length > 0
                         ? activeGround.images
@@ -1012,7 +1048,7 @@ export default function GroundBookingSection() {
                                     ? activeGround.images
                                     : [{ id: "primary", ground_image: activeGround.ground_image }]
                                 )
-                                    .slice(0, 6)
+                                    .slice(0, 4)
                                     .map((img) => (
                                         // eslint-disable-next-line @next/next/no-img-element
                                         <img
