@@ -150,7 +150,7 @@ export default function SubscriptionPlansPage() {
     };
 
     return (
-        <div className="container-fluid py-2">
+        <div className="container-fluid">
             {/* Page Header */}
             <div className="bg-white rounded-4 shadow-sm p-4 mb-4">
                 <div className="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3">
@@ -232,7 +232,7 @@ export default function SubscriptionPlansPage() {
                                             {plan.status === 1 ? "Active" : "Inactive"}
                                         </span>
                                         <h5 className="fw-bold mt-2 mb-0 text-dark">{plan.plan_name}</h5>
-                                        <span className="text-muted font-monospace" style={{ fontSize: "0.75rem" }}>
+                                        <span className="text-muted font-monospace" style={{ fontSize: "var(--fs-sm)" }}>
                                             {plan.plan_code}
                                         </span>
                                     </div>
@@ -272,7 +272,7 @@ export default function SubscriptionPlansPage() {
                                                 </span>
                                             )}
                                         </div>
-                                        <div className="text-muted d-flex align-items-center gap-1 mt-1" style={{ fontSize: "0.8rem" }}>
+                                        <div className="text-muted d-flex align-items-center gap-1 mt-1" style={{ fontSize: "var(--fs-sm)" }}>
                                             <Calendar size={13} />
                                             <span>Duration: {plan.duration_months} Month{plan.duration_months > 1 ? "s" : ""}</span>
                                         </div>
@@ -298,7 +298,7 @@ export default function SubscriptionPlansPage() {
                                                 </li>
                                             ))}
                                             {(plan.features || []).length > 6 && (
-                                                <li className="text-muted fst-italic" style={{ fontSize: "0.75rem" }}>
+                                                <li className="text-muted fst-italic" style={{ fontSize: "var(--fs-sm)" }}>
                                                     + {(plan.features || []).length - 6} more features
                                                 </li>
                                             )}
@@ -371,7 +371,7 @@ export default function SubscriptionPlansPage() {
                                                 onChange={(e) => setFormData({ ...formData, duration_months: e.target.value })}
                                                 required
                                             />
-                                            <small className="text-muted" style={{ fontSize: "0.75rem" }}>
+                                            <small className="text-muted" style={{ fontSize: "var(--fs-sm)" }}>
                                                 1 = Monthly, 3 = Quarterly, 6 = Half-Yearly, 12 = Yearly
                                             </small>
                                         </div>

@@ -161,7 +161,7 @@ export default function IndividualTrainingDetailPage() {
     const daysList = parseDaysList(training.training_days);
 
     return (
-        <div className="container-fluid py-4">
+        <div className="container-fluid">
             {/* Header */}
             <div className="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
                 <div className="d-flex align-items-center gap-3">

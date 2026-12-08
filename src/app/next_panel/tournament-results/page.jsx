@@ -99,7 +99,7 @@ function TournamentResultsContent({ embeddedInTournamentManagement }) {
     const winLeaderboard = data?.win_leaderboard || [];
 
     return (
-        <div className="container-fluid py-4">
+        <div className="container-fluid">
             {/* Header & Controls */}
             <div className="bg-white rounded-4 shadow-sm p-4 mb-4">
                 <div className="d-flex flex-wrap justify-content-between align-items-center gap-3">

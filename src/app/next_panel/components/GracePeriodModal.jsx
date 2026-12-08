@@ -49,7 +49,7 @@ export default function GracePeriodModal() {
                                 <AlertTriangle size={32} />
                             </div>
                             <div>
-                                <span className="badge bg-dark text-warning mb-1 px-2.5 py-1 text-uppercase fw-bold" style={{ fontSize: "0.7rem", letterSpacing: "0.5px" }}>
+                                <span className="badge bg-dark text-warning mb-1 px-2.5 py-1 text-uppercase fw-bold" style={{ fontSize: "var(--fs-xs)", letterSpacing: "0.5px" }}>
                                     Urgent Action Required
                                 </span>
                                 <h5 className="modal-title fw-bold mb-0 text-dark">
@@ -92,7 +92,7 @@ export default function GracePeriodModal() {
                             </div>
                         </div>
 
-                        <p className="text-muted small mb-0" style={{ fontSize: "0.8rem" }}>
+                        <p className="text-muted small mb-0" style={{ fontSize: "var(--fs-sm)" }}>
                             * After the grace period ends, administrative access for Academy Admins, Branch Admins, and staff will be automatically locked, and player accounts will be restricted to Read-Only mode.
                         </p>
                     </div>

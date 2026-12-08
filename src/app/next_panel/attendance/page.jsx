@@ -857,7 +857,7 @@ export default function AttendanceMatrixPage() {
                                     <strong className="text-dark d-block" style={{ fontSize: "0.9rem" }}>
                                         {user?.first_name} {user?.last_name || ""}
                                     </strong>
-                                    <span className="text-muted small" style={{ fontSize: "0.75rem" }}>
+                                    <span className="text-muted small" style={{ fontSize: "var(--fs-sm)" }}>
                                         {user?.email || `User #${user?.id}`}
                                     </span>
                                 </div>
@@ -1041,7 +1041,7 @@ export default function AttendanceMatrixPage() {
                                                         height: "32px",
                                                         minWidth: "32px",
                                                         backgroundColor: isPlayer ? "#0d9488" : "#4f46e5",
-                                                        fontSize: "0.8rem",
+                                                        fontSize: "var(--fs-sm)",
                                                     }}
                                                 >
                                                     {(targetUser.first_name || "U")[0]?.toUpperCase()}
@@ -1056,7 +1056,7 @@ export default function AttendanceMatrixPage() {
                                                                 isPlayer ? "bg-teal-subtle text-teal" : "bg-indigo-subtle text-indigo"
                                                             }`}
                                                             style={{
-                                                                fontSize: "0.68rem",
+                                                                fontSize: "var(--fs-xs)",
                                                                 backgroundColor: isPlayer ? "#ccfbf1" : "#e0e7ff",
                                                                 color: isPlayer ? "#0f766e" : "#4338ca",
                                                             }}
@@ -1064,7 +1064,7 @@ export default function AttendanceMatrixPage() {
                                                             {targetUser.user_type || "User"}
                                                         </span>
                                                         {targetUser.appointment_no && (
-                                                            <span className="text-muted small" style={{ fontSize: "0.68rem" }}>
+                                                            <span className="text-muted small" style={{ fontSize: "var(--fs-xs)" }}>
                                                                 #{targetUser.appointment_no}
                                                             </span>
                                                         )}
@@ -1088,7 +1088,7 @@ export default function AttendanceMatrixPage() {
                                             <div className={styles.statsContainer}>
                                                 {stats.isNotEmployedYet ? (
                                                     <div className="text-center py-1">
-                                                        <span className="badge bg-secondary-subtle text-secondary border" style={{ fontSize: "0.68rem" }}>
+                                                        <span className="badge bg-secondary-subtle text-secondary border" style={{ fontSize: "var(--fs-xs)" }}>
                                                             Not Employed
                                                         </span>
                                                         <div className="text-muted small mt-1" style={{ fontSize: "0.65rem" }}>
@@ -1106,13 +1106,13 @@ export default function AttendanceMatrixPage() {
                                                             </span>
                                                             <span
                                                                 className="badge"
-                                                                style={{ backgroundColor: "#f3e8ff", color: "#7e22ce", fontSize: "0.68rem" }}
+                                                                style={{ backgroundColor: "#f3e8ff", color: "#7e22ce", fontSize: "var(--fs-xs)" }}
                                                                 title="Weekly offs included in working days (Paid)"
                                                             >
                                                                 {stats.weekOffPastCount} WO
                                                             </span>
                                                         </div>
-                                                        <div className="d-flex align-items-center justify-content-center gap-1 mt-1 text-nowrap" style={{ fontSize: "0.72rem" }}>
+                                                        <div className="d-flex align-items-center justify-content-center gap-1 mt-1 text-nowrap" style={{ fontSize: "var(--fs-xs)" }}>
                                                             <span className="text-success fw-bold" title="Present">{stats.p}P</span>
                                                             <span className="text-muted">/</span>
                                                             <span className="text-danger fw-bold" title={`Absent (-${stats.a}d)`}>{stats.a}A</span>
@@ -1137,7 +1137,7 @@ export default function AttendanceMatrixPage() {
                                                                         ? "bg-warning text-dark"
                                                                         : "bg-danger"
                                                                 }`}
-                                                                style={{ fontSize: "0.68rem" }}
+                                                                style={{ fontSize: "var(--fs-xs)" }}
                                                                 title="Working % (Week offs paid)"
                                                             >
                                                                 {stats.percentage}%

@@ -158,7 +158,7 @@ export default function GroundBookingRequestDetailPage({ params }) {
 
     if (error || !request) {
         return (
-            <div className="container-fluid py-4">
+            <div className="container-fluid">
                 <div className="alert alert-danger">
                     <h5>Booking Request Not Found</h5>
                     <p>{error || "The requested booking does not exist or has been removed."}</p>
@@ -185,7 +185,7 @@ export default function GroundBookingRequestDetailPage({ params }) {
     const convertHref = buildConvertBookingHref(request);
 
     return (
-        <div className="container-fluid py-2">
+        <div className="container-fluid">
             <div className="row g-3">
                 {/* Header Banner */}
                 <div className="col-12">

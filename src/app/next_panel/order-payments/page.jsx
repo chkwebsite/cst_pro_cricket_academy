@@ -296,7 +296,7 @@ export default function OrderPaymentsPage() {
     };
 
     return (
-        <div className="container-fluid p-4">
+        <div className="container-fluid">
             {/* Breadcrumb & Header */}
             <div className="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 mb-4">
                 <div>
@@ -585,7 +585,7 @@ export default function OrderPaymentsPage() {
                                                         backgroundColor: "#f1f5f9",
                                                         color: "#0f172a",
                                                         border: "1px solid #cbd5e1",
-                                                        fontSize: "0.82rem",
+                                                        fontSize: "var(--fs-base)",
                                                     }}
                                                     title="View order details"
                                                 >
@@ -623,7 +623,7 @@ export default function OrderPaymentsPage() {
                                                     {p.transaction_no || p.gateway_transaction_id || p.gateway_order_id || "—"}
                                                 </div>
                                                 {p.payment_provider && (
-                                                    <div className="text-muted" style={{ fontSize: "0.75rem" }}>
+                                                    <div className="text-muted" style={{ fontSize: "var(--fs-sm)" }}>
                                                         Via {p.payment_provider}
                                                     </div>
                                                 )}

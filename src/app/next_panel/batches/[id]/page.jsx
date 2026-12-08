@@ -134,7 +134,7 @@ export default function BatchDetailPage() {
     );
 
     return (
-        <div className="container-fluid py-4">
+        <div className="container-fluid">
             {/* Header Breadcrumb & Actions */}
             <div className="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
                 <div className="d-flex align-items-center gap-3">
@@ -378,7 +378,7 @@ export default function BatchDetailPage() {
                                                             {p.first_name} {p.last_name}
                                                         </div>
                                                         {p.father_name && (
-                                                            <div className="small text-muted" style={{ fontSize: "0.74rem" }}>
+                                                            <div className="small text-muted" style={{ fontSize: "var(--fs-sm)" }}>
                                                                 S/O {p.father_name}
                                                             </div>
                                                         )}
@@ -483,7 +483,7 @@ export default function BatchDetailPage() {
                                                         <div className="fw-bold text-dark">
                                                             {c.first_name} {c.last_name}
                                                         </div>
-                                                        <div className="small text-muted font-monospace" style={{ fontSize: "0.72rem" }}>
+                                                        <div className="small text-muted font-monospace" style={{ fontSize: "var(--fs-xs)" }}>
                                                             {c.appointment_no}
                                                         </div>
                                                     </td>
@@ -499,7 +499,7 @@ export default function BatchDetailPage() {
                                                             </div>
                                                         )}
                                                         {c.email && (
-                                                            <div className="small text-muted d-flex align-items-center gap-1" style={{ fontSize: "0.74rem" }}>
+                                                            <div className="small text-muted d-flex align-items-center gap-1" style={{ fontSize: "var(--fs-sm)" }}>
                                                                 <Mail size={12} className="text-muted" /> {c.email}
                                                             </div>
                                                         )}

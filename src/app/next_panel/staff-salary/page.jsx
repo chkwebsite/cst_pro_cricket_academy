@@ -539,7 +539,7 @@ export default function StaffSalaryStructurePage() {
                             <Plus size={18} />
                             Configure Salary
                             {unconfiguredStaffOptions.length > 0 && (
-                                <span className="badge bg-white text-primary ms-1" style={{ fontSize: "0.72rem" }}>
+                                <span className="badge bg-white text-primary ms-1" style={{ fontSize: "var(--fs-xs)" }}>
                                     {unconfiguredStaffOptions.length} new
                                 </span>
                             )}
@@ -752,7 +752,7 @@ export default function StaffSalaryStructurePage() {
                                             </td>
                                             <td>
                                                 <div className="text-dark fw-semibold">₹{allowancesSum.toLocaleString("en-IN")}</div>
-                                                <div className="text-muted small" style={{ fontSize: "0.72rem" }}>
+                                                <div className="text-muted small" style={{ fontSize: "var(--fs-xs)" }}>
                                                     HRA: ₹{Number(item.hra).toLocaleString("en-IN")} • Conv: ₹{Number(item.conveyance_allowance).toLocaleString("en-IN")}
                                                 </div>
                                             </td>
@@ -964,7 +964,7 @@ export default function StaffSalaryStructurePage() {
                                                 onChange={(e) => recomputeLive({ ...formData, advance_deduction: e.target.value })}
                                             />
                                         </div>
-                                        <small className="text-muted" style={{ fontSize: "0.72rem" }}>
+                                        <small className="text-muted" style={{ fontSize: "var(--fs-xs)" }}>
                                             Monthly recovery installment towards advances.
                                         </small>
                                     </div>

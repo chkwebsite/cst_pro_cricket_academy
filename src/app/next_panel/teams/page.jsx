@@ -344,7 +344,7 @@ export default function TeamsPage({
                                                         <div className="fw-semibold">{item.team_name}</div>
                                                         <small className="text-muted">{item.team_code || "—"}</small>
                                                         {item.created_by_name && (
-                                                            <small className="text-muted d-block" style={{ fontSize: "11px" }}>
+                                                            <small className="text-muted d-block" style={{ fontSize: "var(--fs-xs)" }}>
                                                                 By: {item.created_by_name}
                                                             </small>
                                                         )}

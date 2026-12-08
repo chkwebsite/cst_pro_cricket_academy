@@ -244,7 +244,7 @@ export default function ProductCategoriesPage() {
     };
 
     return (
-        <div className="container-fluid py-2">
+        <div className="container-fluid">
             {/* Header Banner */}
             <div className="bg-white rounded-4 shadow-sm p-4 mb-4 border">
                 <div className="d-flex flex-wrap justify-content-between align-items-center gap-3">
@@ -460,7 +460,7 @@ export default function ProductCategoriesPage() {
                                                 className={`badge border-0 px-2 py-1 cursor-pointer transition ${
                                                     Number(item.status) === 1 ? "bg-success" : "bg-secondary"
                                                 }`}
-                                                style={{ fontSize: "0.75rem", cursor: "pointer" }}
+                                                style={{ fontSize: "var(--fs-sm)", cursor: "pointer" }}
                                                 title="Click to toggle status"
                                             >
                                                 {Number(item.status) === 1 ? "Active" : "Inactive"}

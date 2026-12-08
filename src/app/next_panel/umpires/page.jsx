@@ -181,7 +181,7 @@ export default function UmpiresPage() {
     };
 
     return (
-        <div className="container-fluid py-4">
+        <div className="container-fluid">
             {/* Header */}
             <div className="bg-white rounded-4 shadow-sm p-4 mb-4">
                 <div className="d-flex align-items-center justify-content-between flex-wrap gap-3">

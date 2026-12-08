@@ -8,7 +8,7 @@ export default function EditIndividualTrainingPage() {
     const id = params?.id;
 
     return (
-        <div className="container-fluid py-4">
+        <div className="container-fluid">
             <IndividualTrainingForm id={id} />
         </div>
     );

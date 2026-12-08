@@ -210,7 +210,7 @@ export default function ProductStockPage() {
     };
 
     return (
-        <div className="container-fluid py-2">
+        <div className="container-fluid">
             {/* Header Banner */}
             <div className="bg-white rounded-4 shadow-sm p-4 mb-4 border">
                 <div className="d-flex flex-wrap justify-content-between align-items-center gap-3">

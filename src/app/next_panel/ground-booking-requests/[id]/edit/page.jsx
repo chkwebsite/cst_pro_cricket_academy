@@ -49,7 +49,7 @@ export default function EditGroundBookingRequestPage({ params }) {
 
     if (error || !requestData) {
         return (
-            <div className="container-fluid py-4">
+            <div className="container-fluid">
                 <div className="alert alert-danger">
                     <h5>Error</h5>
                     <p>{error || "Booking request not found"}</p>
@@ -65,7 +65,7 @@ export default function EditGroundBookingRequestPage({ params }) {
     }
 
     return (
-        <div className="container-fluid py-2">
+        <div className="container-fluid">
             <div className="row g-3">
                 {/* Header */}
                 <div className="col-12">

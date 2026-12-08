@@ -4,6 +4,7 @@ import "slick-carousel/slick/slick.css";
 import "slick-carousel/slick/slick-theme.css";
 import "./website.css";
 import "./cst-theme.css";
+import "./cst-polish.css";
 import { BootstrapJs } from "../components/utils/BootstrapClient";
 import GoogleTagManager from "../components/utils/GoogleTagManager";
 import { UserProvider } from "../next_panel/components/UserContext";
@@ -88,6 +89,12 @@ export const metadata = {
     shortcut: "/images/website/icon-512.png",
     apple: "/images/website/icon-512.png",
   },
+};
+
+export const viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
 };
 
 export const dynamic = "force-dynamic";

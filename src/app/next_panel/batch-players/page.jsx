@@ -195,7 +195,7 @@ export default function BatchPlayersPage() {
     };
 
     return (
-        <div className="container-fluid py-4">
+        <div className="container-fluid">
             {/* Unified Navigation Tabs */}
             <BatchNavigationTabs
                 activeCount={batchesCount}
@@ -416,11 +416,11 @@ export default function BatchPlayersPage() {
                                                     {item.first_name} {item.last_name}
                                                 </div>
                                                 <div className="d-flex align-items-center gap-2 mt-1 small">
-                                                    <span className="badge bg-secondary-subtle text-secondary font-monospace" style={{ fontSize: "0.72rem" }}>
+                                                    <span className="badge bg-secondary-subtle text-secondary font-monospace" style={{ fontSize: "var(--fs-xs)" }}>
                                                         {item.admission_no}
                                                     </span>
                                                     {item.phone && (
-                                                        <span className="text-muted" style={{ fontSize: "0.72rem" }}>
+                                                        <span className="text-muted" style={{ fontSize: "var(--fs-xs)" }}>
                                                             • {item.phone}
                                                         </span>
                                                     )}
@@ -436,7 +436,7 @@ export default function BatchPlayersPage() {
                                                         {item.batch_name}
                                                     </Link>
                                                 </div>
-                                                <div className="small text-muted font-monospace" style={{ fontSize: "0.72rem" }}>
+                                                <div className="small text-muted font-monospace" style={{ fontSize: "var(--fs-xs)" }}>
                                                     {item.batch_code} • {formatTime(item.start_time)} – {formatTime(item.end_time)}
                                                 </div>
                                             </td>
@@ -445,7 +445,7 @@ export default function BatchPlayersPage() {
                                                 <span className="badge bg-primary-subtle text-primary border border-primary d-inline-block mb-1">
                                                     {item.program_name}
                                                 </span>
-                                                <div className="small text-muted" style={{ fontSize: "0.74rem" }}>
+                                                <div className="small text-muted" style={{ fontSize: "var(--fs-sm)" }}>
                                                     {item.branch_code}
                                                 </div>
                                             </td>

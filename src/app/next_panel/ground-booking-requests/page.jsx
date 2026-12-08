@@ -247,7 +247,7 @@ function GroundBookingRequestsList() {
     };
 
     return (
-        <div className="container-fluid py-2">
+        <div className="container-fluid">
             <div className="row g-3">
                 {/* 1. Page Header */}
                 <div className="col-12">
@@ -571,7 +571,7 @@ function GroundBookingRequestsList() {
                                                                 )}
                                                             </button>
                                                         </div>
-                                                        <span className="text-muted" style={{ fontSize: "0.75rem" }}>
+                                                        <span className="text-muted" style={{ fontSize: "var(--fs-sm)" }}>
                                                             {formatDate(req.created_at)}
                                                         </span>
                                                     </td>
@@ -675,7 +675,7 @@ function GroundBookingRequestsList() {
                                                             {req.ground_name || `Ground #${req.ground_id}`}
                                                         </div>
                                                         {req.ground_code && (
-                                                            <span className="badge bg-light text-secondary border" style={{ fontSize: "0.7rem" }}>
+                                                            <span className="badge bg-light text-secondary border" style={{ fontSize: "var(--fs-xs)" }}>
                                                                 {req.ground_code}
                                                             </span>
                                                         )}
@@ -694,7 +694,7 @@ function GroundBookingRequestsList() {
 
                                                     {/* Purpose & Players */}
                                                     <td>
-                                                        <span className={`badge ${purposeBadge(req.booking_purpose)}`} style={{ fontSize: "0.75rem" }}>
+                                                        <span className={`badge ${purposeBadge(req.booking_purpose)}`} style={{ fontSize: "var(--fs-sm)" }}>
                                                             {req.booking_purpose}
                                                         </span>
                                                         {req.number_of_players && (
@@ -712,7 +712,7 @@ function GroundBookingRequestsList() {
                                                         {req.admin_remarks && (
                                                             <div
                                                                 className="text-muted text-truncate mt-1"
-                                                                style={{ maxWidth: "120px", fontSize: "0.7rem" }}
+                                                                style={{ maxWidth: "120px", fontSize: "var(--fs-xs)" }}
                                                                 title={req.admin_remarks}
                                                             >
                                                                 💬 {req.admin_remarks}

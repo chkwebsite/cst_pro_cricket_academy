@@ -186,7 +186,7 @@ export default function BatchesPage() {
     };
 
     return (
-        <div className="container-fluid py-4">
+        <div className="container-fluid">
             {/* Navigation Tabs across Batches, Batch Coaches & Batch Players */}
             <BatchNavigationTabs
                 activeCount={stats.active}
@@ -441,11 +441,11 @@ export default function BatchesPage() {
                                                         </Link>
                                                     </div>
                                                     <div className="mt-1 d-flex align-items-center gap-1">
-                                                        <span className="badge bg-secondary-subtle text-secondary font-monospace" style={{ fontSize: "0.72rem" }}>
+                                                        <span className="badge bg-secondary-subtle text-secondary font-monospace" style={{ fontSize: "var(--fs-xs)" }}>
                                                             {batch.batch_code}
                                                         </span>
                                                         {batch.remarks && (
-                                                            <span className="text-muted small text-truncate d-inline-block" style={{ maxWidth: "180px", fontSize: "0.72rem" }}>
+                                                            <span className="text-muted small text-truncate d-inline-block" style={{ maxWidth: "180px", fontSize: "var(--fs-xs)" }}>
                                                                 • {batch.remarks}
                                                             </span>
                                                         )}
@@ -456,7 +456,7 @@ export default function BatchesPage() {
                                                     <span className="badge bg-primary-subtle text-primary border border-primary d-inline-block mb-1">
                                                         {batch.program_name}
                                                     </span>
-                                                    <div className="small text-muted" style={{ fontSize: "0.75rem" }}>
+                                                    <div className="small text-muted" style={{ fontSize: "var(--fs-sm)" }}>
                                                         Age: <strong className="text-dark">{batch.age_group_name || batch.age_group}</strong>
                                                     </div>
                                                 </td>
@@ -473,7 +473,7 @@ export default function BatchesPage() {
                                                             <span
                                                                 key={d}
                                                                 className="badge bg-light text-secondary border px-1"
-                                                                style={{ fontSize: "0.68rem" }}
+                                                                style={{ fontSize: "var(--fs-xs)" }}
                                                             >
                                                                 {d.slice(0, 3)}
                                                             </span>
@@ -483,7 +483,7 @@ export default function BatchesPage() {
 
                                                 <td>
                                                     <div className="small fw-semibold text-dark">{batch.branch_code}</div>
-                                                    <div className="text-muted small" style={{ fontSize: "0.72rem" }}>
+                                                    <div className="text-muted small" style={{ fontSize: "var(--fs-xs)" }}>
                                                         {batch.academy_name}
                                                     </div>
                                                 </td>

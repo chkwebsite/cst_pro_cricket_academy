@@ -190,7 +190,7 @@ export default function StudentEnquiryFollowupPage() {
 
     if (!enquiry) {
         return (
-            <div className="container-fluid py-4">
+            <div className="container-fluid">
                 <div className="alert alert-danger">
                     Enquiry not found.{" "}
                     <Link href="/next_panel/student-enquiries" className="alert-link">

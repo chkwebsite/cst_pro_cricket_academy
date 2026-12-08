@@ -64,7 +64,7 @@ export default function AcademySubscriptionDetailPage({ params }) {
 
     if (error || !sub) {
         return (
-            <div className="container-fluid py-4">
+            <div className="container-fluid">
                 <div className="alert alert-danger rounded-3 shadow-sm">
                     {error || "Subscription not found"}
                 </div>
@@ -76,7 +76,7 @@ export default function AcademySubscriptionDetailPage({ params }) {
     }
 
     return (
-        <div className="container-fluid py-2">
+        <div className="container-fluid">
             {/* Top Bar */}
             <div className="d-flex align-items-center justify-content-between mb-3">
                 <Link
@@ -253,7 +253,7 @@ export default function AcademySubscriptionDetailPage({ params }) {
                                                 <tr key={p.id}>
                                                     <td className="ps-4 font-monospace fw-medium text-dark">
                                                         {p.invoice_number}
-                                                        <div className="text-muted" style={{ fontSize: "0.7rem" }}>
+                                                        <div className="text-muted" style={{ fontSize: "var(--fs-xs)" }}>
                                                             TXN: {p.transaction_id}
                                                         </div>
                                                     </td>
@@ -305,14 +305,14 @@ export default function AcademySubscriptionDetailPage({ params }) {
                                                 <span className="badge bg-light text-dark border text-capitalize small">
                                                     {String(h.event_type).replace(/_/g, " ")}
                                                 </span>
-                                                <span className="text-muted" style={{ fontSize: "0.75rem" }}>
+                                                <span className="text-muted" style={{ fontSize: "var(--fs-sm)" }}>
                                                     {new Date(h.created_at).toLocaleString()}
                                                 </span>
                                             </div>
                                             <p className="small text-secondary mb-1 mt-1">
                                                 {h.remarks || "No remarks provided"}
                                             </p>
-                                            <div className="text-muted" style={{ fontSize: "0.75rem" }}>
+                                            <div className="text-muted" style={{ fontSize: "var(--fs-sm)" }}>
                                                 Changed by: {[h.first_name, h.last_name].filter(Boolean).join(" ") || "Super Admin"}
                                             </div>
                                         </div>

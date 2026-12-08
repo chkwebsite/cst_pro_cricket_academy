@@ -639,7 +639,7 @@ export default function StaffSalaryPaymentsPage() {
                                                     #{p.appointment_no} • {p.role_name || "Staff"}
                                                 </div>
                                                 {dojStr && (
-                                                    <div className="d-flex align-items-center gap-1 mt-1 flex-wrap" style={{ fontSize: "0.72rem" }}>
+                                                    <div className="d-flex align-items-center gap-1 mt-1 flex-wrap" style={{ fontSize: "var(--fs-xs)" }}>
                                                         <span className="text-muted">DOJ:</span>
                                                         <span className="fw-semibold text-dark">{dojStr}</span>
                                                         {isJoiningMonth && (
@@ -675,12 +675,12 @@ export default function StaffSalaryPaymentsPage() {
                                                                 ? "bg-warning text-dark"
                                                                 : "bg-danger"
                                                         }`}
-                                                        style={{ fontSize: "0.68rem" }}
+                                                        style={{ fontSize: "var(--fs-xs)" }}
                                                     >
                                                         {attPercentage}%
                                                     </span>
                                                 </div>
-                                                <div className="text-muted small mt-1 d-flex flex-wrap gap-1 align-items-center" style={{ fontSize: "0.72rem" }}>
+                                                <div className="text-muted small mt-1 d-flex flex-wrap gap-1 align-items-center" style={{ fontSize: "var(--fs-xs)" }}>
                                                     {isJoiningMonth && (
                                                         <span className="text-primary fw-semibold">From {joiningDay}th • </span>
                                                     )}
@@ -697,7 +697,7 @@ export default function StaffSalaryPaymentsPage() {
                                                 <div className="text-success fw-bold">
                                                     ₹{Number(p.gross_salary).toLocaleString("en-IN")}
                                                 </div>
-                                                <div className="text-muted small" style={{ fontSize: "0.72rem" }}>
+                                                <div className="text-muted small" style={{ fontSize: "var(--fs-xs)" }}>
                                                     Earned for {Number(presentDays.toFixed(2))} days
                                                     {dailyGrossRate > 0 && <span> (₹{dailyGrossRate.toFixed(2)}/day)</span>}
                                                 </div>
@@ -706,7 +706,7 @@ export default function StaffSalaryPaymentsPage() {
                                                 <div className="text-danger fw-semibold">
                                                     -₹{totalDeductions.toLocaleString("en-IN")}
                                                 </div>
-                                                <div className="text-muted small" style={{ fontSize: "0.72rem" }}>
+                                                <div className="text-muted small" style={{ fontSize: "var(--fs-xs)" }}>
                                                     PF: ₹{Number(p.deductions || p.base_pf_deduction || 0).toLocaleString("en-IN")} • Adv: ₹{Number(p.advance_deduction || 0).toLocaleString("en-IN")}
                                                 </div>
                                             </td>

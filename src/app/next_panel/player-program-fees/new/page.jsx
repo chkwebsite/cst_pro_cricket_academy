@@ -6,7 +6,7 @@ export const metadata = {
 
 export default function NewPlayerProgramFeePage() {
     return (
-        <div className="container-fluid py-4">
+        <div className="container-fluid">
             <PlayerProgramFeeForm />
         </div>
     );

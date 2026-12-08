@@ -8,7 +8,7 @@ export default async function EditPlayerProgramFeePage({ params }) {
     const { id } = await params;
 
     return (
-        <div className="container-fluid py-4">
+        <div className="container-fluid">
             <PlayerProgramFeeForm id={id} />
         </div>
     );

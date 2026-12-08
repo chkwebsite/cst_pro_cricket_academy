@@ -155,7 +155,7 @@ export default function PlayerAttendancePage() {
     );
 
     return (
-        <div className="container-fluid py-4">
+        <div className="container-fluid">
             {/* Header */}
             <div className="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
                 <div>
@@ -387,7 +387,7 @@ export default function PlayerAttendancePage() {
                                             <td>
                                                 <div className="fw-medium">{item.program_name || "—"}</div>
                                                 {item.batch_name && (
-                                                    <span className="badge bg-primary-subtle text-primary border border-primary-subtle mt-1" style={{ fontSize: "10.5px" }}>
+                                                    <span className="badge bg-primary-subtle text-primary border border-primary-subtle mt-1" style={{ fontSize: "var(--fs-xs)" }}>
                                                         {item.batch_name}
                                                     </span>
                                                 )}

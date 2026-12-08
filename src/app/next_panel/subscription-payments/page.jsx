@@ -129,7 +129,7 @@ export default function SubscriptionPaymentsPage() {
     };
 
     return (
-        <div className="container-fluid py-2">
+        <div className="container-fluid">
             {/* Header */}
             <div className="bg-white rounded-4 shadow-sm p-4 mb-4">
                 <div className="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3">
@@ -317,7 +317,7 @@ export default function SubscriptionPaymentsPage() {
                                     <tr key={p.id}>
                                         <td className="ps-4 font-monospace fw-bold text-dark">
                                             {p.invoice_number}
-                                            <div className="text-muted fw-normal" style={{ fontSize: "0.75rem" }}>
+                                            <div className="text-muted fw-normal" style={{ fontSize: "var(--fs-sm)" }}>
                                                 TXN: {p.transaction_id}
                                             </div>
                                         </td>

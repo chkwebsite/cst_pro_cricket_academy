@@ -231,7 +231,7 @@ export default function CoachesPage() {
     };
 
     return (
-        <div className="container-fluid py-4">
+        <div className="container-fluid">
             {/* Top Header Card */}
             <div className="bg-white rounded-4 shadow-sm p-4 mb-4">
                 <div className="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3">
@@ -582,7 +582,7 @@ export default function CoachesPage() {
                                                                 width: "42px",
                                                                 height: "42px",
                                                                 background: "linear-gradient(135deg, #1e3c72 0%, #2a5298 100%)",
-                                                                fontSize: "14px",
+                                                                fontSize: "var(--fs-base)",
                                                             }}
                                                         >
                                                             {initials}

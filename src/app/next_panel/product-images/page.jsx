@@ -299,7 +299,7 @@ export default function ProductImagesPage() {
     }, [images]);
 
     return (
-        <div className="container-fluid p-4">
+        <div className="container-fluid">
             {/* Header & Page Title */}
             <div className="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
                 <div>
@@ -506,7 +506,7 @@ export default function ProductImagesPage() {
                                                 handleSetPrimary(item);
                                             }}
                                             className="position-absolute top-0 start-0 m-2 btn btn-light btn-sm rounded-pill py-0.5 px-2 extra-small text-muted shadow-sm hover-warning"
-                                            style={{ zIndex: 2, fontSize: "0.7rem" }}
+                                            style={{ zIndex: 2, fontSize: "var(--fs-xs)" }}
                                             title="Make Primary"
                                         >
                                             <Star size={11} className="me-1" /> Make Primary
@@ -535,14 +535,14 @@ export default function ProductImagesPage() {
                                         <div className="fw-bold text-dark small text-truncate mb-1" title={item.product_name}>
                                             {item.product_name}
                                         </div>
-                                        <div className="text-muted extra-small text-truncate mb-2" style={{ fontSize: "0.75rem" }}>
+                                        <div className="text-muted extra-small text-truncate mb-2" style={{ fontSize: "var(--fs-sm)" }}>
                                             {item.image_alt ? `Alt: ${item.image_alt}` : "No caption text"}
                                         </div>
                                     </div>
 
                                     {/* Action Bar */}
                                     <div className="pt-2 border-top d-flex justify-content-between align-items-center">
-                                        <span className="extra-small text-muted" style={{ fontSize: "0.72rem" }}>
+                                        <span className="extra-small text-muted" style={{ fontSize: "var(--fs-xs)" }}>
                                             Order: #{item.sort_order ?? 0}
                                         </span>
 
@@ -638,7 +638,7 @@ export default function ProductImagesPage() {
                                         </td>
                                         <td>
                                             <div className="fw-semibold text-dark small">{item.product_name}</div>
-                                            <div className="extra-small text-muted" style={{ fontSize: "0.75rem" }}>
+                                            <div className="extra-small text-muted" style={{ fontSize: "var(--fs-sm)" }}>
                                                 ID: #{item.product_id}
                                             </div>
                                         </td>
@@ -655,7 +655,7 @@ export default function ProductImagesPage() {
                                                     type="button"
                                                     onClick={() => handleSetPrimary(item)}
                                                     className="btn btn-outline-secondary btn-sm py-0 px-2 extra-small"
-                                                    style={{ fontSize: "0.72rem" }}
+                                                    style={{ fontSize: "var(--fs-xs)" }}
                                                 >
                                                     Make Primary
                                                 </button>
@@ -756,7 +756,7 @@ export default function ProductImagesPage() {
                                             accept="image/jpeg,image/png,image/webp"
                                             onChange={handleFileChange}
                                         />
-                                        <div className="form-text extra-small" style={{ fontSize: "0.75rem" }}>
+                                        <div className="form-text extra-small" style={{ fontSize: "var(--fs-sm)" }}>
                                             Supports JPG, PNG, WebP (Max 2MB).
                                         </div>
 

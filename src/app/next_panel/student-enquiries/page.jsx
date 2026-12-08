@@ -528,7 +528,7 @@ export default function StudentEnquiriesPage() {
                                                         <button
                                                             type="button"
                                                             className="btn btn-sm btn-outline-primary py-0 px-2"
-                                                            style={{ fontSize: "0.75rem" }}
+                                                            style={{ fontSize: "var(--fs-sm)" }}
                                                             onClick={() => handleOpenFollowupModal(item)}
                                                             title="View / Add Follow-ups"
                                                         >
@@ -536,7 +536,7 @@ export default function StudentEnquiriesPage() {
                                                         </button>
                                                     </div>
                                                     {item.next_follow_up_date && !isClosed && (
-                                                        <small className="text-danger d-block mt-1" style={{ fontSize: "0.72rem" }}>
+                                                        <small className="text-danger d-block mt-1" style={{ fontSize: "var(--fs-xs)" }}>
                                                             Next: {formatDate(item.next_follow_up_date)}
                                                         </small>
                                                     )}

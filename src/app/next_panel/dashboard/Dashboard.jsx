@@ -229,7 +229,7 @@ export default function Dashboard() {
                                     style={{ maxHeight: "75px" }}
                                 />
                                 {user?.academy_name && !user?.isSuperAdmin && (
-                                    <div className="text-dark small fw-bold mt-2 text-truncate" style={{ fontSize: "0.75rem" }}>
+                                    <div className="text-dark small fw-bold mt-2 text-truncate" style={{ fontSize: "var(--fs-sm)" }}>
                                         {user.academy_name}
                                     </div>
                                 )}

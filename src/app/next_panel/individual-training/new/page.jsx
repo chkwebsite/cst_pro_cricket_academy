@@ -10,7 +10,7 @@ function NewIndividualTrainingContent() {
     const initialCoachId = searchParams.get("coach_id") || "";
 
     return (
-        <div className="container-fluid py-4">
+        <div className="container-fluid">
             <IndividualTrainingForm
                 initialUserProgramId={initialUserProgramId}
                 initialCoachId={initialCoachId}

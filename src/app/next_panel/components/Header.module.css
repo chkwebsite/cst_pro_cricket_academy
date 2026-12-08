@@ -418,3 +418,64 @@
     .websiteBtn { padding: 6px; }
     .dropdown { right: -4px; width: min(270px, calc(100vw - 12px)); }
 }
+
+/* ==========================================================
+   Modern refresh layer (appended — later rules win)
+   ========================================================== */
+.header {
+    height: 68px;
+    background: rgba(255, 255, 255, 0.82);
+    -webkit-backdrop-filter: saturate(1.6) blur(16px);
+    backdrop-filter: saturate(1.6) blur(16px);
+    border-bottom: 1px solid rgba(6, 47, 56, 0.07);
+    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.7) inset, 0 6px 24px rgba(6, 47, 56, 0.04);
+    animation: headerIn 0.5s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.academyName { font-size: 0.95rem; letter-spacing: -0.015em; }
+.portalTag { font-size: 0.66rem; letter-spacing: 0.1em; color: #009db3; }
+
+.hamburgerBtn {
+    border-radius: 12px;
+    box-shadow: 0 1px 2px rgba(6, 47, 56, 0.05);
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease, box-shadow 0.2s ease;
+}
+.hamburgerBtn:hover { background: rgba(0, 188, 212, 0.1); box-shadow: 0 4px 12px rgba(6, 47, 56, 0.1); }
+.hamburgerBtn:active { transform: scale(0.93); }
+
+.websiteBtn { transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease; }
+.websiteBtn:hover { transform: translateY(-1px); }
+.websiteBtn:active { transform: scale(0.96); }
+
+.userButton {
+    border-radius: 14px;
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+.userButton:hover, .userButton:focus-visible { box-shadow: 0 4px 14px rgba(6, 47, 56, 0.09); border-color: rgba(0, 188, 212, 0.45); }
+.userButton:active { transform: scale(0.97); }
+.avatar { transition: box-shadow 0.25s ease; }
+.userButton:hover .avatar { box-shadow: 0 0 0 3px rgba(0, 188, 212, 0.2); }
+.chevron { transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1); }
+
+.dropdown {
+    border-radius: 18px;
+    padding: 12px;
+    box-shadow: 0 4px 8px rgba(6, 47, 56, 0.05), 0 24px 56px rgba(6, 47, 56, 0.18);
+    animation: dropdownIn 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+    transform-origin: top right;
+}
+.dropdownLink, .logoutButton { border-radius: 10px; transition: background-color 0.15s ease, transform 0.18s cubic-bezier(0.22, 1, 0.36, 1); }
+.dropdownLink:hover, .logoutButton:hover { transform: translateX(2px); }
+
+@keyframes headerIn { from { opacity: 0; transform: translateY(-100%); } to { opacity: 1; transform: translateY(0); } }
+@keyframes dropdownIn { from { opacity: 0; transform: translateY(-8px) scale(0.96); } to { opacity: 1; transform: translateY(0) scale(1); } }
+
+@media (max-width: 991.98px) {
+    .header { padding: 0 14px; }
+}
+@media (max-width: 575.98px) {
+    .dropdown { right: -6px; width: min(300px, calc(100vw - 16px)); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .header, .dropdown { animation: none !important; }
+}

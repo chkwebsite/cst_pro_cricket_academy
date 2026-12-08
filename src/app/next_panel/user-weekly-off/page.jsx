@@ -544,7 +544,7 @@ export default function UserWeeklyOffPage() {
                                                         height: "36px",
                                                         minWidth: "36px",
                                                         backgroundColor: isPlayer ? "#0d9488" : "#4f46e5",
-                                                        fontSize: "0.85rem",
+                                                        fontSize: "var(--fs-base)",
                                                     }}
                                                 >
                                                     {(targetUser.first_name || "U")[0]?.toUpperCase()}
@@ -553,7 +553,7 @@ export default function UserWeeklyOffPage() {
                                                     <div className="fw-bold text-dark text-truncate">
                                                         {targetUser.first_name} {targetUser.last_name || ""}
                                                     </div>
-                                                    <div className="text-muted small text-truncate" style={{ fontSize: "0.75rem" }}>
+                                                    <div className="text-muted small text-truncate" style={{ fontSize: "var(--fs-sm)" }}>
                                                         {targetUser.email || (targetUser.appointment_no ? `#${targetUser.appointment_no}` : `User #${targetUser.id}`)}
                                                     </div>
                                                 </div>
@@ -565,7 +565,7 @@ export default function UserWeeklyOffPage() {
                                             <span
                                                 className="badge"
                                                 style={{
-                                                    fontSize: "0.72rem",
+                                                    fontSize: "var(--fs-xs)",
                                                     backgroundColor: isPlayer ? "#ccfbf1" : "#e0e7ff",
                                                     color: isPlayer ? "#0f766e" : "#4338ca",
                                                 }}

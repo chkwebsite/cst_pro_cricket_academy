@@ -73,7 +73,7 @@ export default function PaymentReceiptPage() {
     }
 
     return (
-        <div className="container-fluid py-4">
+        <div className="container-fluid">
             {/* Top Bar (Hidden during printing) */}
             <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4 d-print-none">
                 <div className="d-flex align-items-center gap-2">
@@ -214,7 +214,7 @@ export default function PaymentReceiptPage() {
                         <div className="col-6">
                             <div className="border-top pt-2 mx-auto" style={{ maxWidth: "200px" }}>
                                 <div className="small fw-semibold text-dark">Player / Guardian</div>
-                                <div className="text-muted extra-small" style={{ fontSize: "11px" }}>Signature</div>
+                                <div className="text-muted extra-small" style={{ fontSize: "var(--fs-xs)" }}>Signature</div>
                             </div>
                         </div>
                         <div className="col-6">
@@ -222,14 +222,14 @@ export default function PaymentReceiptPage() {
                                 <div className="small fw-semibold text-dark">
                                     {payment.received_by_name?.trim() ? payment.received_by_name : "Authorized Signatory"}
                                 </div>
-                                <div className="text-muted extra-small" style={{ fontSize: "11px" }}>
+                                <div className="text-muted extra-small" style={{ fontSize: "var(--fs-xs)" }}>
                                     Academy Authority
                                 </div>
                             </div>
                         </div>
                     </div>
 
-                    <div className="text-center text-muted mt-4 pt-3 border-top" style={{ fontSize: "11px" }}>
+                    <div className="text-center text-muted mt-4 pt-3 border-top" style={{ fontSize: "var(--fs-xs)" }}>
                         This is a computer-generated receipt issued by {payment.academy_name || "CST Cricket Academy"}.
                     </div>
                 </div>

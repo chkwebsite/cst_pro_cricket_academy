@@ -409,7 +409,7 @@ export default function MatchInningsPage({ embeddedInMatchManagement = false } =
                             color: selectedType === "ALL" ? "#ffffff" : "#334155",
                             border: selectedType === "ALL" ? "none" : "1px solid #e2e8f0",
                             padding: "7px 20px",
-                            fontSize: "0.85rem",
+                            fontSize: "var(--fs-base)",
                             fontWeight: 500,
                             boxShadow: "none",
                             transition: "all 0.15s ease",
@@ -433,7 +433,7 @@ export default function MatchInningsPage({ embeddedInMatchManagement = false } =
                                     color: isSelected ? "#ffffff" : "#334155",
                                     border: isSelected ? "none" : "1px solid #e2e8f0",
                                     padding: "7px 18px",
-                                    fontSize: "0.85rem",
+                                    fontSize: "var(--fs-base)",
                                     fontWeight: 500,
                                     boxShadow: "none",
                                     transition: "all 0.15s ease",
@@ -452,7 +452,7 @@ export default function MatchInningsPage({ embeddedInMatchManagement = false } =
                             backgroundColor: "#062f38",
                             color: "#ffffff",
                             padding: "7px 18px",
-                            fontSize: "0.85rem",
+                            fontSize: "var(--fs-base)",
                             fontWeight: 600,
                             boxShadow: "none",
                         }}
@@ -631,7 +631,7 @@ export default function MatchInningsPage({ embeddedInMatchManagement = false } =
                                 gap: "12px",
                                 padding: "0 20px",
                                 marginBottom: "10px",
-                                fontSize: "0.72rem",
+                                fontSize: "var(--fs-xs)",
                                 fontWeight: 700,
                                 color: "#64748b",
                                 letterSpacing: "0.06em",
@@ -689,7 +689,7 @@ export default function MatchInningsPage({ embeddedInMatchManagement = false } =
                                                     className="badge rounded-pill"
                                                     style={{
                                                         ...getMatchTypeBadgeStyle(group.match_type),
-                                                        fontSize: "0.72rem",
+                                                        fontSize: "var(--fs-xs)",
                                                         fontWeight: 600,
                                                         padding: "3px 10px",
                                                     }}
@@ -728,7 +728,7 @@ export default function MatchInningsPage({ embeddedInMatchManagement = false } =
                                                 style={{
                                                     backgroundColor: statusInfo.bg,
                                                     color: statusInfo.color,
-                                                    fontSize: "0.78rem",
+                                                    fontSize: "var(--fs-sm)",
                                                     fontWeight: 600,
                                                     padding: "4px 12px",
                                                 }}
@@ -761,7 +761,7 @@ export default function MatchInningsPage({ embeddedInMatchManagement = false } =
                                                         backgroundColor: "#e0edff",
                                                         color: "#2563eb",
                                                         fontWeight: 600,
-                                                        fontSize: "0.75rem",
+                                                        fontSize: "var(--fs-sm)",
                                                         padding: "4px 10px",
                                                         whiteSpace: "nowrap",
                                                     }}
@@ -785,7 +785,7 @@ export default function MatchInningsPage({ embeddedInMatchManagement = false } =
                                                         padding: "5px 12px",
                                                         color: "#334155",
                                                         fontWeight: 600,
-                                                        fontSize: "0.8rem",
+                                                        fontSize: "var(--fs-sm)",
                                                         whiteSpace: "nowrap",
                                                         flexShrink: 0,
                                                         transition: "all 0.15s ease",
@@ -851,7 +851,7 @@ export default function MatchInningsPage({ embeddedInMatchManagement = false } =
                                                 <div
                                                     style={{
                                                         color: "#64748b",
-                                                        fontSize: "0.78rem",
+                                                        fontSize: "var(--fs-sm)",
                                                         marginTop: "2px",
                                                     }}
                                                 >
@@ -875,7 +875,7 @@ export default function MatchInningsPage({ embeddedInMatchManagement = false } =
                                                 <div
                                                     style={{
                                                         color: "#64748b",
-                                                        fontSize: "0.75rem",
+                                                        fontSize: "var(--fs-sm)",
                                                         marginTop: "1px",
                                                     }}
                                                 >
@@ -897,7 +897,7 @@ export default function MatchInningsPage({ embeddedInMatchManagement = false } =
                                                 <div
                                                     style={{
                                                         color: "#64748b",
-                                                        fontSize: "0.75rem",
+                                                        fontSize: "var(--fs-sm)",
                                                         marginTop: "1px",
                                                     }}
                                                 >
@@ -938,7 +938,7 @@ export default function MatchInningsPage({ embeddedInMatchManagement = false } =
                                                                 backgroundColor: "#e0f2fe",
                                                                 color: "#0284c7",
                                                                 fontWeight: 600,
-                                                                fontSize: "0.75rem",
+                                                                fontSize: "var(--fs-sm)",
                                                                 padding: "4px 12px",
                                                                 whiteSpace: "nowrap",
                                                             }}
@@ -948,7 +948,7 @@ export default function MatchInningsPage({ embeddedInMatchManagement = false } =
                                                         <div
                                                             style={{
                                                                 color: "#64748b",
-                                                                fontSize: "0.72rem",
+                                                                fontSize: "var(--fs-xs)",
                                                                 marginTop: "2px",
                                                                 whiteSpace: "nowrap",
                                                             }}

@@ -58,7 +58,7 @@ export default function SubscriptionReportsPage() {
     };
 
     return (
-        <div className="container-fluid py-2">
+        <div className="container-fluid">
             {/* Header */}
             <div className="bg-white rounded-4 shadow-sm p-4 mb-4">
                 <div className="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3">
@@ -203,7 +203,7 @@ export default function SubscriptionReportsPage() {
                                                         <tr key={idx}>
                                                             <td className="ps-4">
                                                                 <div className="fw-semibold text-dark">{item.academy_name}</div>
-                                                                <div className="text-muted font-monospace" style={{ fontSize: "0.75rem" }}>
+                                                                <div className="text-muted font-monospace" style={{ fontSize: "var(--fs-sm)" }}>
                                                                     {item.academy_code}
                                                                 </div>
                                                             </td>

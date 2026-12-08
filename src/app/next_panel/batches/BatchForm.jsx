@@ -538,7 +538,7 @@ export default function BatchForm({ id = null, initialData = null }) {
                                     type="button"
                                     onClick={handleGenerateCode}
                                     className="btn btn-link btn-sm p-0 text-decoration-none d-flex align-items-center gap-1"
-                                    style={{ fontSize: "0.78rem" }}
+                                    style={{ fontSize: "var(--fs-sm)" }}
                                     title="Auto generate standard code"
                                 >
                                     <Sparkles size={12} /> Auto Generate
@@ -620,7 +620,7 @@ export default function BatchForm({ id = null, initialData = null }) {
                                 required
                             />
                             <FormError error={fieldErrors.max_players} />
-                            <div className="form-text" style={{ fontSize: "0.75rem" }}>
+                            <div className="form-text" style={{ fontSize: "var(--fs-sm)" }}>
                                 Batch will reject further assignments once this limit is reached.
                             </div>
                         </div>
@@ -637,7 +637,7 @@ export default function BatchForm({ id = null, initialData = null }) {
                                     type="button"
                                     onClick={handleSelectAllDays}
                                     className="btn btn-outline-secondary btn-sm py-0 px-2"
-                                    style={{ fontSize: "0.72rem" }}
+                                    style={{ fontSize: "var(--fs-xs)" }}
                                 >
                                     All Days
                                 </button>
@@ -645,7 +645,7 @@ export default function BatchForm({ id = null, initialData = null }) {
                                     type="button"
                                     onClick={handleSelectWeekdays}
                                     className="btn btn-outline-secondary btn-sm py-0 px-2"
-                                    style={{ fontSize: "0.72rem" }}
+                                    style={{ fontSize: "var(--fs-xs)" }}
                                 >
                                     Weekdays (Mon-Fri)
                                 </button>
@@ -653,7 +653,7 @@ export default function BatchForm({ id = null, initialData = null }) {
                                     type="button"
                                     onClick={handleSelectWeekends}
                                     className="btn btn-outline-secondary btn-sm py-0 px-2"
-                                    style={{ fontSize: "0.72rem" }}
+                                    style={{ fontSize: "var(--fs-xs)" }}
                                 >
                                     Weekends (Sat-Sun)
                                 </button>
@@ -683,7 +683,7 @@ export default function BatchForm({ id = null, initialData = null }) {
                             })}
                         </div>
                         <FormError error={fieldErrors.training_days} />
-                        <div className="small text-muted mt-2" style={{ fontSize: "0.75rem" }}>
+                        <div className="small text-muted mt-2" style={{ fontSize: "var(--fs-sm)" }}>
                             Selected {selectedDays.length} of 7 days: {selectedDays.join(", ") || "None"}
                         </div>
                     </div>

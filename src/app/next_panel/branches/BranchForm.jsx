@@ -411,7 +411,7 @@ export default function BranchForm({
                             <button
                                 type="button"
                                 className="btn btn-link btn-sm p-0 text-decoration-none d-flex align-items-center gap-1"
-                                style={{ fontSize: "0.78rem" }}
+                                style={{ fontSize: "var(--fs-sm)" }}
                                 onClick={handleGenerateCode}
                                 disabled={loading || generatingCode || !values.academy_id}
                                 title="Auto-generate next unique branch code for selected academy"
@@ -449,7 +449,7 @@ export default function BranchForm({
                     </div>
                     <FormError error={fieldErrors.branch_code} />
                     {!isEdit && !fieldErrors.branch_code && (
-                        <div className="form-text text-muted" style={{ fontSize: "0.75rem" }}>
+                        <div className="form-text text-muted" style={{ fontSize: "var(--fs-sm)" }}>
                             Auto-generated next code based on selected academy. You can also customize it.
                         </div>
                     )}

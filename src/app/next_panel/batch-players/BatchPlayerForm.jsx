@@ -381,7 +381,7 @@ export default function BatchPlayerForm({ id = null, initialBatchId = "" }) {
                             </select>
                         )}
                         <FormError error={fieldErrors.user_program_id} />
-                        <div className="form-text" style={{ fontSize: "0.75rem" }}>
+                        <div className="form-text" style={{ fontSize: "var(--fs-sm)" }}>
                             Only players with active enrollment in the same Academy, Branch, and Program are eligible.
                         </div>
                         {selectedBatch && Number(selectedBatch.program_id) === 1 && (
@@ -474,7 +474,7 @@ export default function BatchPlayerForm({ id = null, initialBatchId = "" }) {
                                 }}
                                 onBlur={handleBlur("end_date")}
                             />
-                            <div className="form-text" style={{ fontSize: "0.75rem" }}>
+                            <div className="form-text" style={{ fontSize: "var(--fs-sm)" }}>
                                 Fill if player transferred, completed, or left.
                             </div>
                             <FormError error={fieldErrors.end_date} />

@@ -187,7 +187,7 @@ export default function PlayerDashboardPage() {
     const currentYear = new Date().getFullYear();
 
     return (
-        <div className="container-fluid py-4 px-md-4">
+        <div className="container-fluid">
             {/* Read-Only Banner for Inactive Academy / Expired SaaS Subscription */}
             {isReadOnly && (
                 <div className="alert alert-warning border-2 border-warning-subtle rounded-4 p-3 mb-4 shadow-sm">
@@ -309,14 +309,14 @@ export default function PlayerDashboardPage() {
 
                         <div className="col">
                             <div className="d-flex flex-wrap align-items-center gap-2 mb-1">
-                                <span className="badge bg-lime text-navy fw-bold px-2.5 py-1 text-uppercase" style={{ fontSize: "0.72rem" }}>
+                                <span className="badge bg-lime text-navy fw-bold px-2.5 py-1 text-uppercase" style={{ fontSize: "var(--fs-xs)" }}>
                                     <UserCheck size={12} className="me-1 inline" /> Player
                                 </span>
-                                <span className="badge bg-white-subtle text-white border border-white-50 px-2.5 py-1" style={{ fontSize: "0.72rem" }}>
+                                <span className="badge bg-white-subtle text-white border border-white-50 px-2.5 py-1" style={{ fontSize: "var(--fs-xs)" }}>
                                     Adm No: {admissionNo}
                                 </span>
                                 {branchName && (
-                                    <span className="badge bg-black-subtle text-white-75 px-2.5 py-1" style={{ fontSize: "0.72rem" }}>
+                                    <span className="badge bg-black-subtle text-white-75 px-2.5 py-1" style={{ fontSize: "var(--fs-xs)" }}>
                                         <MapPin size={11} className="me-1 inline" /> {branchName}
                                     </span>
                                 )}
@@ -350,7 +350,7 @@ export default function PlayerDashboardPage() {
                                 <span className="badge bg-warning text-dark d-inline-flex align-items-center gap-1 mb-1 fw-bold">
                                     <Lock size={12} /> Official Profile: Non-Editable
                                 </span>
-                                <span className="text-white-50" style={{ fontSize: "0.7rem", maxWidth: "230px" }}>
+                                <span className="text-white-50" style={{ fontSize: "var(--fs-xs)", maxWidth: "230px" }}>
                                     Player credentials and master data are managed by {user?.academy_name || "CST Cricket Academy"}.
                                 </span>
                             </div>
@@ -362,33 +362,33 @@ export default function PlayerDashboardPage() {
                 <div className="p-4 bg-light border-top border-light-subtle">
                     <div className="row g-3 small text-dark">
                         <div className="col-6 col-md-3">
-                            <span className="text-muted d-block" style={{ fontSize: "0.72rem" }}>Date of Birth / Age</span>
+                            <span className="text-muted d-block" style={{ fontSize: "var(--fs-xs)" }}>Date of Birth / Age</span>
                             <span className="fw-bold">{admission?.under_age ? `Age Group: ${admission.under_age}` : "Not Specified"}</span>
                         </div>
                         <div className="col-6 col-md-3">
-                            <span className="text-muted d-block" style={{ fontSize: "0.72rem" }}>Gender</span>
+                            <span className="text-muted d-block" style={{ fontSize: "var(--fs-xs)" }}>Gender</span>
                             <span className="fw-bold">{admission?.gender || "Male"}</span>
                         </div>
                         <div className="col-6 col-md-3">
-                            <span className="text-muted d-block" style={{ fontSize: "0.72rem" }}>Father / Guardian</span>
+                            <span className="text-muted d-block" style={{ fontSize: "var(--fs-xs)" }}>Father / Guardian</span>
                             <span className="fw-bold">{admission?.father_name || "—"}</span>
                         </div>
                         <div className="col-6 col-md-3">
-                            <span className="text-muted d-block" style={{ fontSize: "0.72rem" }}>Aadhaar No</span>
+                            <span className="text-muted d-block" style={{ fontSize: "var(--fs-xs)" }}>Aadhaar No</span>
                             <span className="fw-bold">{admission?.aadhaar_no ? `•••• •••• ${String(admission.aadhaar_no).slice(-4)}` : "—"}</span>
                         </div>
                         <div className="col-12 col-md-6">
-                            <span className="text-muted d-block" style={{ fontSize: "0.72rem" }}>Residential Address</span>
+                            <span className="text-muted d-block" style={{ fontSize: "var(--fs-xs)" }}>Residential Address</span>
                             <span className="fw-medium">
                                 {[admission?.address, admission?.city, admission?.state, admission?.pin_code].filter(Boolean).join(", ") || "Academy Hostel / Local Resident"}
                             </span>
                         </div>
                         <div className="col-6 col-md-3">
-                            <span className="text-muted d-block" style={{ fontSize: "0.72rem" }}>Primary Academy</span>
+                            <span className="text-muted d-block" style={{ fontSize: "var(--fs-xs)" }}>Primary Academy</span>
                             <span className="fw-bold text-primary">{user?.academy_name || "CST Cricket Academy"}</span>
                         </div>
                         <div className="col-6 col-md-3">
-                            <span className="text-muted d-block" style={{ fontSize: "0.72rem" }}>Membership Status</span>
+                            <span className="text-muted d-block" style={{ fontSize: "var(--fs-xs)" }}>Membership Status</span>
                             <span className="badge bg-success-subtle text-success border border-success-subtle px-2 py-1">
                                 <Check size={11} className="me-1" /> Active Student
                             </span>
@@ -408,7 +408,7 @@ export default function PlayerDashboardPage() {
                             </div>
                         </div>
                         <div className="fs-3 fw-bold text-dark font-oswald">{programs.length}</div>
-                        <span className="text-muted" style={{ fontSize: "0.72rem" }}>Active Training Batches</span>
+                        <span className="text-muted" style={{ fontSize: "var(--fs-xs)" }}>Active Training Batches</span>
                     </div>
                 </div>
 
@@ -421,7 +421,7 @@ export default function PlayerDashboardPage() {
                             </div>
                         </div>
                         <div className="fs-3 fw-bold text-dark font-oswald">{teams.length}</div>
-                        <span className="text-muted" style={{ fontSize: "0.72rem" }}>Squad Memberships</span>
+                        <span className="text-muted" style={{ fontSize: "var(--fs-xs)" }}>Squad Memberships</span>
                     </div>
                 </div>
 
@@ -434,7 +434,7 @@ export default function PlayerDashboardPage() {
                             </div>
                         </div>
                         <div className="fs-3 fw-bold text-dark font-oswald">{enrolledMatches.length}</div>
-                        <span className="text-muted" style={{ fontSize: "0.72rem" }}>Total Registered Fixtures</span>
+                        <span className="text-muted" style={{ fontSize: "var(--fs-xs)" }}>Total Registered Fixtures</span>
                     </div>
                 </div>
 
@@ -450,10 +450,10 @@ export default function PlayerDashboardPage() {
                             ₹{Number(feeCalendar?.summary?.total_due || 0).toLocaleString("en-IN")}
                         </div>
                         <div className="d-flex justify-content-between align-items-center mt-1">
-                            <span className={`small fw-semibold ${Number(feeCalendar?.summary?.total_due || 0) > 0 ? "text-danger" : "text-success"}`} style={{ fontSize: "0.72rem" }}>
+                            <span className={`small fw-semibold ${Number(feeCalendar?.summary?.total_due || 0) > 0 ? "text-danger" : "text-success"}`} style={{ fontSize: "var(--fs-xs)" }}>
                                 {Number(feeCalendar?.summary?.total_due || 0) > 0 ? "Pending Dues" : "All Dues Cleared"}
                             </span>
-                            <Link href="/next_panel/fee-status" className="small text-primary text-decoration-none fw-semibold d-inline-flex align-items-center gap-1" style={{ fontSize: "0.72rem" }}>
+                            <Link href="/next_panel/fee-status" className="small text-primary text-decoration-none fw-semibold d-inline-flex align-items-center gap-1" style={{ fontSize: "var(--fs-xs)" }}>
                                 Full Details <ExternalLink size={11} />
                             </Link>
                         </div>
@@ -568,10 +568,10 @@ export default function PlayerDashboardPage() {
                                             <div key={prog.id} className="col-12 col-md-6 col-xl-4">
                                                 <div className="card h-100 border rounded-4 p-3.5 shadow-sm hover-shadow transition">
                                                     <div className="d-flex align-items-start justify-content-between mb-2">
-                                                        <div className="badge bg-primary-subtle text-primary fw-bold px-2 py-1" style={{ fontSize: "0.72rem" }}>
+                                                        <div className="badge bg-primary-subtle text-primary fw-bold px-2 py-1" style={{ fontSize: "var(--fs-xs)" }}>
                                                             {prog.branch_name || "Main Campus"}
                                                         </div>
-                                                        <span className={`badge ${prog.status === 1 ? "bg-success" : "bg-secondary"} text-white`} style={{ fontSize: "0.68rem" }}>
+                                                        <span className={`badge ${prog.status === 1 ? "bg-success" : "bg-secondary"} text-white`} style={{ fontSize: "var(--fs-xs)" }}>
                                                             {prog.status === 1 ? "Active" : "Inactive"}
                                                         </span>
                                                     </div>
@@ -634,7 +634,7 @@ export default function PlayerDashboardPage() {
                                                 <div className="card h-100 border rounded-4 p-3.5 shadow-sm d-flex flex-column justify-content-between">
                                                     <div>
                                                         <div className="d-flex align-items-center justify-content-between mb-2">
-                                                            <span className="badge bg-light text-muted border" style={{ fontSize: "0.68rem" }}>
+                                                            <span className="badge bg-light text-muted border" style={{ fontSize: "var(--fs-xs)" }}>
                                                                 {t.category}
                                                             </span>
                                                             {t.jersey_no && (
@@ -752,19 +752,19 @@ export default function PlayerDashboardPage() {
                                                             <td className="fw-bold">{m.match_no}</td>
                                                             <td>
                                                                 <span className="text-dark fw-medium">{m.tournament_name || "Practice Game"}</span>
-                                                                <span className="text-muted d-block" style={{ fontSize: "0.7rem" }}>{m.match_type || "T20"}</span>
+                                                                <span className="text-muted d-block" style={{ fontSize: "var(--fs-xs)" }}>{m.match_type || "T20"}</span>
                                                             </td>
                                                             <td className="fw-semibold">
                                                                 {m.team_a_name || "Team A"} <span className="text-muted">vs</span> {m.team_b_name || "Team B"}
                                                             </td>
                                                             <td>
                                                                 <div className="fw-medium">{m.match_date ? new Date(m.match_date).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "TBD"}</div>
-                                                                <div className="text-muted" style={{ fontSize: "0.7rem" }}>{m.match_time || "—"}</div>
+                                                                <div className="text-muted" style={{ fontSize: "var(--fs-xs)" }}>{m.match_time || "—"}</div>
                                                             </td>
                                                             <td>{m.ground_name || "Academy Ground"}</td>
                                                             <td>
                                                                 <span className="badge bg-primary-subtle text-primary">{m.my_team_name || "Assigned Team"}</span>
-                                                                <span className="text-muted d-block mt-0.5" style={{ fontSize: "0.7rem" }}>{m.player_role || "Player"}</span>
+                                                                <span className="text-muted d-block mt-0.5" style={{ fontSize: "var(--fs-xs)" }}>{m.player_role || "Player"}</span>
                                                             </td>
                                                             <td>
                                                                 <span className={`badge ${
@@ -797,7 +797,7 @@ export default function PlayerDashboardPage() {
                                                                         )}
                                                                     </div>
                                                                 ) : (
-                                                                    <span className="text-muted" style={{ fontSize: "0.75rem" }}>
+                                                                    <span className="text-muted" style={{ fontSize: "var(--fs-sm)" }}>
                                                                         {m.is_played ? "Scorecard pending" : "Match not played"}
                                                                     </span>
                                                                 )}
@@ -840,7 +840,7 @@ export default function PlayerDashboardPage() {
                                                         {m.innings_summary && m.innings_summary.length > 0 && (
                                                             <div className="d-flex flex-wrap gap-1.5 align-items-center">
                                                                 {m.innings_summary.map((inn, innIdx) => (
-                                                                    <span key={innIdx} className="badge bg-secondary-subtle text-dark border px-2.5 py-1 fw-semibold" style={{ fontSize: "0.75rem" }}>
+                                                                    <span key={innIdx} className="badge bg-secondary-subtle text-dark border px-2.5 py-1 fw-semibold" style={{ fontSize: "var(--fs-sm)" }}>
                                                                         Innings {inn.innings_no} ({inn.batting_team_name}): <strong className="text-primary">{inn.score_text}</strong>
                                                                     </span>
                                                                 ))}
@@ -859,7 +859,7 @@ export default function PlayerDashboardPage() {
                                                                         <span className="fw-bold text-dark font-oswald text-uppercase small">Batting Breakdown</span>
                                                                     </div>
                                                                     {m.batting?.has_batted && (
-                                                                        <span className="badge bg-primary-subtle text-primary fw-bold" style={{ fontSize: "0.68rem" }}>
+                                                                        <span className="badge bg-primary-subtle text-primary fw-bold" style={{ fontSize: "var(--fs-xs)" }}>
                                                                             Position #{m.batting.batting_position}
                                                                         </span>
                                                                     )}
@@ -879,7 +879,7 @@ export default function PlayerDashboardPage() {
                                                                         </div>
 
                                                                         <div className="small pt-1">
-                                                                            <span className="text-muted d-block" style={{ fontSize: "0.7rem" }}>Dismissal Mode:</span>
+                                                                            <span className="text-muted d-block" style={{ fontSize: "var(--fs-xs)" }}>Dismissal Mode:</span>
                                                                             <span className={`badge ${m.batting.is_not_out ? "bg-success-subtle text-success border border-success-subtle" : "bg-light text-dark border"} text-wrap text-start mt-0.5`}>
                                                                                 {m.batting.dismissal_text}
                                                                             </span>
@@ -903,7 +903,7 @@ export default function PlayerDashboardPage() {
                                                                         <span className="fw-bold text-dark font-oswald text-uppercase small">Bowling Spell</span>
                                                                     </div>
                                                                     {m.bowling?.has_bowled && (
-                                                                        <span className="badge bg-danger-subtle text-danger fw-bold" style={{ fontSize: "0.68rem" }}>
+                                                                        <span className="badge bg-danger-subtle text-danger fw-bold" style={{ fontSize: "var(--fs-xs)" }}>
                                                                             {m.bowling.overs} Overs
                                                                         </span>
                                                                     )}
@@ -946,7 +946,7 @@ export default function PlayerDashboardPage() {
                                                                         <Shield size={16} className="text-success" />
                                                                         <span className="fw-bold text-dark font-oswald text-uppercase small">Fielding &amp; Keeping</span>
                                                                     </div>
-                                                                    <span className="badge bg-success-subtle text-success fw-bold" style={{ fontSize: "0.68rem" }}>
+                                                                    <span className="badge bg-success-subtle text-success fw-bold" style={{ fontSize: "var(--fs-xs)" }}>
                                                                         {m.fielding?.total_dismissals || 0} Total
                                                                     </span>
                                                                 </div>
@@ -1156,7 +1156,7 @@ export default function PlayerDashboardPage() {
                                                                 ? "bg-danger text-white"
                                                                 : "bg-light text-muted border"
                                                         }`}
-                                                        style={{ fontSize: "0.68rem" }}
+                                                        style={{ fontSize: "var(--fs-xs)" }}
                                                     >
                                                         {isNotEnrolled ? "NOT ENROLLED" : isPaid ? "PAID" : isPartial ? "PARTIAL" : isPendingStatus && m.is_billed ? "PENDING" : "UPCOMING"}
                                                     </span>
@@ -1188,7 +1188,7 @@ export default function PlayerDashboardPage() {
                                                                     </div>
                                                                     <div className="d-flex flex-column gap-1">
                                                                         {m.programs.map((p, pIdx) => (
-                                                                            <div key={pIdx} className="d-flex justify-content-between align-items-center bg-white p-1 px-1.5 rounded border" style={{ fontSize: "0.68rem" }}>
+                                                                            <div key={pIdx} className="d-flex justify-content-between align-items-center bg-white p-1 px-1.5 rounded border" style={{ fontSize: "var(--fs-xs)" }}>
                                                                                 <span className="text-dark fw-semibold text-truncate me-1" style={{ maxWidth: "120px" }}>
                                                                                     {p.program_name}
                                                                                 </span>
@@ -1212,7 +1212,7 @@ export default function PlayerDashboardPage() {
                                                     )}
                                                 </div>
 
-                                                <div className="mt-auto pt-2 border-top d-flex justify-content-between align-items-center" style={{ fontSize: "0.7rem" }}>
+                                                <div className="mt-auto pt-2 border-top d-flex justify-content-between align-items-center" style={{ fontSize: "var(--fs-xs)" }}>
                                                     <span className="text-muted">
                                                         {isNotEnrolled ? "Prior to Joining" : (m.due_date ? `Due: ${new Date(m.due_date).toLocaleDateString("en-IN")}` : "Monthly Cycle")}
                                                     </span>
@@ -1273,7 +1273,7 @@ export default function PlayerDashboardPage() {
                                                         <td>
                                                             <span className="fw-medium text-dark">{f.event_title || f.tournament_name || (f.match_no ? `Match ${f.match_no}` : "Club Match")}</span>
                                                             {f.match_date && (
-                                                                <span className="text-muted d-block" style={{ fontSize: "0.7rem" }}>
+                                                                <span className="text-muted d-block" style={{ fontSize: "var(--fs-xs)" }}>
                                                                     {new Date(f.match_date).toLocaleDateString("en-IN")}
                                                                 </span>
                                                             )}
@@ -1328,37 +1328,37 @@ export default function PlayerDashboardPage() {
                                 <div className="row g-3 text-center">
                                     <div className="col-4 col-md-2">
                                         <div className="bg-light p-2.5 rounded-3">
-                                            <span className="text-muted d-block small" style={{ fontSize: "0.72rem" }}>Innings</span>
+                                            <span className="text-muted d-block small" style={{ fontSize: "var(--fs-xs)" }}>Innings</span>
                                             <span className="fs-4 fw-bold font-oswald text-dark">{performance?.batting?.innings || 0}</span>
                                         </div>
                                     </div>
                                     <div className="col-4 col-md-2">
                                         <div className="bg-light p-2.5 rounded-3">
-                                            <span className="text-muted d-block small" style={{ fontSize: "0.72rem" }}>Runs</span>
+                                            <span className="text-muted d-block small" style={{ fontSize: "var(--fs-xs)" }}>Runs</span>
                                             <span className="fs-4 fw-bold font-oswald text-primary">{performance?.batting?.runs || 0}</span>
                                         </div>
                                     </div>
                                     <div className="col-4 col-md-2">
                                         <div className="bg-light p-2.5 rounded-3">
-                                            <span className="text-muted d-block small" style={{ fontSize: "0.72rem" }}>Highest Score</span>
+                                            <span className="text-muted d-block small" style={{ fontSize: "var(--fs-xs)" }}>Highest Score</span>
                                             <span className="fs-4 fw-bold font-oswald text-dark">{performance?.batting?.highest_score || 0}</span>
                                         </div>
                                     </div>
                                     <div className="col-4 col-md-2">
                                         <div className="bg-light p-2.5 rounded-3">
-                                            <span className="text-muted d-block small" style={{ fontSize: "0.72rem" }}>Average</span>
+                                            <span className="text-muted d-block small" style={{ fontSize: "var(--fs-xs)" }}>Average</span>
                                             <span className="fs-4 fw-bold font-oswald text-dark">{performance?.batting?.average || "0.00"}</span>
                                         </div>
                                     </div>
                                     <div className="col-4 col-md-2">
                                         <div className="bg-light p-2.5 rounded-3">
-                                            <span className="text-muted d-block small" style={{ fontSize: "0.72rem" }}>Strike Rate</span>
+                                            <span className="text-muted d-block small" style={{ fontSize: "var(--fs-xs)" }}>Strike Rate</span>
                                             <span className="fs-4 fw-bold font-oswald text-dark">{performance?.batting?.strike_rate || "0.00"}</span>
                                         </div>
                                     </div>
                                     <div className="col-4 col-md-2">
                                         <div className="bg-light p-2.5 rounded-3">
-                                            <span className="text-muted d-block small" style={{ fontSize: "0.72rem" }}>50s / 100s</span>
+                                            <span className="text-muted d-block small" style={{ fontSize: "var(--fs-xs)" }}>50s / 100s</span>
                                             <span className="fs-4 fw-bold font-oswald text-success">
                                                 {performance?.batting?.fifties || 0} / {performance?.batting?.hundreds || 0}
                                             </span>
@@ -1381,37 +1381,37 @@ export default function PlayerDashboardPage() {
                                 <div className="row g-3 text-center">
                                     <div className="col-4 col-md-2">
                                         <div className="bg-light p-2.5 rounded-3">
-                                            <span className="text-muted d-block small" style={{ fontSize: "0.72rem" }}>Overs</span>
+                                            <span className="text-muted d-block small" style={{ fontSize: "var(--fs-xs)" }}>Overs</span>
                                             <span className="fs-4 fw-bold font-oswald text-dark">{performance?.bowling?.overs || 0}</span>
                                         </div>
                                     </div>
                                     <div className="col-4 col-md-2">
                                         <div className="bg-light p-2.5 rounded-3">
-                                            <span className="text-muted d-block small" style={{ fontSize: "0.72rem" }}>Wickets</span>
+                                            <span className="text-muted d-block small" style={{ fontSize: "var(--fs-xs)" }}>Wickets</span>
                                             <span className="fs-4 fw-bold font-oswald text-danger">{performance?.bowling?.wickets || 0}</span>
                                         </div>
                                     </div>
                                     <div className="col-4 col-md-2">
                                         <div className="bg-light p-2.5 rounded-3">
-                                            <span className="text-muted d-block small" style={{ fontSize: "0.72rem" }}>Maidens</span>
+                                            <span className="text-muted d-block small" style={{ fontSize: "var(--fs-xs)" }}>Maidens</span>
                                             <span className="fs-4 fw-bold font-oswald text-dark">{performance?.bowling?.maidens || 0}</span>
                                         </div>
                                     </div>
                                     <div className="col-4 col-md-2">
                                         <div className="bg-light p-2.5 rounded-3">
-                                            <span className="text-muted d-block small" style={{ fontSize: "0.72rem" }}>Runs Conceded</span>
+                                            <span className="text-muted d-block small" style={{ fontSize: "var(--fs-xs)" }}>Runs Conceded</span>
                                             <span className="fs-4 fw-bold font-oswald text-dark">{performance?.bowling?.runs_conceded || 0}</span>
                                         </div>
                                     </div>
                                     <div className="col-4 col-md-2">
                                         <div className="bg-light p-2.5 rounded-3">
-                                            <span className="text-muted d-block small" style={{ fontSize: "0.72rem" }}>Economy</span>
+                                            <span className="text-muted d-block small" style={{ fontSize: "var(--fs-xs)" }}>Economy</span>
                                             <span className="fs-4 fw-bold font-oswald text-dark">{performance?.bowling?.economy || "0.00"}</span>
                                         </div>
                                     </div>
                                     <div className="col-4 col-md-2">
                                         <div className="bg-light p-2.5 rounded-3">
-                                            <span className="text-muted d-block small" style={{ fontSize: "0.72rem" }}>Bowling Avg</span>
+                                            <span className="text-muted d-block small" style={{ fontSize: "var(--fs-xs)" }}>Bowling Avg</span>
                                             <span className="fs-4 fw-bold font-oswald text-dark">{performance?.bowling?.average || "—"}</span>
                                         </div>
                                     </div>
@@ -1432,25 +1432,25 @@ export default function PlayerDashboardPage() {
                                 <div className="row g-3 text-center">
                                     <div className="col-6 col-md-3">
                                         <div className="bg-light p-2.5 rounded-3">
-                                            <span className="text-muted d-block small" style={{ fontSize: "0.72rem" }}>Total Dismissals</span>
+                                            <span className="text-muted d-block small" style={{ fontSize: "var(--fs-xs)" }}>Total Dismissals</span>
                                             <span className="fs-4 fw-bold font-oswald text-success">{performance?.fielding?.total_dismissals || 0}</span>
                                         </div>
                                     </div>
                                     <div className="col-6 col-md-3">
                                         <div className="bg-light p-2.5 rounded-3">
-                                            <span className="text-muted d-block small" style={{ fontSize: "0.72rem" }}>Catches Taken</span>
+                                            <span className="text-muted d-block small" style={{ fontSize: "var(--fs-xs)" }}>Catches Taken</span>
                                             <span className="fs-4 fw-bold font-oswald text-dark">{performance?.fielding?.catches || 0}</span>
                                         </div>
                                     </div>
                                     <div className="col-6 col-md-3">
                                         <div className="bg-light p-2.5 rounded-3">
-                                            <span className="text-muted d-block small" style={{ fontSize: "0.72rem" }}>Run Outs</span>
+                                            <span className="text-muted d-block small" style={{ fontSize: "var(--fs-xs)" }}>Run Outs</span>
                                             <span className="fs-4 fw-bold font-oswald text-dark">{performance?.fielding?.run_outs || 0}</span>
                                         </div>
                                     </div>
                                     <div className="col-6 col-md-3">
                                         <div className="bg-light p-2.5 rounded-3">
-                                            <span className="text-muted d-block small" style={{ fontSize: "0.72rem" }}>Stumpings</span>
+                                            <span className="text-muted d-block small" style={{ fontSize: "var(--fs-xs)" }}>Stumpings</span>
                                             <span className="fs-4 fw-bold font-oswald text-dark">{performance?.fielding?.stumpings || 0}</span>
                                         </div>
                                     </div>
@@ -1486,7 +1486,7 @@ export default function PlayerDashboardPage() {
                                                         <td>
                                                             <div className="fw-bold text-dark">{score.match_no}</div>
                                                             {score.match_date && (
-                                                                <span className="text-muted" style={{ fontSize: "0.7rem" }}>
+                                                                <span className="text-muted" style={{ fontSize: "var(--fs-xs)" }}>
                                                                     {new Date(score.match_date).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}
                                                                 </span>
                                                             )}
@@ -1494,7 +1494,7 @@ export default function PlayerDashboardPage() {
                                                         <td>
                                                             <div className="text-dark fw-medium">{score.tournament_name || "Academy Fixture"}</div>
                                                             {score.match_type && (
-                                                                <span className="badge bg-light text-muted border mt-0.5" style={{ fontSize: "0.68rem" }}>
+                                                                <span className="badge bg-light text-muted border mt-0.5" style={{ fontSize: "var(--fs-xs)" }}>
                                                                     {score.match_type}
                                                                 </span>
                                                             )}
@@ -1505,7 +1505,7 @@ export default function PlayerDashboardPage() {
                                                                     <div className="fw-bold text-primary">
                                                                         {score.runs} <span className="text-muted fw-normal">runs ({score.balls}b, {score.fours}×4, {score.sixes}×6)</span>
                                                                     </div>
-                                                                    <div className="text-muted mt-0.5" style={{ fontSize: "0.72rem" }}>
+                                                                    <div className="text-muted mt-0.5" style={{ fontSize: "var(--fs-xs)" }}>
                                                                         SR: <strong className="text-dark">{score.strike_rate || "0.00"}</strong> • {score.dismissal_text || score.dismissal_type || "Not Out"}
                                                                     </div>
                                                                 </div>
@@ -1519,7 +1519,7 @@ export default function PlayerDashboardPage() {
                                                                     <div className="fw-bold text-danger">
                                                                         {score.wickets} / {score.runs_conceded} <span className="text-muted fw-normal">({score.overs} ov)</span>
                                                                     </div>
-                                                                    <div className="text-muted mt-0.5" style={{ fontSize: "0.72rem" }}>
+                                                                    <div className="text-muted mt-0.5" style={{ fontSize: "var(--fs-xs)" }}>
                                                                         Econ: <strong className="text-dark">{score.economy || "0.00"}</strong> • Maidens: {score.maidens || 0}
                                                                     </div>
                                                                 </div>

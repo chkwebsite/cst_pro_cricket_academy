@@ -72,7 +72,7 @@ export default function TournamentStandingsPage({
     const leader = data?.overall_standings?.[0] || null;
 
     return (
-        <div className="container-fluid py-4">
+        <div className="container-fluid">
             {/* Header & Breadcrumb */}
             <div className="bg-white rounded-4 shadow-sm p-4 mb-4">
                 <div className="d-flex flex-wrap justify-content-between align-items-center gap-3">
@@ -380,7 +380,7 @@ export default function TournamentStandingsPage({
                                                                             ? "bg-warning text-dark"
                                                                             : "bg-secondary text-white"
                                                                     }`}
-                                                                    style={{ fontSize: "10px", width: "18px", height: "18px", padding: "3px 0" }}
+                                                                    style={{ fontSize: "var(--fs-xs)", width: "18px", height: "18px", padding: "3px 0" }}
                                                                     title={res === "W" ? "Won" : res === "L" ? "Lost" : res === "T" ? "Tied" : "No Result"}
                                                                 >
                                                                     {res}

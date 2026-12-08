@@ -579,7 +579,7 @@ export default function FeeStatusPage() {
                                                                     ? "bg-primary-subtle text-primary border border-primary-subtle"
                                                                     : "bg-light text-secondary border"
                                                             } mt-1`}
-                                                            style={{ fontSize: "10.5px" }}
+                                                            style={{ fontSize: "var(--fs-xs)" }}
                                                         >
                                                             {dateInfo.label}
                                                         </small>
@@ -588,12 +588,12 @@ export default function FeeStatusPage() {
                                                 <td>
                                                     <div className="fw-semibold text-dark">{payer(item)}</div>
                                                     {item.tournament_team_registration_no && item.fee_type === "Tournament Team" && (
-                                                        <span className="badge bg-light text-secondary border mt-1" style={{ fontSize: "10.5px" }}>
+                                                        <span className="badge bg-light text-secondary border mt-1" style={{ fontSize: "var(--fs-xs)" }}>
                                                             {item.tournament_team_registration_no}
                                                         </span>
                                                     )}
                                                     {item.batch_name && (
-                                                        <span className="badge bg-primary-subtle text-primary border border-primary-subtle mt-1" style={{ fontSize: "10.5px" }}>
+                                                        <span className="badge bg-primary-subtle text-primary border border-primary-subtle mt-1" style={{ fontSize: "var(--fs-xs)" }}>
                                                             {item.batch_name}
                                                         </span>
                                                     )}

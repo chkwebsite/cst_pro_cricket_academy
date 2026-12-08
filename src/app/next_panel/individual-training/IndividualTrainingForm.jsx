@@ -641,7 +641,7 @@ export default function IndividualTrainingForm({ id = null, initialUserProgramId
                                         clearError("training_days");
                                     }}
                                     className="btn btn-outline-secondary btn-sm py-0 px-2"
-                                    style={{ fontSize: "0.72rem" }}
+                                    style={{ fontSize: "var(--fs-xs)" }}
                                 >
                                     All Days
                                 </button>
@@ -652,7 +652,7 @@ export default function IndividualTrainingForm({ id = null, initialUserProgramId
                                         clearError("training_days");
                                     }}
                                     className="btn btn-outline-secondary btn-sm py-0 px-2"
-                                    style={{ fontSize: "0.72rem" }}
+                                    style={{ fontSize: "var(--fs-xs)" }}
                                 >
                                     Weekdays (Mon-Fri)
                                 </button>
@@ -663,7 +663,7 @@ export default function IndividualTrainingForm({ id = null, initialUserProgramId
                                         clearError("training_days");
                                     }}
                                     className="btn btn-outline-secondary btn-sm py-0 px-2"
-                                    style={{ fontSize: "0.72rem" }}
+                                    style={{ fontSize: "var(--fs-xs)" }}
                                 >
                                     Weekends (Sat-Sun)
                                 </button>
@@ -691,7 +691,7 @@ export default function IndividualTrainingForm({ id = null, initialUserProgramId
                             })}
                         </div>
                         <FormError error={fieldErrors.training_days} />
-                        <div className="small text-muted mt-2" style={{ fontSize: "0.75rem" }}>
+                        <div className="small text-muted mt-2" style={{ fontSize: "var(--fs-sm)" }}>
                             Selected days: {selectedDays.join(", ") || "None"}
                         </div>
                     </div>

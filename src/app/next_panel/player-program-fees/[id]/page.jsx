@@ -98,7 +98,7 @@ export default function PlayerProgramFeeDetailPage() {
     const canPay = dueAmount > 0 && fee.payment_status !== "Cancelled";
 
     return (
-        <div className="container-fluid py-4">
+        <div className="container-fluid">
             {/* Action Bar (Hidden on print) */}
             <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4 d-print-none">
                 <div className="d-flex align-items-center gap-2">

@@ -297,7 +297,7 @@ export default function FeePaymentsPage() {
                                                         <div>
                                                             <span className="fw-medium">{name}</span>
                                                             {item.created_by_role && (
-                                                                <small className="text-muted d-block" style={{ fontSize: "11px" }}>
+                                                                <small className="text-muted d-block" style={{ fontSize: "var(--fs-xs)" }}>
                                                                     {item.created_by_role}
                                                                 </small>
                                                             )}

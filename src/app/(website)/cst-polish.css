@@ -1,0 +1,224 @@
+/* ==========================================================================
+   CST — Polish layer  (loaded LAST, after website.css and cst-theme.css)
+   One place for: spacing scale · type scale · layout grid · motion ·
+   state styles · responsive guards.  Existing colours/brand are untouched.
+
+   Breakpoints (Bootstrap-aligned, use these only):
+     sm 576 · md 768 · lg 992 · xl 1200 · xxl 1400   (max-width = value − .02)
+   Nav collapses at 1100 (existing behaviour, kept).
+   ========================================================================== */
+
+/* 1. TOKENS --------------------------------------------------------------- */
+:root {
+  /* 4-pt spacing scale */
+  --space-1: 4px;  --space-2: 8px;   --space-3: 12px; --space-4: 16px;
+  --space-5: 24px; --space-6: 32px;  --space-7: 48px; --space-8: 64px;
+
+  /* fluid rhythm */
+  --gutter:    clamp(16px, 4vw, 32px);               /* page side padding   */
+  --grid-gap:  clamp(16px, 2.2vw, 28px);             /* card / column gap   */
+  --section-y: clamp(56px, 4vw + 36px, 104px);       /* vertical section pad */
+  --head-gap:  clamp(32px, 4vw, 56px);               /* heading → content   */
+
+  /* fluid type scale */
+  --fs-h1: clamp(2rem,    1.35rem + 3vw,   3.75rem);
+  --fs-h2: clamp(1.625rem, 1.2rem + 2vw,   2.75rem);
+  --fs-h3: clamp(1.25rem, 1.05rem + 1vw,   1.75rem);
+  --fs-h4: clamp(1.125rem, 1.05rem + .4vw, 1.375rem);
+  --fs-body: 1rem;
+  --fs-lead: clamp(1rem, .95rem + .35vw, 1.1875rem);
+  --fs-small: .875rem;
+
+  /* motion */
+  --dur-1: .15s; --dur-2: .25s; --dur-3: .4s; --dur-4: .65s;
+  --ease-out: cubic-bezier(.22, .8, .24, 1);
+
+  --focus-ring: 0 0 0 4px rgba(0, 168, 143, .18);
+  --bs-gutter-x: var(--grid-gap);                    /* Bootstrap .row gutter */
+}
+
+/* 2. BASE ----------------------------------------------------------------- */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { overflow-x: clip; line-height: 1.65; text-rendering: optimizeLegibility; }
+img, svg, video, canvas { max-width: 100%; }
+img, video { height: auto; }
+iframe { max-width: 100%; border: 0; }
+:where(p, li, h1, h2, h3, h4, h5, h6, td, th, label, a) { overflow-wrap: break-word; }
+::selection { background: rgba(0, 168, 143, .22); }
+
+/* 3. LAYOUT GRID ---------------------------------------------------------- */
+.container {
+  padding-left:  max(var(--gutter), env(safe-area-inset-left, 0px));
+  padding-right: max(var(--gutter), env(safe-area-inset-right, 0px));
+}
+section, .section { padding-top: var(--section-y); padding-bottom: var(--section-y); }
+.grid, .grid--2, .grid--3, .grid--4 { gap: var(--grid-gap); }
+.split { gap: clamp(32px, 5vw, 72px); }
+.row { --bs-gutter-y: var(--grid-gap); }
+.row > * { min-width: 0; }                           /* stop flex/grid blowout */
+.grid > *, .split > * { min-width: 0; }
+.section-head { margin-bottom: var(--head-gap); }
+.table-wrap, .table-responsive { overflow-x: auto; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+
+/* 4. TYPOGRAPHY ----------------------------------------------------------- */
+h1, h2, h3, h4, h5, h6 { letter-spacing: .01em; line-height: 1.15; text-wrap: balance; }
+h1 { font-size: var(--fs-h1); }
+h2 { font-size: var(--fs-h2); }
+h3 { font-size: var(--fs-h3); }
+h4 { font-size: var(--fs-h4); }
+h5 { font-size: 1.125rem; }
+h6 { font-size: 1rem; }
+p, li { text-wrap: pretty; }
+.title { font-size: var(--fs-h2); margin-top: var(--space-3); }
+.lead  { font-size: var(--fs-lead); line-height: 1.7; margin-top: var(--space-4); }
+.section-head .lead { max-width: 62ch; margin-inline: auto; }
+.section-head--left .lead { margin-inline: 0; }
+.eyebrow { font-size: .75rem; letter-spacing: .22em; line-height: 1.4; }
+.extra-small { font-size: .75rem; }
+small, .small { font-size: var(--fs-small); }
+
+/* 5. BUTTONS  (fixes cascade bugs: .btn-sm ignored, hover colour forced) --- */
+.btn {
+  min-height: 44px; padding: .8rem 1.6rem; font-size: .9375rem; line-height: 1.2;
+  -webkit-tap-highlight-color: transparent; user-select: none;
+  transition: transform var(--dur-3) var(--ease-out), box-shadow var(--dur-3) var(--ease-out),
+              background-color var(--dur-2), border-color var(--dur-2), color var(--dur-2), opacity var(--dur-2);
+}
+.btn.btn-sm, .btn.btn--sm, .btn-group-sm > .btn { min-height: 38px; padding: .5rem 1.05rem; font-size: .8125rem; }
+.btn.btn-lg { min-height: 54px; padding: .95rem 2rem; font-size: 1rem; }
+.btn:active:not(:disabled):not(.disabled) { transform: translateY(0) scale(.97); transition-duration: var(--dur-1); }
+.btn:disabled, .btn.disabled { opacity: .55; transform: none !important; box-shadow: none; cursor: not-allowed; }
+.btn:focus-visible { outline: 3px solid var(--green); outline-offset: 3px; }
+
+/* hover colour: respect each variant instead of forcing #212529 */
+.btn[class*="btn-"]:hover { color: var(--bs-btn-hover-color, #fff); }
+.btn.btn-red:hover               { color: var(--red); }
+.btn.btn-outline-light-pill:hover { color: var(--navy); }
+.btn--ghost:hover, .btn--red:hover, .btn--navy:hover { color: #fff; }
+.btn-light:hover, .btn-warning:hover, .btn-outline-light:hover { color: var(--navy); }
+
+/* 6. CARDS & MEDIA -------------------------------------------------------- */
+.card {
+  transition: transform var(--dur-3) var(--ease-out), box-shadow var(--dur-3) var(--ease-out), border-color var(--dur-2);
+}
+.card:hover { transform: translateY(-4px); }                       /* was −8px */
+/* panels that hold forms / tables must not jump under the cursor */
+.card:has(:is(form, input, select, textarea, table)):hover,
+.card.card-static:hover { transform: none; box-shadow: var(--shadow-s); }
+.media { isolation: isolate; }
+.card:hover .media img, .media:hover img { transform: scale(1.05); }   /* was 1.08 */
+.media img { transition-duration: .9s; }
+.badge { letter-spacing: .02em; }
+
+/* 7. FORMS ---------------------------------------------------------------- */
+.form-label { font-size: .875rem; font-weight: 600; margin-bottom: var(--space-2); }
+.form-control, .form-select {
+  transition: border-color var(--dur-2), box-shadow var(--dur-2), background-color var(--dur-2);
+}
+.form-control:not(.form-control-sm):not(textarea), .form-select:not(.form-select-sm) { min-height: 48px; }
+.form-control:hover:not(:disabled):not(:focus), .form-select:hover:not(:disabled):not(:focus) { border-color: #b9c6c3; }
+.form-control:focus, .form-select:focus { border-color: var(--green); box-shadow: var(--focus-ring); }
+.form-control.is-invalid:focus, .form-select.is-invalid:focus { box-shadow: 0 0 0 4px rgba(220, 53, 69, .16); }
+.input-group > .form-control, .input-group > .form-select { min-width: 0; }
+.form-check-input { transition: background-color var(--dur-2), border-color var(--dur-2), box-shadow var(--dur-2); }
+.form-check-input:checked { background-color: var(--green); border-color: var(--green); }
+.form-check-input:focus { border-color: var(--green); box-shadow: var(--focus-ring); }
+
+/* 8. NAV · MODALS · DRAWERS · ALERTS · TABLES ----------------------------- */
+.nav > li > a, .nav > li > button { transition: background-color var(--dur-2), color var(--dur-2), transform var(--dur-2); }
+.nav > li > a:active, .nav > li > button:active { transform: scale(.97); }
+.menu-btn { min-width: 44px; min-height: 44px; }
+.mobile-nav a:active, .mobile-nav__toggle:active { background: rgba(0, 168, 143, .06); }
+.footer a { transition: color var(--dur-2), opacity var(--dur-2), transform var(--dur-2) var(--ease-out); }
+
+.modal-content { border: 0; border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
+.modal.fade .modal-dialog { transform: translateY(18px) scale(.98); transition: transform var(--dur-3) var(--ease-out); }
+.modal.show .modal-dialog { transform: none; }
+.modal-backdrop.show { opacity: .55; }
+.offcanvas { transition: transform var(--dur-3) var(--ease-out); }
+
+.alert { border: 0; border-radius: var(--radius-s); animation: cst-fade-up var(--dur-3) var(--ease-out) both; }
+.accordion-button, .accordion-collapse, .collapsing { transition: background-color var(--dur-2), box-shadow var(--dur-2), height var(--dur-3) var(--ease-out); }
+.table > :not(caption) > * > * { padding: .85rem 1rem; vertical-align: middle; }
+.table-hover > tbody > tr, .scoreboard-table tr { transition: background-color var(--dur-2); }
+.spinner-border { animation-duration: .75s; }
+
+/* 9. MOTION --------------------------------------------------------------- */
+/* softer scroll-reveal: shorter travel, shorter duration, automatic stagger */
+.js [data-reveal]        { transform: translateY(24px); transition: opacity var(--dur-4) var(--ease-out), transform var(--dur-4) var(--ease-out); transition-delay: calc(var(--d, 0) * 70ms); will-change: opacity, transform; }
+.js [data-reveal="left"]  { transform: translateX(-28px); }
+.js [data-reveal="right"] { transform: translateX(28px); }
+.js [data-reveal="zoom"]  { transform: scale(.96); }
+.js [data-reveal].is-in   { will-change: auto; }
+.js :is(.grid, .row, .grid--2, .grid--3, .grid--4) > [data-reveal]:nth-child(2) { --d: 1; }
+.js :is(.grid, .row, .grid--2, .grid--3, .grid--4) > [data-reveal]:nth-child(3) { --d: 2; }
+.js :is(.grid, .row, .grid--2, .grid--3, .grid--4) > [data-reveal]:nth-child(4) { --d: 3; }
+.js :is(.grid, .row, .grid--2, .grid--3, .grid--4) > [data-reveal]:nth-child(n+5) { --d: 4; }
+
+/* route change: new page content fades in (opacity only, so no stacking-context side effects) */
+main > * { animation: cst-fade var(--dur-4) var(--ease-out) backwards; }
+@keyframes cst-fade    { from { opacity: 0; } }
+@keyframes cst-fade-up { from { opacity: 0; transform: translateY(8px); } }
+
+/* animated underline for text links in running copy */
+main p a:not(.btn), main li a:not(.btn):not([class]) {
+  background: linear-gradient(currentColor, currentColor) 0 100% / 0 1.5px no-repeat;
+  transition: background-size var(--dur-3) var(--ease-out), color var(--dur-2);
+}
+main p a:not(.btn):hover, main li a:not(.btn):not([class]):hover { background-size: 100% 1.5px; }
+
+/* skeleton / loading placeholder (Bootstrap .placeholder-glow already used) */
+.placeholder { border-radius: 6px; }
+
+/* hover effects only where hover exists; touch gets press feedback instead */
+@media (hover: none) {
+  .card:hover, .btn:hover { transform: none; }
+  .card:hover .media img, .media:hover img { transform: none; }
+  .btn:hover::after { transform: translateX(-120%); }
+  .card:active { transform: scale(.99); }
+}
+
+/* 10. RESPONSIVE GUARDS --------------------------------------------------- */
+@media (max-width: 1099.98px) {
+  .footer__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-6) var(--grid-gap); }
+}
+@media (max-width: 991.98px) {
+  .split { grid-template-columns: minmax(0, 1fr); }
+  /* fixed chrome: keep WhatsApp clear of the bottom action bar */
+  .whatsapp { left: 14px; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); width: 46px; height: 46px; font-size: 1.4rem; }
+  .to-top   { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
+  body { padding-bottom: calc(70px + env(safe-area-inset-bottom, 0px)); }
+}
+@media (max-width: 767.98px) {
+  /* 16px inputs stop iOS Safari zooming the page on focus */
+  .form-control, .form-select, input, select, textarea { font-size: 16px; }
+  .form-control-sm, .form-select-sm { font-size: 16px; }
+  .modal-dialog:not(.modal-fullscreen) { margin: var(--space-3); }
+  .modal-body { padding: var(--space-4); }
+  .table > :not(caption) > * > * { padding: .65rem .75rem; }
+}
+@media (max-width: 575.98px) {
+  .footer__grid { grid-template-columns: minmax(0, 1fr); }
+  .btn { padding-inline: 1.25rem; }
+  .btn.btn-sm { padding-inline: .9rem; }
+  .grid--2, .grid--3, .grid--4 { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 359.98px) {
+  :root { --gutter: 14px; }
+  .btn { font-size: .875rem; }
+}
+@media (min-width: 1600px) {
+  :root { --container: 1360px; }
+}
+/* landscape phones: don't let the fixed bar eat the viewport */
+@media (max-height: 480px) and (orientation: landscape) {
+  .mobile-bar { position: static; }
+  body { padding-bottom: 0; }
+  section, .section { padding-top: 48px; padding-bottom: 48px; }
+}
+
+/* 11. REDUCED MOTION ------------------------------------------------------ */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+  .js [data-reveal] { opacity: 1; transform: none; }
+}

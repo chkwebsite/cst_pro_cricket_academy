@@ -464,7 +464,7 @@ export default function BatchCoachForm({ id = null, initialBatchId = "" }) {
                                 }}
                                 onBlur={handleBlur("end_date")}
                             />
-                            <div className="form-text" style={{ fontSize: "0.75rem" }}>
+                            <div className="form-text" style={{ fontSize: "var(--fs-sm)" }}>
                                 Leave blank if ongoing/permanent assignment.
                             </div>
                             <FormError error={fieldErrors.end_date} />

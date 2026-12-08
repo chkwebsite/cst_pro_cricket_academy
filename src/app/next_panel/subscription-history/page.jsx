@@ -59,7 +59,7 @@ export default function SubscriptionHistoryPage() {
         if (!prev && !next) return <span className="text-muted small">No diff recorded</span>;
 
         return (
-            <div className="small font-monospace bg-light p-2 rounded-2" style={{ fontSize: "0.75rem" }}>
+            <div className="small font-monospace bg-light p-2 rounded-2" style={{ fontSize: "var(--fs-sm)" }}>
                 {prev && (
                     <div className="text-danger mb-1">
                         <strong>Before:</strong> {JSON.stringify(prev).replace(/"/g, "")}
@@ -75,7 +75,7 @@ export default function SubscriptionHistoryPage() {
     };
 
     return (
-        <div className="container-fluid py-2">
+        <div className="container-fluid">
             {/* Header */}
             <div className="bg-white rounded-4 shadow-sm p-4 mb-4">
                 <div className="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3">
@@ -193,7 +193,7 @@ export default function SubscriptionHistoryPage() {
                                                 {item.academy_name || "System Level"}
                                             </div>
                                             {item.academy_code && (
-                                                <div className="text-muted font-monospace" style={{ fontSize: "0.75rem" }}>
+                                                <div className="text-muted font-monospace" style={{ fontSize: "var(--fs-sm)" }}>
                                                     {item.academy_code}
                                                 </div>
                                             )}
@@ -215,7 +215,7 @@ export default function SubscriptionHistoryPage() {
                                         <td className="small">
                                             <div className="fw-medium text-dark">{item.changed_by_name}</div>
                                             {item.user_email && (
-                                                <div className="text-muted" style={{ fontSize: "0.7rem" }}>
+                                                <div className="text-muted" style={{ fontSize: "var(--fs-xs)" }}>
                                                     {item.user_email}
                                                 </div>
                                             )}

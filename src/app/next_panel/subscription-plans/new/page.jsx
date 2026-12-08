@@ -63,7 +63,7 @@ export default function NewSubscriptionPlanPage() {
     };
 
     return (
-        <div className="container-fluid py-2">
+        <div className="container-fluid">
             <div className="d-flex align-items-center justify-content-between mb-3">
                 <Link
                     href="/next_panel/subscription-plans"

@@ -175,7 +175,7 @@ function PlayerPaymentsContent() {
     );
 
     return (
-        <div className="container-fluid py-4">
+        <div className="container-fluid">
             {/* Header */}
             <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
                 <div>

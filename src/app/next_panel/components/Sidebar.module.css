@@ -441,3 +441,143 @@
     .content { padding-left: 6px; padding-right: 6px; }
     .sidebar { max-width: 86vw; }
 }
+
+/* ==========================================================
+   Modern refresh layer (appended — later rules win)
+   ========================================================== */
+.panelShell { background: transparent; }
+
+.sidebar {
+    background: linear-gradient(180deg, #ffffff 0%, #fbfdfd 100%);
+    border-right: 1px solid rgba(6, 47, 56, 0.07);
+    box-shadow: 1px 0 0 rgba(6, 47, 56, 0.02), 8px 0 32px rgba(6, 47, 56, 0.04);
+    transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.3s ease;
+}
+
+.brandContainer {
+    padding: 18px 20px 14px;
+    border-bottom: 1px solid rgba(6, 47, 56, 0.06);
+}
+
+.brandLogo { transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1); }
+.brandLink:hover .brandLogo { transform: scale(1.03); }
+
+.mobileCloseBtn { border-radius: 10px; }
+.mobileCloseBtn:hover { transform: rotate(90deg); }
+.mobileCloseBtn { transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1); }
+
+.portalTagContainer { padding: 14px 20px 6px; }
+.portalBadge {
+    border-radius: 999px;
+    padding: 4px 11px;
+    background: linear-gradient(135deg, rgba(6, 47, 56, 0.07), rgba(0, 188, 212, 0.12));
+    border: 1px solid rgba(6, 47, 56, 0.08);
+    font-size: 0.66rem;
+}
+.academyBadge { border-radius: 8px; padding: 5px 10px; }
+
+.navigationTitle {
+    padding: 14px 20px 6px;
+    font-size: 0.66rem;
+    letter-spacing: 0.12em;
+    color: #8a9aa5;
+}
+
+.navScroll { padding: 4px 12px 20px; }
+.menuItem { margin: 2px 0; animation: sidebarItemIn 0.4s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+.menuItem:nth-child(1) { animation-delay: 20ms; }
+.menuItem:nth-child(2) { animation-delay: 45ms; }
+.menuItem:nth-child(3) { animation-delay: 70ms; }
+.menuItem:nth-child(4) { animation-delay: 95ms; }
+.menuItem:nth-child(5) { animation-delay: 120ms; }
+.menuItem:nth-child(6) { animation-delay: 145ms; }
+.menuItem:nth-child(7) { animation-delay: 170ms; }
+.menuItem:nth-child(n+8) { animation-delay: 190ms; }
+
+.menuButton {
+    position: relative;
+    border-radius: 10px;
+    padding: 9px 12px;
+    font-weight: 500;
+    color: #4b5b68;
+    transition: background-color 0.2s ease, color 0.2s ease, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease;
+}
+.menuButton:hover { background: rgba(0, 188, 212, 0.09); color: #062f38; transform: translateX(2px); }
+.menuButton:active { transform: translateX(2px) scale(0.985); }
+.menuButton:focus-visible { outline: 2px solid #00bcd4; outline-offset: -2px; }
+.menuLabel svg { flex-shrink: 0; color: #7d8e9a; transition: color 0.2s ease, transform 0.25s cubic-bezier(0.34, 1.4, 0.64, 1); }
+.menuButton:hover .menuLabel svg { color: #00a2b8; transform: scale(1.12); }
+
+.menuButton.active {
+    background: linear-gradient(135deg, #062f38 0%, #0a4a55 100%);
+    color: #ffffff;
+    box-shadow: 0 6px 16px rgba(6, 47, 56, 0.24);
+    transform: none;
+}
+.menuButton.active::before {
+    content: "";
+    position: absolute;
+    left: -12px;
+    top: 22%;
+    bottom: 22%;
+    width: 4px;
+    border-radius: 0 4px 4px 0;
+    background: #00bcd4;
+    animation: indicatorIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.menuButton.active:hover { background: linear-gradient(135deg, #0a4a55 0%, #062f38 100%); }
+.menuButton.active .menuLabel svg { color: #5ee3f2; }
+.menuButton > svg:last-child { transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1); }
+
+.submenu {
+    border-left: 2px solid rgba(0, 188, 212, 0.25);
+    margin: 3px 0 6px 20px;
+    animation: submenuIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+    transform-origin: top;
+}
+
+.sidebarFooter { background: #fbfdfd; padding: 14px 20px; }
+.statusIndicator { font-size: 0.72rem; }
+.statusDot { animation: statusPulse 2.4s ease-in-out infinite; }
+
+.content {
+    background: transparent;
+    padding: 90px 0 48px;
+    transition: margin-left 0.3s cubic-bezier(0.22, 1, 0.36, 1), padding 0.25s ease;
+}
+.contentInner { animation: contentIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+.backdrop { animation: backdropIn 0.3s ease both; }
+
+@keyframes sidebarItemIn { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: translateX(0); } }
+@keyframes indicatorIn { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes submenuIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes statusPulse { 0%, 100% { box-shadow: 0 0 0 2px rgba(0, 150, 136, 0.18); } 50% { box-shadow: 0 0 0 5px rgba(0, 150, 136, 0.06); } }
+@keyframes contentIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes backdropIn { from { opacity: 0; } to { opacity: 1; } }
+
+/* Tablet: slimmer content gutters, overlay drawer */
+@media (min-width: 768px) and (max-width: 991.98px) {
+    .content { padding: 88px 20px 36px; }
+    .sidebar { width: 300px; }
+}
+
+@media (max-width: 991.98px) {
+    .sidebar {
+        box-shadow: 16px 0 48px rgba(6, 47, 56, 0.25);
+        border-radius: 0 20px 20px 0;
+        padding-bottom: env(safe-area-inset-bottom);
+    }
+    .sidebar:not(.sidebarOpen) { box-shadow: none; visibility: hidden; transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0.38s; }
+    .sidebarOpen { visibility: visible; }
+    .menuButton { min-height: 44px; }
+}
+
+@media (max-width: 575.98px) {
+    .content { padding: 78px 6px 24px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .menuItem, .submenu, .contentInner, .statusDot, .backdrop, .menuButton.active::before { animation: none !important; }
+    .menuButton, .sidebar, .content { transition: none !important; }
+}

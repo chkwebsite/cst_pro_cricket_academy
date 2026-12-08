@@ -4,7 +4,7 @@ import UmpireForm from "../UmpireForm";
 
 export default function NewUmpirePage() {
     return (
-        <div className="container-fluid py-4">
+        <div className="container-fluid">
             <div className="bg-white rounded-4 shadow-sm p-4 mb-4">
                 <Link
                     href="/next_panel/umpires"

@@ -25,7 +25,7 @@ function NewPaymentContent() {
 
 export default function NewPaymentPage() {
     return (
-        <div className="container-fluid py-4">
+        <div className="container-fluid">
             <Suspense
                 fallback={
                     <div className="text-center py-5">

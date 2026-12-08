@@ -247,7 +247,7 @@ export default function IndividualTrainingPage() {
     };
 
     return (
-        <div className="container-fluid py-4">
+        <div className="container-fluid">
             {/* Header */}
             <div className="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
                 <div>
@@ -567,7 +567,7 @@ export default function IndividualTrainingPage() {
                                                     <div className="d-flex align-items-center gap-2">
                                                         <div
                                                             className="rounded-circle bg-primary-subtle text-primary d-flex align-items-center justify-content-center fw-bold"
-                                                            style={{ width: "36px", height: "36px", fontSize: "14px" }}
+                                                            style={{ width: "36px", height: "36px", fontSize: "var(--fs-base)" }}
                                                         >
                                                             {(item.player_first_name?.[0] || "P").toUpperCase()}
                                                         </div>
@@ -618,7 +618,7 @@ export default function IndividualTrainingPage() {
                                                             <span
                                                                 key={d}
                                                                 className="badge bg-light text-dark border fw-medium"
-                                                                style={{ fontSize: "11px" }}
+                                                                style={{ fontSize: "var(--fs-xs)" }}
                                                             >
                                                                 {DAY_ABBR[d] || d}
                                                             </span>

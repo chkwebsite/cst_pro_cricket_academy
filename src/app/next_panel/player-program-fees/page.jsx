@@ -160,7 +160,7 @@ export default function PlayerProgramFeesPage() {
     );
 
     return (
-        <div className="container-fluid py-4">
+        <div className="container-fluid">
             {/* Page Header */}
             <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
                 <div>

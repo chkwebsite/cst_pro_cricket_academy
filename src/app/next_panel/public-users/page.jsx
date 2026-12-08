@@ -231,7 +231,7 @@ export default function PublicUsersPage() {
     const pagedUsers = users.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
     return (
-        <div className="container-fluid py-2">
+        <div className="container-fluid">
             {/* Page Header Banner */}
             <div className="bg-white rounded-4 shadow-sm p-4 mb-4 border">
                 <div className="d-flex flex-wrap justify-content-between align-items-center gap-3">
@@ -480,7 +480,7 @@ export default function PublicUsersPage() {
                                                     <div className="fw-bold text-dark text-truncate" style={{ maxWidth: "200px" }}>
                                                         {item.name}
                                                     </div>
-                                                    <span className="badge bg-light text-muted border" style={{ fontSize: "0.68rem" }}>
+                                                    <span className="badge bg-light text-muted border" style={{ fontSize: "var(--fs-xs)" }}>
                                                         ID: #{item.id}
                                                     </span>
                                                 </div>
@@ -518,7 +518,7 @@ export default function PublicUsersPage() {
                                                 style={{
                                                     background: "#e0f2f1",
                                                     color: "#004d40",
-                                                    fontSize: "0.74rem",
+                                                    fontSize: "var(--fs-sm)",
                                                     fontWeight: 600,
                                                     borderRadius: "50px",
                                                 }}
@@ -533,7 +533,7 @@ export default function PublicUsersPage() {
                                                 className={`badge border-0 px-2 py-1 cursor-pointer transition ${
                                                     Number(item.status) === 1 ? "bg-success" : "bg-secondary"
                                                 }`}
-                                                style={{ fontSize: "0.75rem", cursor: "pointer" }}
+                                                style={{ fontSize: "var(--fs-sm)", cursor: "pointer" }}
                                                 title="Click to toggle status"
                                             >
                                                 {Number(item.status) === 1 ? "Active" : "Inactive"}

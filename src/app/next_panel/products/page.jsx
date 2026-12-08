@@ -405,7 +405,7 @@ export default function ProductsPage() {
     };
 
     return (
-        <div className="container-fluid py-2">
+        <div className="container-fluid">
             {/* Header Banner */}
             <div className="bg-white rounded-4 shadow-sm p-4 mb-4 border">
                 <div className="d-flex flex-wrap justify-content-between align-items-center gap-3">
@@ -672,7 +672,7 @@ export default function ProductsPage() {
                                             {item.available_branches && (
                                                 <div
                                                     className="extra-small text-muted mt-1 text-truncate"
-                                                    style={{ maxWidth: "160px", fontSize: "0.72rem" }}
+                                                    style={{ maxWidth: "160px", fontSize: "var(--fs-xs)" }}
                                                     title={`Stocked at: ${item.available_branches}`}
                                                 >
                                                     <MapPin size={10} className="text-secondary me-0.5" />
@@ -687,7 +687,7 @@ export default function ProductsPage() {
                                                 className={`badge border-0 px-2 py-1 cursor-pointer transition ${
                                                     Number(item.status) === 1 ? "bg-success" : "bg-secondary"
                                                 }`}
-                                                style={{ fontSize: "0.75rem", cursor: "pointer" }}
+                                                style={{ fontSize: "var(--fs-sm)", cursor: "pointer" }}
                                                 title="Click to toggle status"
                                             >
                                                 {Number(item.status) === 1 ? "Active" : "Inactive"}

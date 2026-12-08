@@ -400,7 +400,7 @@ export default function UserForm({ id = null, redirectPath = "/next_panel/users"
                                 style={{
                                     background: "rgba(215,38,61,0.1)",
                                     color: "var(--red)",
-                                    fontSize: "0.75rem",
+                                    fontSize: "var(--fs-sm)",
                                     letterSpacing: "1px",
                                 }}
                             >

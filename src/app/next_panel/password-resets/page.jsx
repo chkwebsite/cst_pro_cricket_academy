@@ -168,7 +168,7 @@ export default function PasswordResetsPage() {
     });
 
     return (
-        <div className="container-fluid py-3 px-3 px-md-4">
+        <div className="container-fluid">
             {/* Top Header Card */}
             <div className="bg-white rounded-4 shadow-sm p-4 mb-4 border">
                 <div className="d-flex flex-wrap justify-content-between align-items-center gap-3">
@@ -383,7 +383,7 @@ export default function PasswordResetsPage() {
                                                         onClick={() => handleCopyCode(r.id, r.otp_code)}
                                                     >
                                                         {isCopied ? <Check size={14} /> : <Copy size={14} />}
-                                                        <span style={{ fontSize: "0.78rem" }}>{isCopied ? "Copied" : "Copy"}</span>
+                                                        <span style={{ fontSize: "var(--fs-sm)" }}>{isCopied ? "Copied" : "Copy"}</span>
                                                     </button>
                                                 </div>
                                             </td>
@@ -395,7 +395,7 @@ export default function PasswordResetsPage() {
                                                     onClick={() => handleDelete(r.id, fullName)}
                                                 >
                                                     <Trash2 size={14} />
-                                                    <span style={{ fontSize: "0.78rem" }}>Revoke</span>
+                                                    <span style={{ fontSize: "var(--fs-sm)" }}>Revoke</span>
                                                 </button>
                                             </td>
 
@@ -404,7 +404,7 @@ export default function PasswordResetsPage() {
                                                 <div className="d-flex align-items-center gap-2">
                                                     <div
                                                         className="rounded-circle d-flex align-items-center justify-content-center text-primary bg-primary-subtle fw-bold"
-                                                        style={{ width: "36px", height: "36px", fontSize: "0.85rem" }}
+                                                        style={{ width: "36px", height: "36px", fontSize: "var(--fs-base)" }}
                                                     >
                                                         {fullName.charAt(0).toUpperCase()}
                                                     </div>
@@ -414,7 +414,7 @@ export default function PasswordResetsPage() {
                                                             Appt No: <span className="fw-semibold text-primary">{r.appointment_no || "N/A"}</span>
                                                         </div>
                                                         {r.user_type && (
-                                                            <span className="badge bg-light text-secondary border mt-1" style={{ fontSize: "0.72rem" }}>
+                                                            <span className="badge bg-light text-secondary border mt-1" style={{ fontSize: "var(--fs-xs)" }}>
                                                                 {r.user_type}
                                                             </span>
                                                         )}
@@ -462,13 +462,13 @@ export default function PasswordResetsPage() {
                                                                 ? "bg-danger-subtle text-danger border border-danger-subtle"
                                                                 : "bg-success-subtle text-success border border-success-subtle"
                                                         }`}
-                                                        style={{ fontSize: "0.85rem", fontVariantNumeric: "tabular-nums" }}
+                                                        style={{ fontSize: "var(--fs-base)", fontVariantNumeric: "tabular-nums" }}
                                                     >
                                                         <Clock size={13} />
                                                         <span>{formatRemaining(secRemaining)}</span>
                                                     </span>
                                                 </div>
-                                                <div className="text-muted mt-1" style={{ fontSize: "0.72rem" }}>
+                                                <div className="text-muted mt-1" style={{ fontSize: "var(--fs-xs)" }}>
                                                     Requested: {new Date(r.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                                                 </div>
                                             </td>

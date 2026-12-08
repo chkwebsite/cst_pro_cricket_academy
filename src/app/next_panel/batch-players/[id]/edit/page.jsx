@@ -8,7 +8,7 @@ export default function EditBatchPlayerPage() {
     const id = params?.id;
 
     return (
-        <div className="container-fluid py-4">
+        <div className="container-fluid">
             <div className="row justify-content-center">
                 <div className="col-12 col-xl-9">
                     <BatchPlayerForm id={id} />

@@ -317,7 +317,7 @@ export default function OrdersPage() {
     };
 
     return (
-        <div className="container-fluid py-2">
+        <div className="container-fluid">
             {/* Header Banner */}
             <div className="bg-white rounded-4 shadow-sm p-4 mb-4 border">
                 <div className="d-flex flex-wrap justify-content-between align-items-center gap-3">
@@ -615,10 +615,10 @@ export default function OrdersPage() {
                                             </td>
                                             {/* Order No */}
                                             <td>
-                                                <div className="fw-bold text-dark font-monospace" style={{ fontSize: "0.88rem" }}>
+                                                <div className="fw-bold text-dark font-monospace" style={{ fontSize: "var(--fs-base)" }}>
                                                     {item.order_no}
                                                 </div>
-                                                <span className="badge bg-light text-muted border" style={{ fontSize: "0.68rem" }}>
+                                                <span className="badge bg-light text-muted border" style={{ fontSize: "var(--fs-xs)" }}>
                                                     ID: #{item.id}
                                                 </span>
                                             </td>
@@ -628,7 +628,7 @@ export default function OrdersPage() {
                                                     <MapPin size={13} className="text-danger flex-shrink-0" />
                                                     <span>{item.branch_name || item.academy_name || "Main Branch"}</span>
                                                 </div>
-                                                <div className="extra-small text-muted" style={{ fontSize: "0.72rem" }}>
+                                                <div className="extra-small text-muted" style={{ fontSize: "var(--fs-xs)" }}>
                                                     {item.academy_name && item.academy_name !== item.branch_name ? item.academy_name : "Seller Store"}
                                                 </div>
                                             </td>
@@ -640,7 +640,7 @@ export default function OrdersPage() {
                                                     <span>{item.customer_phone}</span>
                                                 </div>
                                                 {item.customer_email && (
-                                                    <div className="extra-small text-muted text-truncate" style={{ maxWidth: "150px", fontSize: "0.72rem" }}>
+                                                    <div className="extra-small text-muted text-truncate" style={{ maxWidth: "150px", fontSize: "var(--fs-xs)" }}>
                                                         {item.customer_email}
                                                     </div>
                                                 )}
@@ -660,7 +660,7 @@ export default function OrdersPage() {
                                                         </>
                                                     )}
                                                 </div>
-                                                <div className="text-muted extra-small mt-0.5" style={{ fontSize: "0.74rem" }}>
+                                                <div className="text-muted extra-small mt-0.5" style={{ fontSize: "var(--fs-sm)" }}>
                                                     {item.fulfillment_type === "Pickup"
                                                         ? (item.branch_name || "Pickup at Branch")
                                                         : [item.delivery_address, item.delivery_city, item.delivery_pincode].filter(Boolean).join(", ") || (item.delivery_city || "Delivery Address")}
@@ -708,7 +708,7 @@ export default function OrdersPage() {
                                                         {formatDeliveryDate(item.estimated_delivery_date || getEstimatedDeliveryDate(item.created_at, item.fulfillment_type))}
                                                     </span>
                                                 </div>
-                                                <span className="badge bg-light text-muted border extra-small mt-0.5" style={{ fontSize: "0.68rem" }}>
+                                                <span className="badge bg-light text-muted border extra-small mt-0.5" style={{ fontSize: "var(--fs-xs)" }}>
                                                     {item.fulfillment_type === "Pickup" ? "+2D (Pickup)" : "+12D (Delivery)"}
                                                 </span>
                                             </td>

@@ -6,7 +6,7 @@ import GroundBookingRequestForm from "../GroundBookingRequestForm";
 
 export default function NewGroundBookingRequestPage() {
     return (
-        <div className="container-fluid py-2">
+        <div className="container-fluid">
             <div className="row g-3">
                 {/* Header Card */}
                 <div className="col-12">

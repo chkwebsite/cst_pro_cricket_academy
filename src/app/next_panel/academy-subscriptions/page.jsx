@@ -314,7 +314,7 @@ export default function AcademySubscriptionsPage() {
     };
 
     return (
-        <div className="container-fluid py-2">
+        <div className="container-fluid">
             {/* Page Header */}
             <div className="bg-white rounded-4 shadow-sm p-4 mb-4">
                 <div className="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3">
@@ -492,7 +492,7 @@ export default function AcademySubscriptionsPage() {
                                             <div className="fw-bold text-dark">{item.academy_name}</div>
                                             <div className="small text-muted font-monospace">{item.academy_code}</div>
                                             {item.contact_person && (
-                                                <div className="text-secondary" style={{ fontSize: "0.75rem" }}>
+                                                <div className="text-secondary" style={{ fontSize: "var(--fs-sm)" }}>
                                                     Contact: {item.contact_person} {item.phone ? `(${item.phone})` : ""}
                                                 </div>
                                             )}
@@ -539,11 +539,11 @@ export default function AcademySubscriptionsPage() {
                                                         <Calendar size={13} className="text-muted" />
                                                         <span>Exp: <strong className="text-danger">{item.subscription_end_date || "N/A"}</strong></span>
                                                     </div>
-                                                    <div className="text-muted" style={{ fontSize: "0.75rem" }}>
+                                                    <div className="text-muted" style={{ fontSize: "var(--fs-sm)" }}>
                                                         Start: {item.subscription_start_date || "N/A"}
                                                     </div>
                                                     {item.subscription_status === "active" && (
-                                                        <div className="text-success fw-medium" style={{ fontSize: "0.75rem" }}>
+                                                        <div className="text-success fw-medium" style={{ fontSize: "var(--fs-sm)" }}>
                                                             {item.days_until_expiry} day{item.days_until_expiry === 1 ? "" : "s"} left
                                                         </div>
                                                     )}
@@ -560,7 +560,7 @@ export default function AcademySubscriptionsPage() {
                                                     <div className="small">
                                                         <span>End: <strong>{item.grace_end_date || "N/A"}</strong></span>
                                                     </div>
-                                                    <div className="text-muted" style={{ fontSize: "0.75rem" }}>
+                                                    <div className="text-muted" style={{ fontSize: "var(--fs-sm)" }}>
                                                         ({item.grace_period_days} Days Grace)
                                                     </div>
                                                     {item.subscription_status === "grace_period" && (

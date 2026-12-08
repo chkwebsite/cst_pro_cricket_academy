@@ -176,7 +176,7 @@ export default function BatchCoachesPage() {
     }, [assignments]);
 
     return (
-        <div className="container-fluid py-4">
+        <div className="container-fluid">
             {/* Unified Navigation Tabs */}
             <BatchNavigationTabs
                 activeCount={batchesCount}
@@ -392,11 +392,11 @@ export default function BatchCoachesPage() {
                                                     {item.coach_first_name} {item.coach_last_name}
                                                 </div>
                                                 <div className="d-flex align-items-center gap-2 mt-1 small">
-                                                    <span className="badge bg-secondary-subtle text-secondary font-monospace" style={{ fontSize: "0.72rem" }}>
+                                                    <span className="badge bg-secondary-subtle text-secondary font-monospace" style={{ fontSize: "var(--fs-xs)" }}>
                                                         {item.appointment_no || `ID: ${item.coach_user_id}`}
                                                     </span>
                                                     {item.coach_phone && (
-                                                        <span className="text-muted" style={{ fontSize: "0.72rem" }}>
+                                                        <span className="text-muted" style={{ fontSize: "var(--fs-xs)" }}>
                                                             • {item.coach_phone}
                                                         </span>
                                                     )}
@@ -412,7 +412,7 @@ export default function BatchCoachesPage() {
                                                         {item.batch_name}
                                                     </Link>
                                                 </div>
-                                                <div className="small text-muted font-monospace" style={{ fontSize: "0.72rem" }}>
+                                                <div className="small text-muted font-monospace" style={{ fontSize: "var(--fs-xs)" }}>
                                                     {item.batch_code}
                                                 </div>
                                             </td>

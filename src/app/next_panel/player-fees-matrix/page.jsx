@@ -221,7 +221,7 @@ export default function PlayerFeesMatrixPage() {
         : "0.0";
 
     return (
-        <div className="container-fluid py-4">
+        <div className="container-fluid">
             {/* Header */}
             <div className="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
                 <div>
@@ -517,7 +517,7 @@ export default function PlayerFeesMatrixPage() {
                                                 style={{ minWidth: "90px" }}
                                             >
                                                 <div className="month-title">{m.name}</div>
-                                                <div className="month-sub text-muted fw-normal" style={{ fontSize: "0.68rem" }}>
+                                                <div className="month-sub text-muted fw-normal" style={{ fontSize: "var(--fs-xs)" }}>
                                                     {selectedYear}
                                                 </div>
                                             </th>
@@ -552,11 +552,11 @@ export default function PlayerFeesMatrixPage() {
                                                         {row.player_name}
                                                     </div>
                                                     <div className="d-flex align-items-center gap-1 mt-1 small">
-                                                        <span className="badge bg-secondary-subtle text-secondary font-monospace" style={{ fontSize: "0.72rem" }}>
+                                                        <span className="badge bg-secondary-subtle text-secondary font-monospace" style={{ fontSize: "var(--fs-xs)" }}>
                                                             {row.admission_no}
                                                         </span>
                                                         {row.player_phone && (
-                                                            <span className="text-muted" style={{ fontSize: "0.72rem" }}>
+                                                            <span className="text-muted" style={{ fontSize: "var(--fs-xs)" }}>
                                                                 • {row.player_phone}
                                                             </span>
                                                         )}
@@ -568,10 +568,10 @@ export default function PlayerFeesMatrixPage() {
                                                     <span className="badge bg-primary-subtle text-primary border border-primary text-truncate d-block text-start mb-1" style={{ maxWidth: "150px" }}>
                                                         {row.program_name}
                                                     </span>
-                                                    <div className="small text-muted text-truncate" style={{ maxWidth: "150px", fontSize: "0.72rem" }}>
+                                                    <div className="small text-muted text-truncate" style={{ maxWidth: "150px", fontSize: "var(--fs-xs)" }}>
                                                         {row.branch_name}
                                                     </div>
-                                                    <div className="small text-muted mt-1" style={{ fontSize: "0.68rem" }}>
+                                                    <div className="small text-muted mt-1" style={{ fontSize: "var(--fs-xs)" }}>
                                                         {row.start_date ? String(row.start_date).slice(0, 7) : "Start"} → {row.end_date ? String(row.end_date).slice(0, 7) : "Ongoing"}
                                                     </div>
                                                 </td>
@@ -620,7 +620,7 @@ export default function PlayerFeesMatrixPage() {
                                                                 title={cellTooltip}
                                                                 style={{ cursor: "pointer" }}
                                                             >
-                                                                <div className="d-flex align-items-center justify-content-center gap-1 fw-bold" style={{ fontSize: "0.74rem" }}>
+                                                                <div className="d-flex align-items-center justify-content-center gap-1 fw-bold" style={{ fontSize: "var(--fs-sm)" }}>
                                                                     {isEnsuringThis ? (
                                                                         <span className="spinner-border spinner-border-sm" role="status" style={{ width: "10px", height: "10px" }} />
                                                                     ) : (
@@ -664,7 +664,7 @@ export default function PlayerFeesMatrixPage() {
                                                     <Link
                                                         href={`/next_panel/player-payments?admission_players_id=${row.admission_players_id}`}
                                                         className="btn btn-sm btn-outline-primary py-0 px-2 d-inline-flex align-items-center gap-1"
-                                                        style={{ fontSize: "0.72rem" }}
+                                                        style={{ fontSize: "var(--fs-xs)" }}
                                                         title="View all payments for this player"
                                                     >
                                                         View <ChevronRight size={12} />
@@ -686,7 +686,7 @@ export default function PlayerFeesMatrixPage() {
                                             const mStat = monthlyStats.find((s) => s.key === m.key);
                                             const inv = mStat ? mStat.invoiced : 0;
                                             return (
-                                                <td key={m.key} className="text-center text-dark small py-2" style={{ fontSize: "0.74rem" }}>
+                                                <td key={m.key} className="text-center text-dark small py-2" style={{ fontSize: "var(--fs-sm)" }}>
                                                     {inv > 0 ? `₹${Math.round(inv).toLocaleString("en-IN")}` : "—"}
                                                 </td>
                                             );
@@ -706,7 +706,7 @@ export default function PlayerFeesMatrixPage() {
                                             const mStat = monthlyStats.find((s) => s.key === m.key);
                                             const pd = mStat ? mStat.paid : 0;
                                             return (
-                                                <td key={m.key} className="text-center text-success small py-2" style={{ fontSize: "0.74rem" }}>
+                                                <td key={m.key} className="text-center text-success small py-2" style={{ fontSize: "var(--fs-sm)" }}>
                                                     {pd > 0 ? `₹${Math.round(pd).toLocaleString("en-IN")}` : "—"}
                                                 </td>
                                             );
@@ -727,7 +727,7 @@ export default function PlayerFeesMatrixPage() {
                                             const mStat = monthlyStats.find((s) => s.key === m.key);
                                             const du = mStat ? mStat.due : 0;
                                             return (
-                                                <td key={m.key} className="text-center text-danger small py-2" style={{ fontSize: "0.74rem" }}>
+                                                <td key={m.key} className="text-center text-danger small py-2" style={{ fontSize: "var(--fs-sm)" }}>
                                                     {du > 0 ? `₹${Math.round(du).toLocaleString("en-IN")}` : "—"}
                                                 </td>
                                             );
