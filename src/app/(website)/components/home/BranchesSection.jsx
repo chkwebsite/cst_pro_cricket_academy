@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState, useRef, useMemo } from "react";
 import Slider from "react-slick";
 import { useResponsiveSlides } from "../lib/useResponsiveSlides";
+import { normalizeUploadUrl } from "@/app/components/lib/upload-path";
 import {
   ChevronLeft,
   ChevronRight,
@@ -145,12 +146,21 @@ const FALLBACK_BRANCHES = [
   },
 ];
 
-function resolveBranchImage(branch, idx) {
+function getDefaultBranchImage(branch, idx) {
   const name = (branch.branch_name || branch.name || "").toLowerCase();
   if (name.includes("cst") || name.includes("main")) return GROUND_PHOTOS[0];
   if (name.includes("dhananjay")) return GROUND_PHOTOS[1];
   if (name.includes("mantra") || name.includes("match")) return GROUND_PHOTOS[2];
   return GROUND_PHOTOS[idx % GROUND_PHOTOS.length];
+}
+
+function resolveBranchImage(branch, idx) {
+  const rawImg = branch.branch_image || branch.image;
+  if (rawImg && typeof rawImg === "string" && rawImg.trim()) {
+    const normalized = normalizeUploadUrl(rawImg, "branches");
+    if (normalized) return normalized;
+  }
+  return getDefaultBranchImage(branch, idx);
 }
 
 function resolveBranchFacilities(branch) {
@@ -261,6 +271,7 @@ export default function BranchesSection({
                 hours: b.operating_hours || "Mon–Sat · 6:00 AM – 7:30 PM",
                 status: "OPEN TODAY",
                 image: resolveBranchImage(b, idx),
+                fallbackImage: getDefaultBranchImage(b, idx),
                 facilities: resolveBranchFacilities(b, idx),
               };
             });
@@ -601,6 +612,10 @@ export default function BranchesSection({
                         src={b.image}
                         alt={b.name}
                         loading="lazy"
+                        onError={(e) => {
+                          e.target.onerror = null;
+                          e.target.src = b.fallbackImage || GROUND_PHOTOS[0];
+                        }}
                         style={{
                           width: "100%",
                           height: "100%",

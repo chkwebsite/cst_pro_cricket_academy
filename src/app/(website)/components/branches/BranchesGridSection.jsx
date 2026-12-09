@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState, useMemo } from "react";
 import { useSearchParams } from "next/navigation";
+import { normalizeUploadUrl } from "@/app/components/lib/upload-path";
 import {
   Building2,
   MapPin,
@@ -255,6 +256,11 @@ export default function BranchesGridSection({
               }
 
               const meta = getBranchMetadata(b, idx);
+              const rawApiImage = b.branch_image || b.image;
+              const apiImage =
+                rawApiImage && typeof rawApiImage === "string" && rawApiImage.trim()
+                  ? normalizeUploadUrl(rawApiImage, "branches")
+                  : "";
 
               return {
                 id: `branch-${b.id}`,
@@ -263,7 +269,8 @@ export default function BranchesGridSection({
                 academy_name: b.academy_name || "CST Pro Cricket Academy",
                 branchCode: b.branch_code,
                 badge: meta.badge,
-                image: meta.image,
+                image: apiImage || meta.image,
+                fallbackImage: meta.image,
                 name: b.branch_name,
                 address: fullAddress || "Maruti Kunj, Gurugram",
                 city: b.city || "Gurugram",
@@ -593,7 +600,7 @@ export default function BranchesGridSection({
                       loading="lazy"
                       onError={(e) => {
                         e.target.onerror = null;
-                        e.target.src = BRANCH_IMAGES[0];
+                        e.target.src = b.fallbackImage || BRANCH_IMAGES[0];
                       }}
                     />
                     <span className="branch-badge">
