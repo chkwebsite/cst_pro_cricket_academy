@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { RefreshCw, Sparkles } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Image as ImageIcon, RefreshCw, Sparkles, Upload, X } from "lucide-react";
 import { FormError } from "@/app/components/form";
 import { validateEmail, validatePhone, validatePinCode } from "@/app/components/form";
 import { useUser } from "../components/UserContext";
@@ -41,6 +41,32 @@ export function buildBranchPayload(values) {
     };
 }
 
+// Builds a multipart FormData payload matching the /api/branch route contract.
+export function buildBranchFormData(values, imageFile, removeImage = false) {
+    const formData = new FormData();
+
+    formData.append("academy_id", String(Number(values.academy_id)));
+    formData.append("branch_name", (values.branch_name || "").trim());
+    formData.append("branch_code", (values.branch_code || "").trim());
+    formData.append("directions", (values.directions || "").trim());
+    formData.append("email", (values.email || "").trim());
+    formData.append("phone", (values.phone || "").trim());
+    formData.append("address", (values.address || "").trim());
+    formData.append("city", (values.city || "").trim());
+    formData.append("state", (values.state || "").trim());
+    formData.append("pin_code", (values.pin_code || "").trim());
+    formData.append("status", String(Number(values.status ?? 1)));
+
+    if (imageFile) {
+        formData.append("branch_image", imageFile);
+    } else if (removeImage) {
+        formData.append("remove_branch_image", "1");
+        formData.append("branch_image", "");
+    }
+
+    return formData;
+}
+
 export default function BranchForm({
     formId,
     values,
@@ -50,6 +76,9 @@ export default function BranchForm({
     loading = false,
     isEdit = false,
     branchId = null,
+    existingImageUrl = null,
+    onImageFileChange,
+    onRemoveImageChange,
 }) {
     const { user } = useUser() || {};
     const roleStr = String(user?.role || user?.role_name || user?.user_type || "").toLowerCase();
@@ -64,6 +93,9 @@ export default function BranchForm({
     );
     const userAcademyId = user?.academy_id ? String(user.academy_id) : "";
 
+    const fileInputRef = useRef(null);
+    const [pickedPreview, setPickedPreview] = useState(undefined);
+    const imagePreview = pickedPreview === undefined ? (existingImageUrl || null) : pickedPreview;
     const [academies, setAcademies] = useState([]);
     const [academiesLoading, setAcademiesLoading] = useState(true);
     const [academiesError, setAcademiesError] = useState(null);
@@ -72,6 +104,14 @@ export default function BranchForm({
     const [manualCode, setManualCode] = useState(false);
     const [academyBranches, setAcademyBranches] = useState([]);
     const [branchesLoading, setBranchesLoading] = useState(false);
+
+    useEffect(() => {
+        return () => {
+            if (pickedPreview && pickedPreview.startsWith("blob:")) {
+                URL.revokeObjectURL(pickedPreview);
+            }
+        };
+    }, [pickedPreview]);
 
     // Auto-select academy for Academy Admin if not yet selected
     useEffect(() => {
@@ -124,6 +164,9 @@ export default function BranchForm({
             else if (lower.includes("email")) setFieldErrors((prev) => ({ ...prev, email: error }));
             else if (lower.includes("phone")) setFieldErrors((prev) => ({ ...prev, phone: error }));
             else if (lower.includes("pin")) setFieldErrors((prev) => ({ ...prev, pin_code: error }));
+            else if (lower.includes("branch image") || lower.includes("image")) {
+                setFieldErrors((prev) => ({ ...prev, branch_image: error }));
+            }
         }
     }, [error]);
 
@@ -326,6 +369,53 @@ export default function BranchForm({
         }
     };
 
+    const handleImagePick = (event) => {
+        const file = event.target.files?.[0] || null;
+        if (!file) {
+            onImageFileChange?.(null);
+            setPickedPreview(undefined);
+            return;
+        }
+
+        const allowedTypes = ["image/jpeg", "image/jpg", "image/png", "image/webp", "image/gif"];
+        if (file.type && !allowedTypes.includes(file.type.toLowerCase())) {
+            setFieldErrors((prev) => ({
+                ...prev,
+                branch_image: "Only JPG, JPEG, PNG, WEBP or GIF images are allowed.",
+            }));
+            event.target.value = "";
+            return;
+        }
+
+        if (file.size > 2 * 1024 * 1024) {
+            setFieldErrors((prev) => ({
+                ...prev,
+                branch_image: "Branch image size must be less than 2MB.",
+            }));
+            event.target.value = "";
+            return;
+        }
+
+        if (fieldErrors.branch_image) {
+            setFieldErrors((prev) => {
+                const next = { ...prev };
+                delete next.branch_image;
+                return next;
+            });
+        }
+
+        onImageFileChange?.(file);
+        onRemoveImageChange?.(false);
+        setPickedPreview(URL.createObjectURL(file));
+    };
+
+    const handleRemoveImage = () => {
+        onImageFileChange?.(null);
+        onRemoveImageChange?.(true);
+        setPickedPreview(null);
+        if (fileInputRef.current) fileInputRef.current.value = "";
+    };
+
     return (
         <form id={formId} onSubmit={handleFormSubmit} noValidate>
             {error && typeof error === "string" && !Object.values(fieldErrors).includes(error) && (
@@ -334,6 +424,55 @@ export default function BranchForm({
             {academiesError && <div className="alert alert-warning">{academiesError}</div>}
 
             <div className="row g-3">
+                <div className="col-12">
+                    <label className="form-label" htmlFor="branch_image">Branch Image</label>
+                    <div className="d-flex align-items-center gap-3">
+                        <div
+                            className="d-flex align-items-center justify-content-center bg-light rounded-3 border overflow-hidden flex-shrink-0"
+                            style={{ width: 84, height: 84 }}
+                        >
+                            {imagePreview ? (
+                                <img src={imagePreview} alt="Branch image preview" className="w-100 h-100" style={{ objectFit: "cover" }} />
+                            ) : (
+                                <ImageIcon size={28} className="text-muted" />
+                            )}
+                        </div>
+                        <div className="d-flex flex-column gap-2">
+                            <div className="d-flex gap-2">
+                                <button
+                                    type="button"
+                                    className="btn btn-outline-secondary btn-sm"
+                                    onClick={() => fileInputRef.current?.click()}
+                                    disabled={loading}
+                                >
+                                    <Upload size={14} className="me-1" /> {imagePreview ? "Change" : "Upload"} Image
+                                </button>
+                                {imagePreview && (
+                                    <button
+                                        type="button"
+                                        className="btn btn-outline-danger btn-sm"
+                                        onClick={handleRemoveImage}
+                                        disabled={loading}
+                                    >
+                                        <X size={14} className="me-1" /> Remove
+                                    </button>
+                                )}
+                            </div>
+                            <small className="text-muted">JPG, PNG, WEBP or GIF. Max 2MB.</small>
+                            <FormError error={fieldErrors.branch_image} />
+                        </div>
+                        <input
+                            ref={fileInputRef}
+                            id="branch_image"
+                            name="branch_image"
+                            type="file"
+                            accept="image/jpeg,image/jpg,image/png,image/webp,image/gif"
+                            className="d-none"
+                            onChange={handleImagePick}
+                            disabled={loading}
+                        />
+                    </div>
+                </div>
                 <div className="col-md-6">
                     <label className="form-label" htmlFor="academy_id">Academy <span className="text-danger ms-1">*</span></label>
                     <select

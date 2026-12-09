@@ -4,10 +4,13 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Save } from "lucide-react";
-import BranchForm, { getEmptyBranch, buildBranchPayload } from "../../BranchForm";
+import BranchForm, { getEmptyBranch, buildBranchFormData } from "../../BranchForm";
 
 export default function EditBranchPage() {
     const [values, setValues] = useState(getEmptyBranch());
+    const [imageFile, setImageFile] = useState(null);
+    const [existingImageUrl, setExistingImageUrl] = useState(null);
+    const [removeImage, setRemoveImage] = useState(false);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState(null);
@@ -34,6 +37,8 @@ export default function EditBranchPage() {
                     pin_code: branch.pin_code || "",
                     status: branch.status ?? 1,
                 });
+                setExistingImageUrl(branch.branch_image || null);
+                setRemoveImage(false);
             } catch (err) {
                 setError(err.message);
             } finally {
@@ -52,8 +57,7 @@ export default function EditBranchPage() {
         try {
             const res = await fetch(`/api/branch/${params.id}`, {
                 method: "PUT",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(buildBranchPayload(values)),
+                body: buildBranchFormData(values, imageFile, removeImage),
             });
             const json = await res.json();
             if (!res.ok) {
@@ -105,6 +109,9 @@ export default function EditBranchPage() {
                                 loading={saving}
                                 isEdit={true}
                                 branchId={params.id}
+                                existingImageUrl={existingImageUrl}
+                                onImageFileChange={setImageFile}
+                                onRemoveImageChange={setRemoveImage}
                             />
                         )}
                     </div>

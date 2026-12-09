@@ -100,9 +100,18 @@ export default function BranchDetailPage() {
                                 <div className="col-12 d-flex align-items-center gap-3">
                                     <div
                                         className="d-flex align-items-center justify-content-center bg-light rounded-3 border overflow-hidden flex-shrink-0"
-                                        style={{ width: 56, height: 56 }}
+                                        style={{ width: 72, height: 72 }}
                                     >
-                                        <Building2 size={24} className="text-muted" />
+                                        {branch.branch_image ? (
+                                            <img
+                                                src={branch.branch_image}
+                                                alt={branch.branch_name}
+                                                className="w-100 h-100"
+                                                style={{ objectFit: "cover" }}
+                                            />
+                                        ) : (
+                                            <Building2 size={26} className="text-muted" />
+                                        )}
                                     </div>
                                     <div className="d-flex align-items-center gap-2">
                                         <span className={`badge ${branch.status === 1 ? "bg-success" : "bg-secondary"}`}>

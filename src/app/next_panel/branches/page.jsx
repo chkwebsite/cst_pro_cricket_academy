@@ -266,8 +266,27 @@ export default function BranchesPage() {
                                                     </div>
                                                 </td>
                                                 <td>
-                                                    <div className="fw-semibold">{branch.branch_name}</div>
-                                                    <small className="text-muted">{branch.branch_code}</small>
+                                                    <div className="d-flex align-items-center gap-2">
+                                                        <div
+                                                            className="d-flex align-items-center justify-content-center bg-light rounded-3 border overflow-hidden flex-shrink-0"
+                                                            style={{ width: 40, height: 40 }}
+                                                        >
+                                                            {branch.branch_image ? (
+                                                                <img
+                                                                    src={branch.branch_image}
+                                                                    alt={branch.branch_name}
+                                                                    className="w-100 h-100"
+                                                                    style={{ objectFit: "cover" }}
+                                                                />
+                                                            ) : (
+                                                                <Building2 size={16} className="text-muted" />
+                                                            )}
+                                                        </div>
+                                                        <div>
+                                                            <div className="fw-semibold">{branch.branch_name}</div>
+                                                            <small className="text-muted">{branch.branch_code}</small>
+                                                        </div>
+                                                    </div>
                                                 </td>
                                                 <td>
                                                     <div>{branch.academy_name}</div>

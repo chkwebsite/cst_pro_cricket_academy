@@ -1,6 +1,15 @@
 import { NextResponse } from "next/server";
 import pool from "@/app/components/lib/db";
 import { getAuthenticatedUser } from "@/app/components/lib/tenant-isolation";
+import {
+    normalizeBranchRow,
+    parseBranchRequest,
+    saveValidatedBranchImage,
+    validateBranchImageFile,
+    validateBranchPayload,
+} from "@/app/components/lib/branches";
+import { deleteUploadedFile } from "@/app/components/lib/upload-fs";
+import { normalizeUploadUrl } from "@/app/components/lib/upload-path";
 
 /* =====================================================
    GET SINGLE BRANCH
@@ -28,6 +37,7 @@ export async function GET(request, { params }) {
 
                     b.branch_name,
                     b.branch_code,
+                    b.branch_image,
                     b.directions,
                     b.email,
                     b.phone,
@@ -86,7 +96,7 @@ export async function GET(request, { params }) {
 
         return NextResponse.json({
             success: true,
-            data: rows[0],
+            data: normalizeBranchRow(rows[0]),
         });
 
     } catch (error) {
@@ -127,31 +137,34 @@ export async function PUT(request, { params }) {
     }
 
     const connection = await pool.getConnection();
+    let newSavedImageUrl = null;
     try {
 
         const { id } =
             await params;
 
-        const body =
-            await request.json();
+        const parsed = await parseBranchRequest(request);
 
         if (authUser.isAcademyAdmin) {
-            body.academy_id = authUser.academy_id;
+            parsed.academy_id = authUser.academy_id;
         }
 
         const {
-            academy_id,
             branch_name,
             branch_code,
-            directions = null,
-            email = null,
-            phone = null,
-            address = null,
-            city = null,
-            state = null,
-            pin_code = null,
+            directions,
+            email,
+            phone,
+            address,
+            city,
+            state,
+            pin_code,
             status = 1,
-        } = body;
+            branchImageFile,
+            branchImageString,
+            hasImageField,
+            removeRequested,
+        } = parsed;
 
 
         /* =========================================
@@ -161,7 +174,7 @@ export async function PUT(request, { params }) {
         const [branchRows] =
             await connection.query(
                 `
-                SELECT id, academy_id
+                SELECT id, academy_id, branch_image
                 FROM cst_branch
                 WHERE id = ?
                 AND is_deleted = 0
@@ -183,7 +196,9 @@ export async function PUT(request, { params }) {
             );
         }
 
-        if (authUser.isAcademyAdmin && Number(branchRows[0].academy_id) !== Number(authUser.academy_id)) {
+        const existingBranch = branchRows[0];
+
+        if (authUser.isAcademyAdmin && Number(existingBranch.academy_id) !== Number(authUser.academy_id)) {
             return NextResponse.json(
                 { success: false, message: "Access denied: Branch belongs to another academy" },
                 { status: 403 }
@@ -195,116 +210,33 @@ export async function PUT(request, { params }) {
            VALIDATION
         ========================================= */
 
-        if (
-            academy_id === undefined ||
-            academy_id === null
-        ) {
+        const validation = validateBranchPayload(parsed);
+        if (!validation.ok) {
             return NextResponse.json(
                 {
                     success: false,
-                    message: "academy_id is required",
-                    errors: { academy_id: "Please select an academy." },
+                    message: validation.message,
+                    ...(validation.errors ? { errors: validation.errors } : {}),
                 },
-                { status: 400 }
+                { status: validation.status }
             );
         }
 
-        const academyIdNumber =
-            Number(academy_id);
+        const { academyIdNumber } = validation;
 
-        if (
-            !Number.isInteger(
-                academyIdNumber
-            ) ||
-            academyIdNumber <= 0
-        ) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    message: "Invalid academy_id",
-                    errors: { academy_id: "Invalid academy selected." },
-                },
-                { status: 400 }
-            );
-        }
-
-        if (!branch_name?.trim()) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    message: "Branch name is required",
-                    errors: { branch_name: "Branch name is required." },
-                },
-                { status: 400 }
-            );
-        }
-
-        if (!branch_code?.trim()) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    message: "Branch code is required",
-                    errors: { branch_code: "Branch code is required." },
-                },
-                { status: 400 }
-            );
-        }
-
-        if (!email?.trim()) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    message: "Email is required",
-                    errors: { email: "Email is required." },
-                },
-                { status: 400 }
-            );
-        }
-
-        const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
-        if (!emailRegex.test(email.trim())) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    message: "Please enter a valid email address",
-                    errors: { email: "Please enter a valid email address (e.g. name@example.com)." },
-                },
-                { status: 400 }
-            );
-        }
-
-        if (!phone?.trim()) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    message: "Phone number is required",
-                    errors: { phone: "Phone number is required." },
-                },
-                { status: 400 }
-            );
-        }
-
-        const phoneDigits = String(phone).replace(/\D/g, "");
-        if (phoneDigits.length < 10 || phoneDigits.length > 15) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    message: "Please enter a valid phone number (at least 10 digits)",
-                    errors: { phone: "Please enter a valid phone number (at least 10 digits)." },
-                },
-                { status: 400 }
-            );
-        }
-
-        if (!address?.trim()) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    message: "Address is required",
-                    errors: { address: "Address is required." },
-                },
-                { status: 400 }
-            );
+        let validatedImage = null;
+        if (branchImageFile) {
+            validatedImage = await validateBranchImageFile(branchImageFile);
+            if (!validatedImage.ok) {
+                return NextResponse.json(
+                    {
+                        success: false,
+                        message: validatedImage.message,
+                        errors: { branch_image: validatedImage.message },
+                    },
+                    { status: 400 }
+                );
+            }
         }
 
 
@@ -410,11 +342,22 @@ export async function PUT(request, { params }) {
 
 
         /* =========================================
-           UPDATE
+           SAVE IMAGE & UPDATE
         ========================================= */
 
+        let finalImageValue = existingBranch.branch_image;
+        let shouldDeleteOldImage = false;
 
-
+        if (validatedImage) {
+            newSavedImageUrl = await saveValidatedBranchImage(validatedImage);
+            finalImageValue = newSavedImageUrl;
+            shouldDeleteOldImage = Boolean(existingBranch.branch_image);
+        } else if (removeRequested || (hasImageField && !branchImageString)) {
+            finalImageValue = null;
+            shouldDeleteOldImage = Boolean(existingBranch.branch_image);
+        } else if (hasImageField && branchImageString) {
+            finalImageValue = normalizeUploadUrl(branchImageString, "branches") || existingBranch.branch_image;
+        }
 
         await connection.query(
             `
@@ -423,6 +366,7 @@ export async function PUT(request, { params }) {
                 academy_id = ?,
                 branch_name = ?,
                 branch_code = ?,
+                branch_image = ?,
                 directions = ?,
                 email = ?,
                 phone = ?,
@@ -437,6 +381,7 @@ export async function PUT(request, { params }) {
                 academyIdNumber,
                 branch_name.trim(),
                 branch_code.trim(),
+                finalImageValue,
                 directions !== undefined && directions !== null ? (typeof directions === "string" ? directions.trim() || null : null) : null,
                 email.trim(),
                 phone.trim(),
@@ -448,6 +393,10 @@ export async function PUT(request, { params }) {
                 id,
             ]
         );
+
+        if (shouldDeleteOldImage && existingBranch.branch_image && existingBranch.branch_image !== finalImageValue) {
+            await deleteUploadedFile(existingBranch.branch_image, "branches");
+        }
 
 
         /* =========================================
@@ -464,6 +413,7 @@ export async function PUT(request, { params }) {
                     a.academy_code,
                     b.branch_name,
                     b.branch_code,
+                    b.branch_image,
                     b.directions,
                     b.email,
                     b.phone,
@@ -490,10 +440,13 @@ export async function PUT(request, { params }) {
             success: true,
             message:
                 "Branch updated successfully",
-            data: rows[0],
+            data: normalizeBranchRow(rows[0]),
         });
 
     } catch (error) {
+        if (newSavedImageUrl) {
+            await deleteUploadedFile(newSavedImageUrl, "branches");
+        }
 
         console.error(
             "UPDATE BRANCH ERROR:",

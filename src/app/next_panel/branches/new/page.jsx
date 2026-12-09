@@ -4,10 +4,11 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Plus } from "lucide-react";
-import BranchForm, { getEmptyBranch, buildBranchPayload } from "../BranchForm";
+import BranchForm, { getEmptyBranch, buildBranchFormData } from "../BranchForm";
 
 export default function NewBranchPage() {
     const [values, setValues] = useState(getEmptyBranch());
+    const [imageFile, setImageFile] = useState(null);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState(null);
     const router = useRouter();
@@ -20,8 +21,7 @@ export default function NewBranchPage() {
         try {
             const res = await fetch("/api/branch", {
                 method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(buildBranchPayload(values)),
+                body: buildBranchFormData(values, imageFile),
             });
             const json = await res.json();
             if (!res.ok) {
@@ -68,6 +68,7 @@ export default function NewBranchPage() {
                             onSubmit={handleSubmit}
                             error={error}
                             loading={saving}
+                            onImageFileChange={setImageFile}
                         />
                     </div>
                 </div>
