@@ -1,10 +1,23 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
-import { ChevronDown, Globe, LogOut, Menu, UserCircle, X, Shield } from "lucide-react";
+import {
+    AlertTriangle,
+    ArrowRight,
+    Bell,
+    ChevronDown,
+    Clock,
+    Globe,
+    LogOut,
+    Menu,
+    RefreshCw,
+    Shield,
+    UserCircle,
+    X,
+} from "lucide-react";
 import { logout } from "../../components/utils/auth";
 import { useUser } from "./UserContext";
 import { normalizeUploadUrl } from "@/app/components/lib/upload-path";
@@ -17,19 +30,12 @@ function getDisplayName(user) {
 export default function Header({ onToggleSidebar, isMobileOpen = false }) {
     const router = useRouter();
     const menuRef = useRef(null);
+    const notifRef = useRef(null);
     const { user } = useUser();
     const [isOpen, setIsOpen] = useState(false);
-
-    useEffect(() => {
-        function closeOnOutsideClick(event) {
-            if (menuRef.current && !menuRef.current.contains(event.target)) {
-                setIsOpen(false);
-            }
-        }
-
-        document.addEventListener("mousedown", closeOnOutsideClick);
-        return () => document.removeEventListener("mousedown", closeOnOutsideClick);
-    }, []);
+    const [notifOpen, setNotifOpen] = useState(false);
+    const [notifItems, setNotifItems] = useState([]);
+    const [notifLoading, setNotifLoading] = useState(false);
 
     const displayName = getDisplayName(user);
     const imageUrl = normalizeUploadUrl(user?.profile_image, "users");
@@ -38,6 +44,80 @@ export default function Header({ onToggleSidebar, isMobileOpen = false }) {
         user?.isSuperAdmin ||
         userRole.toLowerCase().includes("super")
     );
+
+    const fetchSubscriptionAlerts = useCallback(async () => {
+        const res = await fetch("/api/academy-subscriptions");
+        const json = await res.json();
+        if (!res.ok || !json.success || !Array.isArray(json.data)) return null;
+        return json.data
+            .filter(
+                (item) =>
+                    item.subscription_status === "expired" ||
+                    item.subscription_status === "grace_period"
+            )
+            .sort((a, b) => {
+                if (a.subscription_status !== b.subscription_status) {
+                    return a.subscription_status === "expired" ? -1 : 1;
+                }
+                return Number(a.grace_days_remaining || 0) - Number(b.grace_days_remaining || 0);
+            });
+    }, []);
+
+    const loadSubscriptionAlerts = useCallback(async () => {
+        if (!isSuperAdmin) return;
+        setNotifLoading(true);
+        try {
+            const alerts = await fetchSubscriptionAlerts();
+            if (alerts) setNotifItems(alerts);
+        } catch {
+            // Silent fail so header remains responsive
+        } finally {
+            setNotifLoading(false);
+        }
+    }, [isSuperAdmin, fetchSubscriptionAlerts]);
+
+    useEffect(() => {
+        if (!isSuperAdmin) return;
+        let cancelled = false;
+        (async () => {
+            try {
+                const alerts = await fetchSubscriptionAlerts();
+                if (!cancelled && alerts) {
+                    setNotifItems(alerts);
+                }
+            } catch {
+                // Silent fail
+            }
+        })();
+        return () => {
+            cancelled = true;
+        };
+    }, [isSuperAdmin, fetchSubscriptionAlerts]);
+
+    useEffect(() => {
+        function closeOnOutsideClick(event) {
+            if (menuRef.current && !menuRef.current.contains(event.target)) {
+                setIsOpen(false);
+            }
+            if (notifRef.current && !notifRef.current.contains(event.target)) {
+                setNotifOpen(false);
+            }
+        }
+
+        function closeOnEscape(event) {
+            if (event.key === "Escape") {
+                setIsOpen(false);
+                setNotifOpen(false);
+            }
+        }
+
+        document.addEventListener("mousedown", closeOnOutsideClick);
+        document.addEventListener("keydown", closeOnEscape);
+        return () => {
+            document.removeEventListener("mousedown", closeOnOutsideClick);
+            document.removeEventListener("keydown", closeOnEscape);
+        };
+    }, []);
     const academyTitle = isSuperAdmin
         ? "SCT SPORTS"
         : (user?.academy_name || "SCT SPORTS");
@@ -85,6 +165,121 @@ export default function Header({ onToggleSidebar, isMobileOpen = false }) {
                     <Globe size={15} />
                     <span className={styles.websiteBtnText}>Visit Website</span>
                 </Link>
+
+                {/* Super Admin Subscription Alerts Notification */}
+                {isSuperAdmin && (
+                    <div className={styles.notifMenu} ref={notifRef}>
+                        <button
+                            type="button"
+                            className={styles.notifButton}
+                            onClick={() => {
+                                const nextOpen = !notifOpen;
+                                setNotifOpen(nextOpen);
+                                setIsOpen(false);
+                                if (nextOpen) loadSubscriptionAlerts();
+                            }}
+                            aria-expanded={notifOpen}
+                            aria-label="Subscription expiry and grace period notifications"
+                            title="Subscription Notifications"
+                        >
+                            <Bell size={18} />
+                            {notifItems.length > 0 && (
+                                <span className={styles.notifBadge}>
+                                    {notifItems.length > 99 ? "99+" : notifItems.length}
+                                </span>
+                            )}
+                        </button>
+
+                        {notifOpen && (
+                            <div className={styles.notifDropdown} role="menu" aria-label="Subscription notifications">
+                                <div className={styles.notifHeader}>
+                                    <div className={styles.notifTitleWrap}>
+                                        <span className={styles.notifTitle}>Subscription Alerts</span>
+                                        <span className={styles.notifCountPill}>{notifItems.length}</span>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        className={styles.notifRefreshBtn}
+                                        onClick={loadSubscriptionAlerts}
+                                        disabled={notifLoading}
+                                        title="Refresh alerts"
+                                        aria-label="Refresh subscription alerts"
+                                    >
+                                        <RefreshCw size={14} className={notifLoading ? "spin" : ""} />
+                                    </button>
+                                </div>
+
+                                <div className={styles.notifBody}>
+                                    {notifLoading && notifItems.length === 0 ? (
+                                        <div className={styles.notifEmpty}>Loading alerts...</div>
+                                    ) : notifItems.length === 0 ? (
+                                        <div className={styles.notifEmpty}>
+                                            No expired or grace-period academy subscriptions.
+                                        </div>
+                                    ) : (
+                                        notifItems.map((item) => {
+                                            const isExpired = item.subscription_status === "expired";
+                                            const daysLeft = Number(item.grace_days_remaining || 0);
+                                            return (
+                                                <button
+                                                    key={item.academy_id}
+                                                    type="button"
+                                                    className={styles.notifItem}
+                                                    onClick={() => {
+                                                        setNotifOpen(false);
+                                                        router.push("/next_panel/academy-subscriptions");
+                                                    }}
+                                                    role="menuitem"
+                                                >
+                                                    <div className={styles.notifItemTop}>
+                                                        <span className={styles.notifAcademyName}>
+                                                            {item.academy_name}
+                                                        </span>
+                                                        <span
+                                                            className={`${styles.notifStatusPill} ${
+                                                                isExpired ? styles.notifExpired : styles.notifGrace
+                                                            }`}
+                                                        >
+                                                            {isExpired ? (
+                                                                <>
+                                                                    <AlertTriangle size={11} /> Expired
+                                                                </>
+                                                            ) : (
+                                                                <>
+                                                                    <Clock size={11} /> Grace ({daysLeft}d)
+                                                                </>
+                                                            )}
+                                                        </span>
+                                                    </div>
+                                                    <div className={styles.notifItemMeta}>
+                                                        <span>
+                                                            {item.academy_code ? `${item.academy_code} • ` : ""}
+                                                            {item.plan_name || "Subscription"}
+                                                        </span>
+                                                        <span>
+                                                            {isExpired
+                                                                ? `Ended: ${item.subscription_end_date || "-"}`
+                                                                : `Grace ends: ${item.grace_end_date || "-"}`}
+                                                        </span>
+                                                    </div>
+                                                </button>
+                                            );
+                                        })
+                                    )}
+                                </div>
+
+                                <Link
+                                    href="/next_panel/academy-subscriptions"
+                                    className={styles.notifFooterLink}
+                                    onClick={() => setNotifOpen(false)}
+                                >
+                                    <span>Manage Academy Subscriptions</span>
+                                    <ArrowRight size={14} />
+                                </Link>
+                            </div>
+                        )}
+                    </div>
+                )}
 
                 {/* User Menu */}
                 <div className={styles.userMenu} ref={menuRef}>

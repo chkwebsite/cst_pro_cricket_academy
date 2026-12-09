@@ -477,5 +477,235 @@
     .dropdown { right: -6px; width: min(300px, calc(100vw - 16px)); }
 }
 @media (prefers-reduced-motion: reduce) {
-    .header, .dropdown { animation: none !important; }
+    .header, .dropdown, .notifDropdown { animation: none !important; }
+}
+
+/* ==========================================================
+   Super Admin Subscription Notification Bell & Dropdown
+   ========================================================== */
+.notifMenu {
+    position: relative;
+    min-width: 0;
+}
+
+.notifButton {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    border: 1px solid rgba(6, 47, 56, 0.12);
+    border-radius: 12px;
+    background: #ffffff;
+    color: #062f38;
+    cursor: pointer;
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.notifButton:hover,
+.notifButton:focus-visible {
+    background: rgba(0, 188, 212, 0.08);
+    border-color: rgba(0, 188, 212, 0.45);
+    box-shadow: 0 4px 12px rgba(6, 47, 56, 0.09);
+    outline: none;
+}
+
+.notifButton:active {
+    transform: scale(0.95);
+}
+
+.notifBadge {
+    position: absolute;
+    top: -5px;
+    right: -5px;
+    min-width: 19px;
+    height: 19px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: #d7263d;
+    color: #ffffff;
+    font-size: 0.66rem;
+    font-weight: 700;
+    line-height: 19px;
+    text-align: center;
+    border: 2px solid #ffffff;
+    box-shadow: 0 2px 6px rgba(215, 38, 61, 0.35);
+}
+
+.notifDropdown {
+    position: absolute;
+    top: calc(100% + 10px);
+    right: 0;
+    width: 340px;
+    max-width: calc(100vw - 16px);
+    border: 1px solid rgba(6, 47, 56, 0.12);
+    border-radius: 18px;
+    background: #ffffff;
+    box-shadow: 0 4px 8px rgba(6, 47, 56, 0.05), 0 24px 56px rgba(6, 47, 56, 0.18);
+    overflow: hidden;
+    z-index: 75;
+    animation: dropdownIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+    transform-origin: top right;
+}
+
+.notifHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 14px;
+    border-bottom: 1px solid rgba(6, 47, 56, 0.08);
+    background: #f8fafb;
+}
+
+.notifTitleWrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.notifTitle {
+    font-size: 0.86rem;
+    font-weight: 700;
+    color: #062f38;
+}
+
+.notifCountPill {
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(215, 38, 61, 0.12);
+    color: #b81d30;
+    font-size: 0.72rem;
+    font-weight: 700;
+}
+
+.notifRefreshBtn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: #64748b;
+    cursor: pointer;
+}
+
+.notifRefreshBtn:hover {
+    background: rgba(6, 47, 56, 0.08);
+    color: #062f38;
+}
+
+.notifBody {
+    max-height: 310px;
+    overflow-y: auto;
+    padding: 6px;
+}
+
+.notifEmpty {
+    padding: 22px 14px;
+    text-align: center;
+    font-size: 0.82rem;
+    color: #64748b;
+}
+
+.notifItem {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 10px 11px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+
+.notifItem + .notifItem {
+    margin-top: 2px;
+}
+
+.notifItem:hover {
+    background: rgba(0, 188, 212, 0.08);
+}
+
+.notifItemTop {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.notifAcademyName {
+    font-size: 0.84rem;
+    font-weight: 700;
+    color: #062f38;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.notifStatusPill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.68rem;
+    font-weight: 700;
+    flex-shrink: 0;
+}
+
+.notifExpired {
+    background: rgba(215, 38, 61, 0.12);
+    color: #b81d30;
+}
+
+.notifGrace {
+    background: rgba(245, 158, 11, 0.16);
+    color: #92580a;
+}
+
+.notifItemMeta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 0.72rem;
+    color: #64748b;
+}
+
+.notifFooterLink {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    border-top: 1px solid rgba(6, 47, 56, 0.08);
+    background: #f8fafb;
+    color: #062f38;
+    font-size: 0.8rem;
+    font-weight: 700;
+    text-decoration: none;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.notifFooterLink:hover {
+    background: rgba(0, 188, 212, 0.1);
+    color: #062f38;
+}
+
+@media (max-width: 767.98px) {
+    .notifButton {
+        width: 34px;
+        height: 34px;
+        border-radius: 10px;
+    }
+
+    .notifDropdown {
+        right: -52px;
+        width: min(330px, calc(100vw - 16px));
+    }
 }

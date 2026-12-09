@@ -320,11 +320,11 @@ hr { border-color: var(--panel-border-strong); opacity: 0.5; }
   --bs-btn-disabled-color: #1d2433; --bs-btn-disabled-bg: #f1f5f7; --bs-btn-disabled-border-color: #f1f5f7;
 }
 .btn-outline-light {
-  --bs-btn-color: #475569; --bs-btn-border-color: #d5dde2;
+  --bs-btn-color: #dddddd; --bs-btn-border-color: rgba(221, 221, 221, 0.55);
   --bs-btn-hover-color: #1d2433; --bs-btn-hover-bg: #eef3f5; --bs-btn-hover-border-color: #c3cfd5;
   --bs-btn-focus-shadow-rgb: 241,245,247;
   --bs-btn-active-color: #1d2433; --bs-btn-active-bg: #e4ebee; --bs-btn-active-border-color: #c3cfd5;
-  --bs-btn-disabled-color: #475569; --bs-btn-disabled-border-color: #d5dde2;
+  --bs-btn-disabled-color: #dddddd; --bs-btn-disabled-border-color: rgba(221, 221, 221, 0.4);
 }
 .btn-dark {
   --bs-btn-color: #ffffff; --bs-btn-bg: #1d2433; --bs-btn-border-color: #1d2433;
@@ -951,6 +951,132 @@ a.btn:hover > svg:first-child:not(:only-child), .btn:hover > svg:last-child:not(
 @media print {
   body { background: #fff !important; }
   *, *::before, *::after { animation: none !important; transition: none !important; box-shadow: none !important; }
+}
+
+/* ---------- Responsive Card Tables (<= 768px) ---------- */
+@media (max-width: 768px) {
+  .table-responsive {
+    overflow-x: visible !important;
+    max-height: none !important;
+    border-radius: 0;
+  }
+
+  .table-responsive:not(.card *):not(.modal *):not(.table-responsive *) {
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+  }
+
+  .table-responsive > table.table,
+  table.table {
+    display: block;
+    width: 100% !important;
+    min-width: 0 !important;
+    background: transparent !important;
+    border: 0 !important;
+  }
+
+  table.table > thead {
+    display: none !important;
+  }
+
+  table.table > tbody,
+  table.table > tfoot {
+    display: block;
+    width: 100%;
+  }
+
+  table.table > tbody > tr,
+  table.table > tfoot > tr {
+    display: block;
+    width: 100%;
+    background: #ffffff !important;
+    border: 1px solid var(--panel-border-strong) !important;
+    border-radius: var(--radius-md);
+    padding: 0.7rem 0.85rem;
+    margin-bottom: 0.75rem;
+    box-shadow: var(--shadow-xs);
+  }
+
+  table.table > tbody > tr:last-child,
+  table.table > tfoot > tr:last-child {
+    margin-bottom: 0;
+  }
+
+  table.table > tbody > tr:hover > *,
+  table.table-striped > tbody > tr:nth-of-type(odd) > * {
+    background-color: transparent !important;
+  }
+
+  table.table .sticky-col {
+    position: static !important;
+    left: auto !important;
+    width: auto !important;
+    min-width: 0 !important;
+    z-index: auto !important;
+    background: transparent !important;
+  }
+
+  table.table > tbody > tr > td,
+  table.table > tbody > tr > th,
+  table.table > tfoot > tr > td,
+  table.table > tfoot > tr > th {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    width: 100% !important;
+    min-width: 0 !important;
+    padding: 0.48rem 0 !important;
+    border: 0 !important;
+    border-bottom: 1px solid rgba(6, 47, 56, 0.07) !important;
+    text-align: right !important;
+    background: transparent !important;
+    white-space: normal !important;
+  }
+
+  table.table > tbody > tr > :first-child,
+  table.table > tfoot > tr > :first-child {
+    padding-top: 0.1rem !important;
+  }
+
+  table.table > tbody > tr > :last-child,
+  table.table > tfoot > tr > :last-child {
+    border-bottom: 0 !important;
+    padding-bottom: 0.1rem !important;
+  }
+
+  table.table > tbody > tr > [data-label]:not([data-label=""])::before,
+  table.table > tfoot > tr > [data-label]:not([data-label=""])::before {
+    content: attr(data-label);
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+    text-align: left;
+    flex: 0 0 auto;
+    max-width: 44%;
+    white-space: normal;
+  }
+
+  table.table > tbody > tr > [data-card-full="1"],
+  table.table > tfoot > tr > [data-card-full="1"] {
+    display: block;
+    text-align: center !important;
+    border-bottom: 0 !important;
+    padding: 0.6rem 0.25rem !important;
+  }
+
+  table.table > tbody > tr > [data-card-actions="1"] {
+    flex-wrap: wrap;
+  }
+
+  table.table > tbody > tr > td > .d-flex,
+  table.table > tbody > tr > td > .d-inline-flex {
+    justify-content: flex-end;
+    flex-wrap: wrap;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
