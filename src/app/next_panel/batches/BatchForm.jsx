@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -13,6 +13,9 @@ import {
     CheckCircle2,
     AlertCircle,
     Sparkles,
+    Image as ImageIcon,
+    Upload,
+    X,
 } from "lucide-react";
 import { FormError } from "@/app/components/form";
 import { useUser } from "../components/UserContext";
@@ -72,6 +75,20 @@ export default function BatchForm({ id = null, initialData = null }) {
     );
     const [status, setStatus] = useState(initialData?.status !== undefined ? Number(initialData.status) : 1);
     const [remarks, setRemarks] = useState(initialData?.remarks || "");
+    const fileInputRef = useRef(null);
+    const [imageFile, setImageFile] = useState(null);
+    const [existingImageUrl, setExistingImageUrl] = useState(initialData?.branch_image || null);
+    const [removeImage, setRemoveImage] = useState(false);
+    const [pickedPreview, setPickedPreview] = useState(undefined);
+    const imagePreview = pickedPreview === undefined ? (existingImageUrl || null) : pickedPreview;
+
+    useEffect(() => {
+        return () => {
+            if (pickedPreview && pickedPreview.startsWith("blob:")) {
+                URL.revokeObjectURL(pickedPreview);
+            }
+        };
+    }, [pickedPreview]);
 
     // Dropdown lists
     const [academies, setAcademies] = useState([]);
@@ -236,6 +253,10 @@ export default function BatchForm({ id = null, initialData = null }) {
                     setEndDate(d.end_date ? String(d.end_date).slice(0, 10) : "");
                     setStatus(d.status !== undefined ? Number(d.status) : 1);
                     setRemarks(d.remarks || "");
+                    setExistingImageUrl(d.branch_image || null);
+                    setRemoveImage(false);
+                    setImageFile(null);
+                    setPickedPreview(undefined);
                 }
             } catch (err) {
                 if (!cancelled) setError(err.message);
@@ -289,6 +310,46 @@ export default function BatchForm({ id = null, initialData = null }) {
     const handleSelectWeekdays = () => setSelectedDays(["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]);
     const handleSelectWeekends = () => setSelectedDays(["Saturday", "Sunday"]);
 
+    const handleImagePick = (event) => {
+        const file = event.target.files?.[0] || null;
+        if (!file) {
+            setImageFile(null);
+            setPickedPreview(undefined);
+            return;
+        }
+
+        const allowedTypes = ["image/jpeg", "image/jpg", "image/png", "image/webp", "image/gif"];
+        if (file.type && !allowedTypes.includes(file.type.toLowerCase())) {
+            setFieldErrors((prev) => ({
+                ...prev,
+                branch_image: "Only JPG, JPEG, PNG, WEBP or GIF images are allowed.",
+            }));
+            event.target.value = "";
+            return;
+        }
+
+        if (file.size > 2 * 1024 * 1024) {
+            setFieldErrors((prev) => ({
+                ...prev,
+                branch_image: "Image size must be less than 2MB.",
+            }));
+            event.target.value = "";
+            return;
+        }
+
+        clearError("branch_image");
+        setImageFile(file);
+        setRemoveImage(false);
+        setPickedPreview(URL.createObjectURL(file));
+    };
+
+    const handleRemoveImage = () => {
+        setImageFile(null);
+        setRemoveImage(true);
+        setPickedPreview(null);
+        if (fileInputRef.current) fileInputRef.current.value = "";
+    };
+
     // Form submit
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -301,32 +362,38 @@ export default function BatchForm({ id = null, initialData = null }) {
 
         setLoading(true);
         try {
-            const payload = {
-                academy_id: Number(academyId),
-                branch_id: Number(branchId),
-                program_id: Number(programId),
-                age_group_id: Number(ageGroupId),
-                batch_name: batchName.trim(),
-                batch_code: batchCode.trim(),
-                start_time: startTime.length === 5 ? `${startTime}:00` : startTime,
-                end_time: endTime.length === 5 ? `${endTime}:00` : endTime,
-                training_days: selectedDays.join(","),
-                max_players: Number(maxPlayers),
-                start_date: startDate || null,
-                end_date: endDate || null,
-                status: Number(status),
-                remarks: remarks.trim() || null,
-            };
+            const formData = new FormData();
+            formData.append("academy_id", String(Number(academyId)));
+            formData.append("branch_id", String(Number(branchId)));
+            formData.append("program_id", String(Number(programId)));
+            formData.append("age_group_id", String(Number(ageGroupId)));
+            formData.append("batch_name", batchName.trim());
+            formData.append("batch_code", batchCode.trim());
+            formData.append("start_time", startTime.length === 5 ? `${startTime}:00` : startTime);
+            formData.append("end_time", endTime.length === 5 ? `${endTime}:00` : endTime);
+            formData.append("training_days", selectedDays.join(","));
+            formData.append("max_players", String(Number(maxPlayers)));
+            formData.append("start_date", startDate || "");
+            formData.append("end_date", endDate || "");
+            formData.append("status", String(Number(status)));
+            formData.append("remarks", remarks.trim());
+
+            if (isEdit) {
+                formData.append("id", String(id));
+            }
+            if (imageFile) {
+                formData.append("branch_image", imageFile);
+            } else if (removeImage) {
+                formData.append("remove_branch_image", "1");
+                formData.append("branch_image", "");
+            }
 
             const url = isEdit ? `/api/batches/${id}` : "/api/batches";
             const method = isEdit ? "PUT" : "POST";
 
-            if (isEdit) payload.id = id;
-
             const res = await fetch(url, {
                 method,
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(payload),
+                body: formData,
             });
 
             const json = await res.json();
@@ -394,6 +461,62 @@ export default function BatchForm({ id = null, initialData = null }) {
                 )}
 
                 <form onSubmit={handleSubmit}>
+                    {/* Batch Image Upload */}
+                    <div className="mb-3">
+                        <label className="form-label fw-semibold" htmlFor="branch_image">Batch / Branch Image</label>
+                        <div className="d-flex align-items-center gap-3">
+                            <div
+                                className="d-flex align-items-center justify-content-center bg-light rounded-3 border overflow-hidden flex-shrink-0"
+                                style={{ width: 84, height: 84 }}
+                            >
+                                {imagePreview ? (
+                                    <img
+                                        src={imagePreview}
+                                        alt="Batch image preview"
+                                        className="w-100 h-100"
+                                        style={{ objectFit: "cover" }}
+                                    />
+                                ) : (
+                                    <ImageIcon size={28} className="text-muted" />
+                                )}
+                            </div>
+                            <div className="d-flex flex-column gap-2">
+                                <div className="d-flex gap-2">
+                                    <button
+                                        type="button"
+                                        className="btn btn-outline-secondary btn-sm"
+                                        onClick={() => fileInputRef.current?.click()}
+                                        disabled={loading}
+                                    >
+                                        <Upload size={14} className="me-1" /> {imagePreview ? "Change" : "Upload"} Image
+                                    </button>
+                                    {imagePreview && (
+                                        <button
+                                            type="button"
+                                            className="btn btn-outline-danger btn-sm"
+                                            onClick={handleRemoveImage}
+                                            disabled={loading}
+                                        >
+                                            <X size={14} className="me-1" /> Remove
+                                        </button>
+                                    )}
+                                </div>
+                                <small className="text-muted">JPG, PNG, WEBP or GIF. Max 2MB.</small>
+                                <FormError error={fieldErrors.branch_image} />
+                            </div>
+                            <input
+                                ref={fileInputRef}
+                                id="branch_image"
+                                name="branch_image"
+                                type="file"
+                                accept="image/jpeg,image/jpg,image/png,image/webp,image/gif"
+                                className="d-none"
+                                onChange={handleImagePick}
+                                disabled={loading}
+                            />
+                        </div>
+                    </div>
+
                     {/* Row 1: Academy & Branch */}
                     <div className="row g-3 mb-3">
                         <div className="col-md-6">

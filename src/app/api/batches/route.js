@@ -1,6 +1,15 @@
 import { NextResponse } from "next/server";
 import pool from "@/app/components/lib/db";
 import { getAuthenticatedUser, validateBranchBelongsToAcademy, validateProgramBelongsToAcademy } from "@/app/components/lib/tenant-isolation";
+import {
+    handleBatchPut,
+    normalizeBatchRow,
+    parseBatchRequest,
+    saveValidatedBatchImage,
+    validateBatchImageFile,
+} from "@/app/components/lib/batches";
+import { deleteUploadedFile } from "@/app/components/lib/upload-fs";
+import { normalizeUploadUrl } from "@/app/components/lib/upload-path";
 
 
 // GET: Fetch batches with filters
@@ -147,7 +156,7 @@ AND(
             success: true,
             message: "Batches fetched successfully",
             total: rows.length,
-            data: rows,
+            data: rows.map(normalizeBatchRow),
         });
     } catch (error) {
         console.error("GET batches error:", error);
@@ -179,22 +188,23 @@ export async function POST(request) {
     }
 
     let connection;
+    let savedImageUrl = null;
 
     try {
-        const body = await request.json();
+        const parsed = await parseBatchRequest(request);
         connection = await pool.getConnection();
 
         if (authUser.isAcademyAdmin) {
-            body.academy_id = authUser.academy_id;
-            if (body.branch_id) {
-                const isValid = await validateBranchBelongsToAcademy(connection, body.branch_id, authUser.academy_id);
+            parsed.academy_id = authUser.academy_id;
+            if (parsed.branch_id) {
+                const isValid = await validateBranchBelongsToAcademy(connection, parsed.branch_id, authUser.academy_id);
                 if (!isValid) {
                     return NextResponse.json({ success: false, message: "Branch does not belong to your academy" }, { status: 400 });
                 }
             }
         } else if (authUser.isBranchAdmin) {
-            body.academy_id = authUser.academy_id;
-            body.branch_id = authUser.branch_id;
+            parsed.academy_id = authUser.academy_id;
+            parsed.branch_id = authUser.branch_id;
         }
 
         const {
@@ -212,7 +222,9 @@ export async function POST(request) {
             end_date = null,
             status = 1,
             remarks = null,
-        } = body;
+            batchImageFile,
+            batchImageString,
+        } = parsed;
 
         const errors = {};
         if (!academy_id) errors.academy_id = "Please select an academy.";
@@ -303,7 +315,20 @@ export async function POST(request) {
             );
         }
 
-        connection = await pool.getConnection();
+        let validatedImage = null;
+        if (batchImageFile) {
+            validatedImage = await validateBatchImageFile(batchImageFile);
+            if (!validatedImage.ok) {
+                return NextResponse.json(
+                    {
+                        success: false,
+                        message: validatedImage.message,
+                        errors: { branch_image: validatedImage.message },
+                    },
+                    { status: 400 }
+                );
+            }
+        }
 
         // Validate academy, branch, program and age group
         const [validRecords] = await connection.query(
@@ -345,6 +370,14 @@ AND(p.branch_id IS NULL OR p.branch_id = br.id)
             );
         }
 
+        let branchImageValue = null;
+        if (validatedImage) {
+            savedImageUrl = await saveValidatedBatchImage(validatedImage);
+            branchImageValue = savedImageUrl;
+        } else if (batchImageString) {
+            branchImageValue = normalizeUploadUrl(batchImageString, "batches") || null;
+        }
+
         const [result] = await connection.query(
             `
                 INSERT INTO cst_batches(
@@ -354,6 +387,7 @@ AND(p.branch_id IS NULL OR p.branch_id = br.id)
                 age_group_id,
                 batch_name,
                 batch_code,
+                branch_image,
                 start_time,
                 end_time,
                 training_days,
@@ -363,7 +397,7 @@ AND(p.branch_id IS NULL OR p.branch_id = br.id)
                 status,
                 remarks
             )
-VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `,
             [
                 academy_id,
@@ -372,6 +406,7 @@ VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 age_group_id,
                 batch_name.trim(),
                 batch_code.trim(),
+                branchImageValue,
                 start_time,
                 end_time,
                 days.join(","),
@@ -379,7 +414,7 @@ VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 start_date || null,
                 end_date || null,
                 status,
-                remarks,
+                remarks ? remarks.trim() : null,
             ]
         );
 
@@ -395,11 +430,15 @@ VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     age_group_id,
                     batch_name: batch_name.trim(),
                     batch_code: batch_code.trim(),
+                    branch_image: branchImageValue ? normalizeUploadUrl(branchImageValue, "batches") : null,
                 },
             },
             { status: 201 }
         );
     } catch (error) {
+        if (savedImageUrl) {
+            await deleteUploadedFile(savedImageUrl, "batches");
+        }
         console.error("POST batches error:", error);
 
         if (error.code === "ER_DUP_ENTRY") {
@@ -429,311 +468,7 @@ VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 
 // PUT: Update an existing batch
 export async function PUT(request) {
-    const { user: authUser, errorResponse } = await getAuthenticatedUser(request);
-    if (errorResponse) return errorResponse;
-
-    if (authUser.isCoach || authUser.isPlayer || (!authUser.isSuperAdmin && !authUser.isAcademyAdmin && !authUser.isBranchAdmin)) {
-        return NextResponse.json(
-            { success: false, message: "Forbidden: You are not authorized to update batches" },
-            { status: 403 }
-        );
-    }
-
-    let connection;
-
-    try {
-        const body = await request.json();
-
-        let {
-            id,
-            academy_id,
-            branch_id,
-            program_id,
-            age_group_id,
-            batch_name,
-            batch_code,
-            start_time,
-            end_time,
-            training_days,
-            max_players,
-            start_date,
-            end_date,
-            status,
-            is_deleted,
-            remarks,
-        } = body;
-
-        if (!id) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    message: "Batch id is required",
-                },
-                { status: 400 }
-            );
-        }
-
-        connection = await pool.getConnection();
-
-        const [existingRows] = await connection.query(
-            "SELECT * FROM cst_batches WHERE id = ?",
-            [id]
-        );
-
-        if (existingRows.length === 0) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    message: "Batch not found",
-                },
-                { status: 404 }
-            );
-        }
-
-        const existing = existingRows[0];
-
-        // Tenant access check
-        if (!authUser.isSuperAdmin) {
-            if (existing.academy_id && Number(existing.academy_id) !== Number(authUser.academy_id)) {
-                return NextResponse.json(
-                    { success: false, message: "Access denied: Batch belongs to another academy" },
-                    { status: 403 }
-                );
-            }
-            if (authUser.isBranchAdmin && Number(existing.branch_id) !== Number(authUser.branch_id)) {
-                return NextResponse.json(
-                    { success: false, message: "Access denied: Batch belongs to another branch" },
-                    { status: 403 }
-                );
-            }
-
-            if (authUser.isAcademyAdmin) {
-                academy_id = authUser.academy_id;
-                if (branch_id) {
-                    const isValidBranch = await validateBranchBelongsToAcademy(connection, branch_id, authUser.academy_id);
-                    if (!isValidBranch) {
-                        return NextResponse.json({ success: false, message: "Branch does not belong to your academy" }, { status: 400 });
-                    }
-                }
-            } else if (authUser.isBranchAdmin) {
-                academy_id = authUser.academy_id;
-                branch_id = authUser.branch_id;
-            }
-        }
-
-        const updated = {
-            academy_id: academy_id ?? existing.academy_id,
-            branch_id: branch_id ?? existing.branch_id,
-            program_id: program_id ?? existing.program_id,
-            age_group_id: age_group_id ?? existing.age_group_id,
-            batch_name: batch_name ?? existing.batch_name,
-            batch_code: batch_code ?? existing.batch_code,
-            start_time: start_time ?? existing.start_time,
-            end_time: end_time ?? existing.end_time,
-            training_days: training_days ?? existing.training_days,
-            max_players: max_players ?? existing.max_players,
-            start_date:
-                start_date === undefined
-                    ? existing.start_date
-                    : start_date || null,
-            end_date:
-                end_date === undefined
-                    ? existing.end_date
-                    : end_date || null,
-            status: status ?? existing.status,
-            is_deleted: is_deleted ?? existing.is_deleted,
-            remarks: remarks === undefined ? existing.remarks : remarks,
-        };
-
-        const updateErrors = {};
-        if (!updated.batch_name?.trim()) updateErrors.batch_name = "Please enter a batch name.";
-        if (!updated.batch_code?.trim()) updateErrors.batch_code = "Please enter a batch code.";
-        if (!updated.start_time) updateErrors.start_time = "Start time is required.";
-        if (!updated.end_time) updateErrors.end_time = "End time is required.";
-
-        if (Object.keys(updateErrors).length > 0) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    message: "Batch name, code and timing are required",
-                    errors: updateErrors,
-                },
-                { status: 400 }
-            );
-        }
-
-        if (updated.start_time >= updated.end_time) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    message: "end_time must be later than start_time",
-                    errors: { end_time: "End time must be after start time." },
-                },
-                { status: 400 }
-            );
-        }
-
-        if (
-            !Number.isInteger(Number(updated.max_players)) ||
-            Number(updated.max_players) < 1
-        ) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    message: "max_players must be a positive integer",
-                    errors: { max_players: "Max players must be at least 1." },
-                },
-                { status: 400 }
-            );
-        }
-
-        if (
-            updated.start_date &&
-            updated.end_date &&
-            updated.end_date < updated.start_date
-        ) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    message: "end_date cannot be before start_date",
-                    errors: { end_date: "End date cannot be earlier than start date." },
-                },
-                { status: 400 }
-            );
-        }
-
-        const validDays = [
-            "Monday",
-            "Tuesday",
-            "Wednesday",
-            "Thursday",
-            "Friday",
-            "Saturday",
-            "Sunday",
-        ];
-
-        const days = Array.isArray(updated.training_days)
-            ? updated.training_days
-            : String(updated.training_days).split(",");
-
-        if (
-            days.length === 0 ||
-            days.some((day) => !validDays.includes(day))
-        ) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    message: "Invalid training_days value",
-                },
-                { status: 400 }
-            );
-        }
-
-        const [validRecords] = await connection.query(
-            `
-                SELECT br.id
-                FROM cst_branch br
-                INNER JOIN cst_programs p
-                    ON p.id = ?
-    AND p.academy_id = br.academy_id
-AND(p.branch_id IS NULL OR p.branch_id = br.id)
-                   AND p.is_deleted = 0
-                   AND p.status = 1
-                INNER JOIN cst_age_groups ag
-                    ON ag.id = ?
-    WHERE br.id = ?
-        AND br.academy_id = ?
-            `,
-            [
-                updated.program_id,
-                updated.age_group_id,
-                updated.branch_id,
-                updated.academy_id,
-            ]
-        );
-
-        if (validRecords.length === 0) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    message:
-                        "Invalid academy, branch, program or age group combination",
-                },
-                { status: 400 }
-            );
-        }
-
-        const [result] = await connection.query(
-            `
-                UPDATE cst_batches
-SET
-academy_id = ?,
-    branch_id = ?,
-    program_id = ?,
-    age_group_id = ?,
-    batch_name = ?,
-    batch_code = ?,
-    start_time = ?,
-    end_time = ?,
-    training_days = ?,
-    max_players = ?,
-    start_date = ?,
-    end_date = ?,
-    status = ?,
-    is_deleted = ?,
-    remarks = ?
-        WHERE id = ?
-            `,
-            [
-                updated.academy_id,
-                updated.branch_id,
-                updated.program_id,
-                updated.age_group_id,
-                updated.batch_name.trim(),
-                updated.batch_code.trim(),
-                updated.start_time,
-                updated.end_time,
-                days.join(","),
-                Number(updated.max_players),
-                updated.start_date,
-                updated.end_date,
-                updated.status,
-                updated.is_deleted,
-                updated.remarks,
-                id,
-            ]
-        );
-
-        return NextResponse.json({
-            success: true,
-            message: "Batch updated successfully",
-            affectedRows: result.affectedRows,
-        });
-    } catch (error) {
-        console.error("PUT batches error:", error);
-
-        if (error.code === "ER_DUP_ENTRY") {
-            return NextResponse.json(
-                {
-                    success: false,
-                    message:
-                        "This batch code already exists in the selected branch",
-                },
-                { status: 409 }
-            );
-        }
-
-        return NextResponse.json(
-            {
-                success: false,
-                message: "Failed to update batch",
-                error: error.message,
-            },
-            { status: 500 }
-        );
-    } finally {
-        if (connection) connection.release();
-    }
+    return handleBatchPut(request);
 }
 
 

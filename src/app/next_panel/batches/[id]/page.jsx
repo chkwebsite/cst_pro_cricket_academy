@@ -19,6 +19,7 @@ import {
     Shield,
     Phone,
     Mail,
+    Image as ImageIcon,
 } from "lucide-react";
 
 export default function BatchDetailPage() {
@@ -141,6 +142,21 @@ export default function BatchDetailPage() {
                     <Link href="/next_panel/batches" className="btn btn-outline-secondary btn-sm d-flex align-items-center gap-1">
                         <ArrowLeft size={14} /> Batches
                     </Link>
+                    <div
+                        className="d-flex align-items-center justify-content-center bg-light rounded-3 border overflow-hidden flex-shrink-0"
+                        style={{ width: 56, height: 56 }}
+                    >
+                        {batch.branch_image ? (
+                            <img
+                                src={batch.branch_image}
+                                alt={batch.batch_name}
+                                className="w-100 h-100"
+                                style={{ objectFit: "cover" }}
+                            />
+                        ) : (
+                            <ImageIcon size={22} className="text-muted" />
+                        )}
+                    </div>
                     <div>
                         <div className="d-flex align-items-center gap-2">
                             <h4 className="mb-0 fw-bold">{batch.batch_name}</h4>

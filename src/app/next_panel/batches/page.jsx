@@ -18,6 +18,7 @@ import {
     XCircle,
     AlertCircle,
     Filter,
+    Image as ImageIcon,
 } from "lucide-react";
 import { useUser } from "../components/UserContext";
 import BatchNavigationTabs from "../components/BatchNavigationTabs";
@@ -432,23 +433,42 @@ export default function BatchesPage() {
                                                     </div>
                                                 </td>
                                                 <td>
-                                                    <div className="fw-bold text-dark">
-                                                        <Link
-                                                            href={`/next_panel/batches/${batch.id}`}
-                                                            className="text-dark text-decoration-none hover-primary"
+                                                    <div className="d-flex align-items-center gap-2">
+                                                        <div
+                                                            className="d-flex align-items-center justify-content-center bg-light rounded-3 border overflow-hidden flex-shrink-0"
+                                                            style={{ width: 40, height: 40 }}
                                                         >
-                                                            {batch.batch_name}
-                                                        </Link>
-                                                    </div>
-                                                    <div className="mt-1 d-flex align-items-center gap-1">
-                                                        <span className="badge bg-secondary-subtle text-secondary font-monospace" style={{ fontSize: "var(--fs-xs)" }}>
-                                                            {batch.batch_code}
-                                                        </span>
-                                                        {batch.remarks && (
-                                                            <span className="text-muted small text-truncate d-inline-block" style={{ maxWidth: "180px", fontSize: "var(--fs-xs)" }}>
-                                                                • {batch.remarks}
-                                                            </span>
-                                                        )}
+                                                            {batch.branch_image ? (
+                                                                <img
+                                                                    src={batch.branch_image}
+                                                                    alt={batch.batch_name}
+                                                                    className="w-100 h-100"
+                                                                    style={{ objectFit: "cover" }}
+                                                                />
+                                                            ) : (
+                                                                <ImageIcon size={16} className="text-muted" />
+                                                            )}
+                                                        </div>
+                                                        <div>
+                                                            <div className="fw-bold text-dark">
+                                                                <Link
+                                                                    href={`/next_panel/batches/${batch.id}`}
+                                                                    className="text-dark text-decoration-none hover-primary"
+                                                                >
+                                                                    {batch.batch_name}
+                                                                </Link>
+                                                            </div>
+                                                            <div className="mt-1 d-flex align-items-center gap-1">
+                                                                <span className="badge bg-secondary-subtle text-secondary font-monospace" style={{ fontSize: "var(--fs-xs)" }}>
+                                                                    {batch.batch_code}
+                                                                </span>
+                                                                {batch.remarks && (
+                                                                    <span className="text-muted small text-truncate d-inline-block" style={{ maxWidth: "180px", fontSize: "var(--fs-xs)" }}>
+                                                                        • {batch.remarks}
+                                                                    </span>
+                                                                )}
+                                                            </div>
+                                                        </div>
                                                     </div>
                                                 </td>
 

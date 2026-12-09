@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import pool from "@/app/components/lib/db";
 import { getAuthenticatedUser } from "@/app/components/lib/tenant-isolation";
+import { handleBatchPut, normalizeBatchRow } from "@/app/components/lib/batches";
 
 // GET: Single batch by id with coaches and players count
 export async function GET(request, context) {
@@ -80,7 +81,7 @@ export async function GET(request, context) {
             }
         }
 
-        const batch = rows[0];
+        const batch = normalizeBatchRow(rows[0]);
 
         // Fetch active assigned coaches
         const [coaches] = await connection.query(
@@ -157,21 +158,11 @@ export async function GET(request, context) {
     }
 }
 
-// PUT: Forward to root PUT with id injected
+// PUT: Forward to shared batch PUT handler with route id
 export async function PUT(request, context) {
     const params = await context?.params;
     const id = params?.id;
-    const body = await request.json();
-    body.id = id;
-
-    // Use root handler
-    const { PUT: rootPut } = await import("../route.js");
-    const fakeRequest = new Request(request.url, {
-        method: "PUT",
-        headers: request.headers,
-        body: JSON.stringify(body),
-    });
-    return rootPut(fakeRequest);
+    return handleBatchPut(request, id);
 }
 
 // DELETE: Forward to root DELETE with id
