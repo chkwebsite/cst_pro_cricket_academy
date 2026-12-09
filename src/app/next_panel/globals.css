@@ -1021,43 +1021,81 @@ a.btn:hover > svg:first-child:not(:only-child), .btn:hover > svg:last-child:not(
   table.table > tbody > tr > th,
   table.table > tfoot > tr > td,
   table.table > tfoot > tr > th {
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(98px, 38%) minmax(0, 1fr);
+    column-gap: 0.75rem;
+    row-gap: 0.15rem;
     align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
     width: 100% !important;
     min-width: 0 !important;
-    padding: 0.48rem 0 !important;
+    padding: 0.55rem 0 !important;
     border: 0 !important;
-    border-bottom: 1px solid rgba(6, 47, 56, 0.07) !important;
+    border-bottom: 1px solid rgba(6, 47, 56, 0.08) !important;
     text-align: right !important;
+    font-weight: 700;
+    color: var(--text-main);
     background: transparent !important;
     white-space: normal !important;
   }
 
+  table.table > tbody > tr > td > *,
+  table.table > tbody > tr > th > *,
+  table.table > tfoot > tr > td > *,
+  table.table > tfoot > tr > th > * {
+    grid-column: 2;
+    justify-self: end;
+    min-width: 0;
+    max-width: 100%;
+    text-align: right;
+  }
+
+  table.table > tbody > tr > td > *:not(.btn):not(.btn-group):not(.badge),
+  table.table > tbody > tr > th > *:not(.btn):not(.btn-group):not(.badge),
+  table.table > tfoot > tr > td > *:not(.btn):not(.btn-group):not(.badge),
+  table.table > tfoot > tr > th > *:not(.btn):not(.btn-group):not(.badge) {
+    font-weight: 700;
+    color: var(--text-main);
+  }
+
   table.table > tbody > tr > :first-child,
   table.table > tfoot > tr > :first-child {
-    padding-top: 0.1rem !important;
+    padding-top: 0.15rem !important;
   }
 
   table.table > tbody > tr > :last-child,
   table.table > tfoot > tr > :last-child {
     border-bottom: 0 !important;
-    padding-bottom: 0.1rem !important;
+    padding-bottom: 0.15rem !important;
   }
 
   table.table > tbody > tr > [data-label]:not([data-label=""])::before,
   table.table > tfoot > tr > [data-label]:not([data-label=""])::before {
     content: attr(data-label);
+    grid-column: 1;
+    grid-row: 1 / span 20;
+    align-self: center;
     font-size: 0.7rem;
-    font-weight: 700;
+    font-weight: 600;
     text-transform: uppercase;
-    letter-spacing: 0.05em;
+    letter-spacing: 0.04em;
+    line-height: 1.3;
     color: var(--text-muted);
     text-align: left;
-    flex: 0 0 auto;
-    max-width: 44%;
     white-space: normal;
+  }
+
+  table.table > tbody > tr > :not([data-label]),
+  table.table > tbody > tr > [data-label=""],
+  table.table > tfoot > tr > :not([data-label]),
+  table.table > tfoot > tr > [data-label=""] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  table.table > tbody > tr > :not([data-label]) > *,
+  table.table > tbody > tr > [data-label=""] > *,
+  table.table > tfoot > tr > :not([data-label]) > *,
+  table.table > tfoot > tr > [data-label=""] > * {
+    grid-column: 1;
   }
 
   table.table > tbody > tr > [data-card-full="1"],
@@ -1068,14 +1106,15 @@ a.btn:hover > svg:first-child:not(:only-child), .btn:hover > svg:last-child:not(
     padding: 0.6rem 0.25rem !important;
   }
 
-  table.table > tbody > tr > [data-card-actions="1"] {
-    flex-wrap: wrap;
+  table.table > tbody > tr > [data-card-full="1"] > *,
+  table.table > tfoot > tr > [data-card-full="1"] > * {
+    text-align: center !important;
   }
 
   table.table > tbody > tr > td > .d-flex,
   table.table > tbody > tr > td > .d-inline-flex {
     justify-content: flex-end;
-    flex-wrap: wrap;
+    align-items: center;
   }
 }
 
