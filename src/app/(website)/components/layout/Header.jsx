@@ -243,7 +243,7 @@ export default function Header({
               className="logo__img"
               width={180}
               height={46}
-              priority="true"
+              fetchPriority="high"
             />
           </Link>
 

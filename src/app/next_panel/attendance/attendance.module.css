@@ -1,6 +1,6 @@
 .container {
-    padding: 1.5rem;
-    background-color: #f8fafc;
+    padding: 0 var(--panel-page-gutter, clamp(14px, 1.5vw, 24px));
+    background-color: transparent;
     min-height: calc(100vh - 70px);
 }
 
@@ -9,7 +9,7 @@
     border-radius: 12px;
     border: 1px solid #e2e8f0;
     padding: 1.25rem 1.5rem;
-    margin-bottom: 1.5rem;
+    margin-bottom: 1rem;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
 }
 
@@ -18,7 +18,7 @@
     border-radius: 12px;
     border: 1px solid #e2e8f0;
     padding: 1.25rem 1.5rem;
-    margin-bottom: 1.5rem;
+    margin-bottom: 1rem;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
 }
 
@@ -31,7 +31,7 @@
     background: #ffffff;
     border-radius: 10px;
     border: 1px solid #e2e8f0;
-    margin-bottom: 1.5rem;
+    margin-bottom: 1rem;
     font-size: 0.82rem;
 }
 
@@ -301,7 +301,7 @@
 
 @media (max-width: 767.98px) {
     .container {
-        padding: 0.75rem;
+        padding: 0 8px;
     }
 
     .headerCard,
@@ -335,9 +335,9 @@
 .tableWrapper,
 .kpiCard {
     background: #ffffff;
-    border: 1px solid rgba(6, 47, 56, 0.09);
+    border: 1px solid rgba(7, 30, 38, 0.09);
     border-radius: 16px;
-    box-shadow: 0 1px 2px rgba(6, 47, 56, 0.04), 0 2px 8px rgba(6, 47, 56, 0.045);
+    box-shadow: 0 1px 2px rgba(7, 30, 38, 0.04), 0 2px 8px rgba(7, 30, 38, 0.045);
 }
 
 .headerCard { position: relative; overflow: hidden; }
@@ -346,10 +346,10 @@
     position: absolute;
     inset: 0 auto 0 0;
     width: 4px;
-    background: linear-gradient(180deg, #00bcd4, #062f38);
+    background: linear-gradient(180deg, #00A88F, #071E26);
 }
-.titleArea h1 { color: #062f38; letter-spacing: -0.02em; }
-.titleArea h1 svg { color: #00bcd4; }
+.titleArea h1 { color: #071E26; letter-spacing: -0.02em; }
+.titleArea h1 svg { color: #00A88F; }
 .subtitle { color: #64748b; }
 
 .kpiCard {
@@ -360,20 +360,20 @@
 .kpiCard:nth-child(3) { animation-delay: 120ms; }
 .kpiCard:nth-child(4) { animation-delay: 180ms; }
 .kpiCard:nth-child(n+5) { animation-delay: 220ms; }
-.kpiCard:hover { transform: translateY(-3px); box-shadow: 0 2px 4px rgba(6, 47, 56, 0.04), 0 10px 28px rgba(6, 47, 56, 0.1); border-color: rgba(0, 188, 212, 0.4); }
-.kpiValue { color: #062f38; letter-spacing: -0.02em; }
+.kpiCard:hover { transform: translateY(-3px); box-shadow: 0 2px 4px rgba(7, 30, 38, 0.04), 0 10px 28px rgba(7, 30, 38, 0.1); border-color: rgba(0, 168, 143, 0.4); }
+.kpiValue { color: #071E26; letter-spacing: -0.02em; }
 
-.table th, .matrixTable thead th { background: #f3f8f9; color: #062f38; }
-.table tr:hover td { background-color: rgba(0, 188, 212, 0.055); }
+.table th, .matrixTable thead th { background: #f3f8f7; color: #071E26; }
+.table tr:hover td { background-color: rgba(0, 168, 143, 0.055); }
 
 @keyframes pageIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
 
 @media (max-width: 991.98px) {
-    .container { padding: 1rem; }
+    .container { padding: 0 8px; }
     .kpiGrid { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
 }
 @media (max-width: 575.98px) {
-    .container { padding: 0.5rem; }
+    .container { padding: 0 8px; }
     .kpiGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.65rem; }
     .kpiCard { padding: 0.8rem; gap: 0.65rem; }
     .kpiIcon { width: 36px; height: 36px; }

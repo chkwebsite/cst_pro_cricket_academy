@@ -5,8 +5,11 @@
 }
 
 .storeContainer {
-    width: min(100% - 32px, 1320px);
+    width: 100%;
+    max-width: var(--container, 1280px);
     margin: 0 auto;
+    padding-left: max(var(--gutter, clamp(16px, 3vw, 28px)), env(safe-area-inset-left, 0px));
+    padding-right: max(var(--gutter, clamp(16px, 3vw, 28px)), env(safe-area-inset-right, 0px));
 }
 
 /* Hero Banner */
@@ -334,9 +337,9 @@
     height: 44px;
     padding: 0 38px 0 42px;
     border-radius: 12px;
-    border: 1px solid #dce6e9;
-    background: #f7fafb;
-    color: #062f38;
+    border: 1px solid #d5dee0;
+    background: #ffffff;
+    color: #071E26;
     font-size: 0.9rem;
     outline: none;
     transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
@@ -344,8 +347,8 @@
 
 .searchInput:focus {
     background: #ffffff;
-    border-color: #0a4a55;
-    box-shadow: 0 0 0 3px rgba(10, 74, 85, 0.1);
+    border-color: #00A88F;
+    box-shadow: 0 0 0 3px rgba(0, 168, 143, 0.16);
 }
 
 .searchClearBtn {
@@ -419,13 +422,13 @@
 }
 
 .sortSelect {
-    height: 38px;
-    padding: 0 32px 0 12px;
-    border-radius: 10px;
-    border: 1px solid #d7e2e5;
-    background-color: #f8fbfc;
-    color: #062f38;
-    font-size: 0.84rem;
+    height: 44px;
+    padding: 0 34px 0 12px;
+    border-radius: 12px;
+    border: 1px solid #d5dee0;
+    background-color: #ffffff;
+    color: #071E26;
+    font-size: 0.86rem;
     font-weight: 600;
     outline: none;
     cursor: pointer;

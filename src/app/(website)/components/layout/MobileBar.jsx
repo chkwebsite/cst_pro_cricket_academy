@@ -2,7 +2,7 @@ import Link from "next/link";
 
 export default function MobileBar({
   phone = "+91 8285831503",
-  trialLink = "/contact",
+  trialLink = "/book-free-trial",
   trialText = "Book Free Trial",
 }) {
   return (

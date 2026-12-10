@@ -77,9 +77,9 @@ export default function AcademiesPage() {
 
     return (
         <div className="container-fluid">
-            <div className="row g-4">
+            <div className="row g-3">
                 <div className="col-12">
-                    <div className="bg-white rounded-4 shadow-sm p-4 mb-4">
+                    <div className="bg-white rounded-4 shadow-sm p-4">
                         <div className="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3">
                             <div>
                                 <div className="d-flex align-items-center gap-2 mb-2">
@@ -100,9 +100,9 @@ export default function AcademiesPage() {
 
                 <div className="col-12">
                     <div className="bg-white rounded-4 shadow-sm p-3">
-                        <div className="d-flex flex-column flex-md-row gap-2 mb-3">
-                            <form className="flex-grow-1" onSubmit={handleSearch}>
-                                <div className="input-group" style={{ maxWidth: 560 }}>
+                        <div className="d-flex flex-column flex-md-row align-items-stretch align-items-md-center justify-content-between gap-2 mb-3">
+                            <form className="flex-grow-1" style={{ maxWidth: 520 }} onSubmit={handleSearch}>
+                                <div className="input-group">
                                     <span className="input-group-text bg-white">
                                         <Search size={16} className="text-muted" />
                                     </span>
@@ -125,8 +125,8 @@ export default function AcademiesPage() {
                             <select
                                 value={status}
                                 onChange={(e) => setStatus(e.target.value)}
-                                className="form-select"
-                                style={{ maxWidth: 200 }}
+                                className="form-select flex-shrink-0"
+                                style={{ width: "100%", maxWidth: 200 }}
                             >
                                 <option value="">All Statuses</option>
                                 <option value="1">Active</option>
@@ -146,8 +146,8 @@ export default function AcademiesPage() {
                                 <table className="table align-middle mb-0">
                                     <thead className="table-light">
                                         <tr>
-                                            <th scope="col" style={{ width: "50px" }}>#</th>
-                                            <th scope="col" style={{ width: "120px" }}>Actions</th>
+                                            <th scope="col" style={{ width: "44px" }}>#</th>
+                                            <th scope="col" style={{ width: "1%" }} className="text-nowrap">Actions</th>
                                             <th scope="col">Academy</th>
                                             <th scope="col">Code</th>
                                             <th scope="col">Contact</th>

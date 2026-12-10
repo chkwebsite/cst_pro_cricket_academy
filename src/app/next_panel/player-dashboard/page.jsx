@@ -286,7 +286,7 @@ export default function PlayerDashboardPage() {
                 <div
                     className="p-4 p-md-5 text-white position-relative"
                     style={{
-                        background: "linear-gradient(135deg, #062f38 0%, #0a4a55 60%, #00bcd4 100%)",
+                        background: "linear-gradient(135deg, #071E26 0%, #063D43 58%, #00A88F 100%)",
                     }}
                 >
                     <div className="row align-items-center g-4 position-relative" style={{ zIndex: 1 }}>

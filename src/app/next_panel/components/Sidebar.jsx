@@ -191,6 +191,7 @@ function MenuNode({ menu, siblingMenus, pathname, openMenus, setOpenMenus, close
                     className={`${styles.menuButton} ${isActive ? styles.active : ""}`}
                     onClick={toggleMenu}
                     aria-expanded={isOpen}
+                    title={menu.menu_title || menu.menu_name}
                 >
                     <span className={styles.menuLabel}>
                         <MenuIcon name={menu.menu_icon} />
@@ -202,6 +203,7 @@ function MenuNode({ menu, siblingMenus, pathname, openMenus, setOpenMenus, close
                 <Link
                     href={isRestrictedForPlayer ? "#" : menuPath}
                     className={`${styles.menuButton} ${isActive ? styles.active : ""}`}
+                    title={menu.menu_title || menu.menu_name}
                     onClick={(e) => {
                         if (isRestrictedForPlayer) {
                             e.preventDefault();
@@ -1011,10 +1013,10 @@ export default function Sidebar({ children }) {
                             className={styles.statusDot}
                             style={{
                                 backgroundColor: user?.is_grace_period
-                                    ? "#ffc107"
+                                    ? "#f59e0b"
                                     : user?.is_read_only
-                                    ? "#dc3545"
-                                    : "#198754",
+                                    ? "#E51E3A"
+                                    : "#00A88F",
                             }}
                         />
                         <span>

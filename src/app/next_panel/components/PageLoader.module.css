@@ -1,6 +1,6 @@
 /* ==========================================================
    Page Loader & Top Progress Bar Styles
-   Theme: Navy (#062f38) | Cyan (#00bcd4) | Red (#d7263d) | Teal (#009688)
+   Theme: Navy (#071E26) | Cyan (#00A88F) | Red (#E51E3A) | Teal (#00A88F)
    ========================================================== */
 
 /* Top glowing progress bar across the screen */
@@ -27,14 +27,14 @@
     height: 100%;
     background: linear-gradient(
         90deg,
-        #062f38 0%,
-        #00bcd4 35%,
-        #009688 65%,
-        #d7263d 100%
+        #071E26 0%,
+        #00A88F 35%,
+        #00A88F 65%,
+        #E51E3A 100%
     );
     background-size: 200% 100%;
     animation: progressBarSlide 1.2s linear infinite;
-    box-shadow: 0 0 10px rgba(0, 188, 212, 0.65);
+    box-shadow: 0 0 10px rgba(0, 168, 143, 0.65);
 }
 
 @keyframes progressBarSlide {
@@ -82,9 +82,9 @@
     justify-content: center;
     padding: 34px 44px;
     background: #ffffff;
-    border: 1px solid rgba(6, 47, 56, 0.08);
+    border: 1px solid rgba(7, 30, 38, 0.08);
     border-radius: 16px;
-    box-shadow: 0 16px 40px rgba(6, 47, 56, 0.09);
+    box-shadow: 0 16px 40px rgba(7, 30, 38, 0.09);
     text-align: center;
     max-width: 420px;
     width: 100%;
@@ -103,9 +103,9 @@
 .spinnerOuter {
     position: absolute;
     inset: 0;
-    border: 3.5px solid rgba(6, 47, 56, 0.12);
-    border-top-color: #00bcd4;
-    border-right-color: #062f38;
+    border: 3.5px solid rgba(7, 30, 38, 0.12);
+    border-top-color: #00A88F;
+    border-right-color: #071E26;
     border-radius: 50%;
     animation: spinClockwise 0.85s linear infinite;
 }
@@ -116,9 +116,9 @@
     left: 9px;
     width: 40px;
     height: 40px;
-    border: 2.5px solid rgba(0, 188, 212, 0.16);
-    border-bottom-color: #009688;
-    border-left-color: #d7263d;
+    border: 2.5px solid rgba(0, 168, 143, 0.16);
+    border-bottom-color: #00A88F;
+    border-left-color: #E51E3A;
     border-radius: 50%;
     animation: spinCounterClockwise 0.7s linear infinite;
 }
@@ -131,8 +131,8 @@
     width: 11px;
     height: 11px;
     border-radius: 50%;
-    background: #d7263d;
-    box-shadow: 0 0 10px rgba(215, 38, 61, 0.65);
+    background: #E51E3A;
+    box-shadow: 0 0 10px rgba(229, 30, 58, 0.65);
     animation: corePulse 1.2s ease-in-out infinite;
 }
 
@@ -142,7 +142,7 @@
     font-size: 1.15rem;
     font-weight: 700;
     letter-spacing: 0.04em;
-    color: #062f38;
+    color: #071E26;
     margin: 0 0 6px;
     text-transform: uppercase;
     display: inline-flex;

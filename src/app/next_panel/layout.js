@@ -52,10 +52,10 @@ export default async function RootLayout({ children }) {
         <GoogleTagManager />
         <BootstrapJs />
         <UserProvider initialSession={session}>
-          <ResponsiveTableEnhancer />
           <Sidebar>
             <WorkspaceRouteTabs>{children}</WorkspaceRouteTabs>
           </Sidebar>
+          <ResponsiveTableEnhancer />
         </UserProvider>
       </body>
     </html>

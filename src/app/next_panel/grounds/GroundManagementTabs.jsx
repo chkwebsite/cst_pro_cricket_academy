@@ -54,7 +54,7 @@ export default function GroundManagementTabs() {
 
     return (
         <>
-        <section className="container-fluid mb-4">
+        <section className="container-fluid mb-3">
             <div className={`border rounded-4 bg-white overflow-hidden ${styles.workspace}`}>
                 <header className={`d-flex flex-wrap justify-content-between align-items-center gap-3 px-3 px-lg-4 py-3 py-lg-4 border-bottom ${styles.header}`}>
                     <div>

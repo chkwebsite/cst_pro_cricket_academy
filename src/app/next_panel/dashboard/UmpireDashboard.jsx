@@ -74,12 +74,12 @@ export default function UmpireDashboard({ user }) {
     const formatPrice = (val) => `₹${Number(val || 0).toLocaleString("en-IN")}`;
 
     return (
-        <div className="container-fluid px-0 py-2">
+        <div className="container-fluid">
             {/* Hero Welcome Banner */}
             <div
-                className="card border-0 text-white mb-4 shadow-sm overflow-hidden"
+                className="card border-0 text-white mb-3 shadow-sm overflow-hidden"
                 style={{
-                    background: "linear-gradient(135deg, #0b2545 0%, #134074 60%, #0077b6 100%)",
+                    background: "linear-gradient(135deg, #071E26 0%, #063D43 58%, #00A88F 100%)",
                     borderRadius: "16px",
                 }}
             >

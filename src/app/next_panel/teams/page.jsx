@@ -139,7 +139,7 @@ export default function TeamsPage({
             <div className="row g-3">
                 {/* Header */}
                 <div className="col-sm-12">
-                    <div className="bg-white rounded-4 shadow-sm p-4 mb-4">
+                    <div className="bg-white rounded-4 shadow-sm p-4">
                         <div className="d-flex justify-content-between align-items-center gap-3">
                             <div>
                                 {!embeddedInMatchManagement && (
@@ -175,25 +175,30 @@ export default function TeamsPage({
                         {/* Filters */}
                         <div className="col-sm-12">
                             <div className="d-flex flex-wrap align-items-end gap-2 p-3 bg-white border rounded-4 shadow-sm">
-                                <div className="input-group" style={{ maxWidth: "240px" }}>
-                                    <span className="input-group-text bg-white"><Search size={18} /></span>
+                                <div className="flex-grow-1" style={{ minWidth: "190px", maxWidth: "260px" }}>
+                                    <label className="form-label small fw-semibold text-muted mb-1">Team Name</label>
+                                    <div className="input-group">
+                                        <span className="input-group-text bg-white"><Search size={16} /></span>
+                                        <input
+                                            type="text"
+                                            className="form-control"
+                                            placeholder="Team name"
+                                            value={teamName}
+                                            onChange={(e) => setTeamName(e.target.value)}
+                                        />
+                                    </div>
+                                </div>
+
+                                <div style={{ minWidth: "120px", maxWidth: "150px" }}>
+                                    <label className="form-label small fw-semibold text-muted mb-1">Code</label>
                                     <input
                                         type="text"
                                         className="form-control"
-                                        placeholder="Team name"
-                                        value={teamName}
-                                        onChange={(e) => setTeamName(e.target.value)}
+                                        placeholder="Code"
+                                        value={teamCode}
+                                        onChange={(e) => setTeamCode(e.target.value)}
                                     />
                                 </div>
-
-                                <input
-                                    type="text"
-                                    className="form-control"
-                                    placeholder="Code"
-                                    style={{ maxWidth: "130px" }}
-                                    value={teamCode}
-                                    onChange={(e) => setTeamCode(e.target.value)}
-                                />
 
                                 <OrganizationScopeFilters
                                     me={me}
@@ -205,54 +210,63 @@ export default function TeamsPage({
                                     onBranchChange={setBranchId}
                                 />
 
-                                <select
-                                    className="form-select"
-                                    value={teamType}
-                                    onChange={(e) => setTeamType(e.target.value)}
-                                    style={{ maxWidth: "160px" }}
-                                >
-                                    <option value="">Choose Type</option>
-                                    {TEAM_TYPES.map((t) => (
-                                        <option key={t} value={t}>{t}</option>
-                                    ))}
-                                </select>
+                                <div style={{ minWidth: "150px", maxWidth: "180px" }}>
+                                    <label className="form-label small fw-semibold text-muted mb-1">Type</label>
+                                    <select
+                                        className="form-select"
+                                        value={teamType}
+                                        onChange={(e) => setTeamType(e.target.value)}
+                                    >
+                                        <option value="">Choose Type</option>
+                                        {TEAM_TYPES.map((t) => (
+                                            <option key={t} value={t}>{t}</option>
+                                        ))}
+                                    </select>
+                                </div>
 
-                                <input
-                                    type="text"
-                                    className="form-control"
-                                    placeholder="Category"
-                                    style={{ maxWidth: "140px" }}
-                                    value={category}
-                                    onChange={(e) => setCategory(e.target.value)}
-                                />
+                                <div style={{ minWidth: "130px", maxWidth: "160px" }}>
+                                    <label className="form-label small fw-semibold text-muted mb-1">Category</label>
+                                    <input
+                                        type="text"
+                                        className="form-control"
+                                        placeholder="Category"
+                                        value={category}
+                                        onChange={(e) => setCategory(e.target.value)}
+                                    />
+                                </div>
 
-                                <input
-                                    type="text"
-                                    className="form-control"
-                                    placeholder="Age group"
-                                    style={{ maxWidth: "130px" }}
-                                    value={ageGroup}
-                                    onChange={(e) => setAgeGroup(e.target.value)}
-                                />
+                                <div style={{ minWidth: "125px", maxWidth: "150px" }}>
+                                    <label className="form-label small fw-semibold text-muted mb-1">Age Group</label>
+                                    <input
+                                        type="text"
+                                        className="form-control"
+                                        placeholder="Age group"
+                                        value={ageGroup}
+                                        onChange={(e) => setAgeGroup(e.target.value)}
+                                    />
+                                </div>
 
-                                <select
-                                    className="form-select"
-                                    value={status}
-                                    onChange={(e) => setStatus(e.target.value)}
-                                    style={{ maxWidth: "160px" }}
-                                >
-                                    <option value="">Choose Status</option>
-                                    <option value="1">Active</option>
-                                    <option value="0">Inactive</option>
-                                </select>
+                                <div style={{ minWidth: "150px", maxWidth: "180px" }}>
+                                    <label className="form-label small fw-semibold text-muted mb-1">Status</label>
+                                    <select
+                                        className="form-select"
+                                        value={status}
+                                        onChange={(e) => setStatus(e.target.value)}
+                                    >
+                                        <option value="">Choose Status</option>
+                                        <option value="1">Active</option>
+                                        <option value="0">Inactive</option>
+                                    </select>
+                                </div>
 
                                 <button
                                     type="button"
-                                    className="btn btn-outline-danger"
+                                    className="btn btn-outline-danger flex-shrink-0"
                                     onClick={handleClear}
                                     aria-label="Clear filters"
+                                    title="Clear filters"
                                 >
-                                    <SearchSlash />
+                                    <SearchSlash size={18} />
                                 </button>
                             </div>
                         </div>

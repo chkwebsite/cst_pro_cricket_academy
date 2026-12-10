@@ -7,12 +7,15 @@
   background-color: #F7F6F2;
   min-height: 100vh;
   min-height: 100dvh;
-  padding: 50px 20px 80px;
+  padding: 50px 0 80px;
 }
 
 .container {
-  max-width: 1380px;
+  width: 100%;
+  max-width: var(--container, 1280px);
   margin: 0 auto;
+  padding-left: max(var(--gutter, clamp(16px, 3vw, 28px)), env(safe-area-inset-left, 0px));
+  padding-right: max(var(--gutter, clamp(16px, 3vw, 28px)), env(safe-area-inset-right, 0px));
 }
 
 /* ---------------- Top Hero Section ---------------- */
@@ -419,7 +422,7 @@
 /* Tablet (768px to 991px) */
 @media (max-width: 991px) {
   .pageWrapper {
-    padding: 40px 16px 60px;
+    padding: 40px 0 60px;
   }
 
   .mainHeading {
@@ -444,7 +447,7 @@
 /* Mobile Devices (< 768px) */
 @media (max-width: 767px) {
   .pageWrapper {
-    padding: 30px 12px 50px;
+    padding: 30px 0 50px;
   }
 
   .heroHeader {

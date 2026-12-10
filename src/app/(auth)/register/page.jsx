@@ -19,7 +19,7 @@ function RegisterContent() {
   }, [searchParams]);
 
   return (
-    <main className="min-vh-100 bg-cream py-4 py-md-5">
+    <main className="min-vh-100 bg-cream py-3 py-md-5 px-2 px-sm-3">
       <div className="container" style={{ maxWidth: "1140px" }}>
         {/* Top Navigation */}
         <div className="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4 pb-2">
@@ -57,7 +57,7 @@ function RegisterContent() {
           className="card border-0 mb-4 overflow-hidden"
           style={{
             background:
-              "linear-gradient(135deg, rgba(6, 47, 56, 0.98) 0%, rgba(10, 74, 85, 0.93) 100%), url('/images/website/hero-pattern.svg') center/cover",
+              "linear-gradient(135deg, rgba(7, 30, 38, 0.98) 0%, rgba(6, 61, 67, 0.94) 100%), url('/images/website/hero-pattern.svg') center/cover",
             borderRadius: "22px",
             boxShadow: "var(--shadow)",
             color: "#ffffff",
@@ -69,7 +69,7 @@ function RegisterContent() {
                 <span
                   className="badge mb-2"
                   style={{
-                    background: "rgba(0, 188, 212, 0.15)",
+                    background: "rgba(0, 168, 143, 0.16)",
                     color: "var(--cyan)",
                     border: "1px solid var(--cyan)",
                     borderRadius: "50px",
@@ -92,7 +92,7 @@ function RegisterContent() {
                 <p
                   className="mb-0"
                   style={{
-                    color: "#cfd8e8",
+                    color: "rgba(255, 255, 255, 0.84)",
                     fontSize: "0.98rem",
                     lineHeight: "1.6",
                     maxWidth: "680px",

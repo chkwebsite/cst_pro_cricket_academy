@@ -15,10 +15,11 @@
   --space-5: 24px; --space-6: 32px;  --space-7: 48px; --space-8: 64px;
 
   /* fluid rhythm */
-  --gutter:    clamp(16px, 4vw, 32px);               /* page side padding   */
-  --grid-gap:  clamp(16px, 2.2vw, 28px);             /* card / column gap   */
-  --section-y: clamp(56px, 4vw + 36px, 104px);       /* vertical section pad */
-  --head-gap:  clamp(32px, 4vw, 56px);               /* heading → content   */
+  --page-gutter: clamp(16px, 3vw, 28px);            /* unified page side padding */
+  --gutter:      var(--page-gutter);
+  --grid-gap:    clamp(16px, 2.2vw, 28px);            /* card / column gap   */
+  --section-y:   clamp(52px, 4.5vw + 24px, 92px);     /* vertical section pad */
+  --head-gap:    clamp(28px, 3.5vw, 48px);            /* heading → content   */
 
   /* fluid type scale */
   --fs-h1: clamp(2rem,    1.35rem + 3vw,   3.75rem);
@@ -47,18 +48,30 @@ iframe { max-width: 100%; border: 0; }
 ::selection { background: rgba(0, 168, 143, .22); }
 
 /* 3. LAYOUT GRID ---------------------------------------------------------- */
-.container {
-  padding-left:  max(var(--gutter), env(safe-area-inset-left, 0px));
-  padding-right: max(var(--gutter), env(safe-area-inset-right, 0px));
+/* Single canonical container rule: topbar, header navbar, hero, sections & footer
+   share the exact same max-width and symmetric horizontal padding on all viewports. */
+.container,
+.container.header__inner,
+.topbar .container {
+  width: 100% !important;
+  max-width: var(--container, 1280px) !important;
+  margin-inline: auto !important;
+  padding-left:  max(var(--gutter), env(safe-area-inset-left, 0px)) !important;
+  padding-right: max(var(--gutter), env(safe-area-inset-right, 0px)) !important;
+}
+.header__inner {
+  padding-top: 8px !important;
+  padding-bottom: 8px !important;
 }
 section, .section { padding-top: var(--section-y); padding-bottom: var(--section-y); }
+section.stats { padding-top: 0 !important; padding-bottom: 0 !important; }
 .grid, .grid--2, .grid--3, .grid--4 { gap: var(--grid-gap); }
-.split { gap: clamp(32px, 5vw, 72px); }
+.split { gap: clamp(28px, 5vw, 64px); }
 .row { --bs-gutter-y: var(--grid-gap); }
 .row > * { min-width: 0; }                           /* stop flex/grid blowout */
 .grid > *, .split > * { min-width: 0; }
 .section-head { margin-bottom: var(--head-gap); }
-.table-wrap, .table-responsive { overflow-x: auto; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+.table-wrap, .table-responsive, .ground-cal-box { overflow-x: auto; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
 
 /* 4. TYPOGRAPHY ----------------------------------------------------------- */
 h1, h2, h3, h4, h5, h6 { letter-spacing: .01em; line-height: 1.15; text-wrap: balance; }
@@ -84,11 +97,24 @@ small, .small { font-size: var(--fs-small); }
   transition: transform var(--dur-3) var(--ease-out), box-shadow var(--dur-3) var(--ease-out),
               background-color var(--dur-2), border-color var(--dur-2), color var(--dur-2), opacity var(--dur-2);
 }
-.btn.btn-sm, .btn.btn--sm, .btn-group-sm > .btn { min-height: 38px; padding: .5rem 1.05rem; font-size: .8125rem; }
+.btn.btn-sm, .btn.btn--sm, .btn-group-sm > .btn { min-height: 36px; padding: .42rem .95rem; font-size: .8125rem; }
+.btn.btn-md { min-height: 44px; padding: .68rem 1.35rem; font-size: .92rem; }
 .btn.btn-lg { min-height: 54px; padding: .95rem 2rem; font-size: 1rem; }
 .btn:active:not(:disabled):not(.disabled) { transform: translateY(0) scale(.97); transition-duration: var(--dur-1); }
 .btn:disabled, .btn.disabled { opacity: .55; transform: none !important; box-shadow: none; cursor: not-allowed; }
 .btn:focus-visible { outline: 3px solid var(--green); outline-offset: 3px; }
+
+/* Missing & unified website utility tokens */
+:root { --lime: #00A88F; }
+.bg-lime { background-color: var(--green) !important; color: var(--navy) !important; }
+.text-lime { color: var(--green) !important; }
+.bg-red { background-color: var(--red) !important; color: #ffffff !important; }
+.border-lime { border-color: var(--green) !important; }
+.text-white-75 { color: rgba(255, 255, 255, 0.78) !important; }
+.max-w-600 { max-width: 600px; }
+.max-w-700 { max-width: 700px; }
+.btn--forest, .btn-forest { background: var(--teal); color: #ffffff; border-color: var(--teal); }
+.btn--forest:hover, .btn-forest:hover { background: var(--navy); border-color: var(--navy); color: #ffffff; }
 
 /* hover colour: respect each variant instead of forcing #212529 */
 .btn[class*="btn-"]:hover { color: var(--bs-btn-hover-color, #fff); }
@@ -113,9 +139,11 @@ small, .small { font-size: var(--fs-small); }
 /* 7. FORMS ---------------------------------------------------------------- */
 .form-label { font-size: .875rem; font-weight: 600; margin-bottom: var(--space-2); }
 .form-control, .form-select {
+  border-radius: 12px;
   transition: border-color var(--dur-2), box-shadow var(--dur-2), background-color var(--dur-2);
 }
-.form-control:not(.form-control-sm):not(textarea), .form-select:not(.form-select-sm) { min-height: 48px; }
+.form-control:not(.form-control-sm):not(textarea), .form-select:not(.form-select-sm) { min-height: 44px; }
+.form-control-sm, .form-select-sm { min-height: 36px; border-radius: 10px; }
 .form-control:hover:not(:disabled):not(:focus), .form-select:hover:not(:disabled):not(:focus) { border-color: #b9c6c3; }
 .form-control:focus, .form-select:focus { border-color: var(--green); box-shadow: var(--focus-ring); }
 .form-control.is-invalid:focus, .form-select.is-invalid:focus { box-shadow: 0 0 0 4px rgba(220, 53, 69, .16); }
@@ -179,6 +207,10 @@ main p a:not(.btn):hover, main li a:not(.btn):not([class]):hover { background-si
 }
 
 /* 10. RESPONSIVE GUARDS --------------------------------------------------- */
+@media (max-width: 1199.98px) {
+  .about-collage { margin-right: 0; }
+  .about-collage .inset { right: 0; }
+}
 @media (max-width: 1099.98px) {
   .footer__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-6) var(--grid-gap); }
 }
@@ -193,6 +225,7 @@ main p a:not(.btn):hover, main li a:not(.btn):not([class]):hover { background-si
   /* 16px inputs stop iOS Safari zooming the page on focus */
   .form-control, .form-select, input, select, textarea { font-size: 16px; }
   .form-control-sm, .form-select-sm { font-size: 16px; }
+  section.stats { margin-top: 16px !important; }
   .modal-dialog:not(.modal-fullscreen) { margin: var(--space-3); }
   .modal-body { padding: var(--space-4); }
   .table > :not(caption) > * > * { padding: .65rem .75rem; }
@@ -208,7 +241,7 @@ main p a:not(.btn):hover, main li a:not(.btn):not([class]):hover { background-si
   .btn { font-size: .875rem; }
 }
 @media (min-width: 1600px) {
-  :root { --container: 1360px; }
+  :root { --container: 1320px; }
 }
 /* landscape phones: don't let the fixed bar eat the viewport */
 @media (max-height: 480px) and (orientation: landscape) {

@@ -119,8 +119,8 @@ export default function Header({ onToggleSidebar, isMobileOpen = false }) {
         };
     }, []);
     const academyTitle = isSuperAdmin
-        ? "SCT SPORTS"
-        : (user?.academy_name || "SCT SPORTS");
+        ? "CST SPORTS"
+        : (user?.academy_name || "CST SPORTS");
     const portalTagTitle = isSuperAdmin
         ? "Super Admin Portal"
         : (user?.branch_name ? `${user.branch_name} • Management Panel` : "Management Panel");

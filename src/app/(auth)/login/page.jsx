@@ -211,7 +211,7 @@ function LoginContent() {
                   <span
                     className="badge mb-2"
                     style={{
-                      background: "rgba(0, 188, 212, 0.15)",
+                      background: "rgba(0, 168, 143, 0.16)",
                       color: "var(--cyan)",
                       border: "1px solid var(--cyan)",
                       borderRadius: "50px",
@@ -239,7 +239,7 @@ function LoginContent() {
                   </h2>
                   <p
                     className="small mt-2"
-                    style={{ color: "#cfd8e8", lineHeight: "1.6" }}
+                    style={{ color: "rgba(255, 255, 255, 0.84)", lineHeight: "1.6" }}
                   >
                     {activeTab === "academy"
                       ? "Centralized platform for academy players, coaches, staff, schedules, fee payments, and match administration."
@@ -290,7 +290,7 @@ function LoginContent() {
                   style={{
                     borderColor: "rgba(255,255,255,0.15)",
                     fontSize: "0.82rem",
-                    color: "#aeb9cc",
+                    color: "rgba(255,255,255,0.72)",
                   }}
                 >
                   <span>Need help? Contact support: </span>
@@ -306,7 +306,7 @@ function LoginContent() {
 
             {/* Right Form Column */}
             <div className="col-lg-7 d-flex align-items-center">
-              <div className="w-100 p-4 p-sm-5">
+              <div className="w-100 p-3 p-sm-4 p-md-5">
                 {/* Back Link & Mobile Logo Header */}
                 <div className="d-flex justify-content-between align-items-center mb-3">
                   <Link

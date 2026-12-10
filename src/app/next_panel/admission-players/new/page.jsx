@@ -7,9 +7,9 @@ import AdmissionPlayerForm from "../AdmissionPlayerForm";
 export default function AdmissionPlayerNew() {
     return (
         <div className="container-fluid">
-            <div className="row g-4">
+            <div className="row g-3">
                 <div className="col-12">
-                    <div className="bg-white rounded-4 shadow-sm p-4 mb-4">
+                    <div className="bg-white rounded-4 shadow-sm p-4">
                         <div className="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3">
                             <div>
                                 <Link href="/next_panel/admission-players" className="btn btn-sm btn-outline-secondary mb-3">
@@ -23,9 +23,7 @@ export default function AdmissionPlayerNew() {
                 </div>
 
                 <div className="col-12">
-                    <div className="bg-white rounded-4 shadow-sm p-4">
-                        <AdmissionPlayerForm />
-                    </div>
+                    <AdmissionPlayerForm />
                 </div>
             </div>
         </div>

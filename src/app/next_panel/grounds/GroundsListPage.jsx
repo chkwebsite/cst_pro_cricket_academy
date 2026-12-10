@@ -135,7 +135,7 @@ export default function GroundsListPage({ onOpenGroundPhotos }) {
             <div className="row g-3">
                 {/* Header */}
                 <div className="col-sm-12">
-                    <div className="bg-white rounded-4 shadow-sm p-4 mb-4">
+                    <div className="bg-white rounded-4 shadow-sm p-4">
                         <div className="d-flex justify-content-between align-items-center gap-3">
                             <div>
                                 <h3 className="mb-0"><Trees /> Grounds</h3>
@@ -150,77 +150,94 @@ export default function GroundsListPage({ onOpenGroundPhotos }) {
 
                 {/* Filters */}
                 <div className="col-sm-12">
-                    <div className="d-flex flex-wrap align-items-center gap-3">
-                        <select
-                            className="form-select"
-                            value={effectiveAcademyId}
-                            disabled={hasAssignedAcademy}
-                            onChange={(e) => setAcademyId(e.target.value)}
-                            style={{ maxWidth: "220px" }}
-                        >
-                            {!hasAssignedAcademy && <option value="">All Academies</option>}
-                            {academies.map((a) => (
-                                <option key={a.id} value={a.id}>{a.academy_name}</option>
-                            ))}
-                        </select>
+                    <div className="bg-white border rounded-4 shadow-sm p-3">
+                        <div className="row g-2 align-items-end">
+                            <div className="col-12 col-sm-6 col-xl-2">
+                                <label className="form-label small fw-semibold text-muted mb-1">Academy</label>
+                                <select
+                                    className="form-select"
+                                    value={effectiveAcademyId}
+                                    disabled={hasAssignedAcademy}
+                                    onChange={(e) => setAcademyId(e.target.value)}
+                                >
+                                    {!hasAssignedAcademy && <option value="">All Academies</option>}
+                                    {academies.map((a) => (
+                                        <option key={a.id} value={a.id}>{a.academy_name}</option>
+                                    ))}
+                                </select>
+                            </div>
 
-                        <div className="input-group" style={{ maxWidth: "260px" }}>
-                            <span className="input-group-text bg-white"><Search size={18} /></span>
-                            <input
-                                type="text"
-                                className="form-control"
-                                placeholder="Ground name"
-                                value={name}
-                                onChange={(e) => setName(e.target.value)}
-                            />
+                            <div className="col-12 col-sm-6 col-xl-2">
+                                <label className="form-label small fw-semibold text-muted mb-1">Ground Name</label>
+                                <div className="input-group">
+                                    <span className="input-group-text bg-white"><Search size={16} /></span>
+                                    <input
+                                        type="text"
+                                        className="form-control"
+                                        placeholder="Ground name"
+                                        value={name}
+                                        onChange={(e) => setName(e.target.value)}
+                                    />
+                                </div>
+                            </div>
+
+                            <div className="col-6 col-sm-4 col-xl-2">
+                                <label className="form-label small fw-semibold text-muted mb-1">Code</label>
+                                <input
+                                    type="text"
+                                    className="form-control"
+                                    placeholder="Code"
+                                    value={code}
+                                    onChange={(e) => setCode(e.target.value)}
+                                />
+                            </div>
+
+                            <div className="col-6 col-sm-4 col-xl-2">
+                                <label className="form-label small fw-semibold text-muted mb-1">Phone</label>
+                                <input
+                                    type="text"
+                                    className="form-control"
+                                    placeholder="Phone"
+                                    value={phone}
+                                    onChange={(e) => setPhone(e.target.value)}
+                                />
+                            </div>
+
+                            <div className="col-12 col-sm-4 col-xl-2">
+                                <label className="form-label small fw-semibold text-muted mb-1">Address</label>
+                                <input
+                                    type="text"
+                                    className="form-control"
+                                    placeholder="Address"
+                                    value={address}
+                                    onChange={(e) => setAddress(e.target.value)}
+                                />
+                            </div>
+
+                            <div className="col-12 col-sm-6 col-xl-2">
+                                <label className="form-label small fw-semibold text-muted mb-1">Status</label>
+                                <div className="d-flex gap-2 align-items-center">
+                                    <select
+                                        className="form-select"
+                                        value={status}
+                                        onChange={(e) => setStatus(e.target.value)}
+                                    >
+                                        <option value="">Choose Status</option>
+                                        <option value="1">Active</option>
+                                        <option value="0">Inactive</option>
+                                    </select>
+                                    <button
+                                        type="button"
+                                        className="btn btn-outline-danger flex-shrink-0"
+                                        onClick={handleClear}
+                                        aria-label="Clear filters"
+                                        title="Clear filters"
+                                    >
+                                        <SearchSlash size={18} />
+                                    </button>
+                                </div>
+                            </div>
                         </div>
-
-                        <input
-                            type="text"
-                            className="form-control"
-                            placeholder="Code"
-                            style={{ maxWidth: "150px" }}
-                            value={code}
-                            onChange={(e) => setCode(e.target.value)}
-                        />
-
-                        <input
-                            type="text"
-                            className="form-control"
-                            placeholder="Phone"
-                            style={{ maxWidth: "170px" }}
-                            value={phone}
-                            onChange={(e) => setPhone(e.target.value)}
-                        />
-
-                        <input
-                            type="text"
-                            className="form-control"
-                            placeholder="Address"
-                            style={{ maxWidth: "220px" }}
-                            value={address}
-                            onChange={(e) => setAddress(e.target.value)}
-                        />
-
-                        <select
-                            className="form-select"
-                            value={status}
-                            onChange={(e) => setStatus(e.target.value)}
-                            style={{ maxWidth: "180px" }}
-                        >
-                            <option value="">Choose Status</option>
-                            <option value="1">Active</option>
-                            <option value="0">Inactive</option>
-                        </select>
-
-                        <button
-                            type="button"
-                            className="btn btn-outline-danger"
-                            onClick={handleClear}
-                            aria-label="Clear filters"
-                        >
-                            <SearchSlash />
-                        </button>
                     </div>
                 </div>
 
@@ -237,8 +254,8 @@ export default function GroundsListPage({ onOpenGroundPhotos }) {
                             <table className="table align-middle mb-0">
                                 <thead className="table-success">
                                     <tr>
-                                        <th>#</th>
-                                        <th>Actions</th>
+                                        <th style={{ width: "44px" }}>#</th>
+                                        <th style={{ width: "1%" }} className="text-nowrap">Actions</th>
                                         <th>Photos</th>
                                         <th>Academy</th>
                                         <th>Ground</th>
@@ -253,37 +270,37 @@ export default function GroundsListPage({ onOpenGroundPhotos }) {
                                         <tr key={item.id}>
                                             <th>{(page - 1) * PAGE_SIZE + idx + 1}</th>
                                             <td>
-                                                <div className="d-flex justify-content-start gap-2">
+                                                <div className="d-inline-flex flex-nowrap justify-content-start gap-1">
                                                     <Link
                                                         href={`/next_panel/grounds/${item.id}`}
-                                                        className="btn btn-outline-primary"
+                                                        className="btn btn-sm btn-outline-primary"
                                                         aria-label="View ground details"
                                                     >
-                                                        <Eye size={16} />
+                                                        <Eye size={15} />
                                                     </Link>
                                                     <button
                                                         type="button"
-                                                        className="btn btn-outline-success"
+                                                        className="btn btn-sm btn-outline-success"
                                                         aria-label="Manage ground photos"
                                                         title="Manage ground photos"
                                                         onClick={() => onOpenGroundPhotos?.(item.id)}
                                                     >
-                                                        <Images size={16} />
+                                                        <Images size={15} />
                                                     </button>
                                                     <Link
                                                         href={`/next_panel/grounds/${item.id}/edit`}
-                                                        className="btn btn-outline-secondary"
+                                                        className="btn btn-sm btn-outline-secondary"
                                                         aria-label="Edit ground"
                                                     >
-                                                        <Edit size={16} />
+                                                        <Edit size={15} />
                                                     </Link>
                                                     <button
                                                         type="button"
-                                                        className="btn btn-outline-danger"
+                                                        className="btn btn-sm btn-outline-danger"
                                                         onClick={() => handleDelete(item.id, item.ground_name)}
                                                         aria-label="Delete ground"
                                                     >
-                                                        <Trash2 size={16} />
+                                                        <Trash2 size={15} />
                                                     </button>
                                                 </div>
                                             </td>
@@ -331,11 +348,11 @@ export default function GroundsListPage({ onOpenGroundPhotos }) {
                                                     <small className="text-muted d-block">{item.email}</small>
                                                 )}
                                             </td>
-                                            <td style={{ maxWidth: "240px" }}>
+                                            <td style={{ minWidth: "150px", maxWidth: "200px" }}>
                                                 <MapPin size={14} className="me-1 text-muted" />
                                                 {item.address}
                                             </td>
-                                            <td style={{ maxWidth: "240px" }}>
+                                            <td style={{ minWidth: "150px", maxWidth: "210px" }}>
                                                 {facilities(item.ground_facility).length === 0 ? (
                                                     "—"
                                                 ) : (

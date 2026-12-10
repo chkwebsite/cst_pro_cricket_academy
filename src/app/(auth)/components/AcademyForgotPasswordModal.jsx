@@ -223,7 +223,7 @@ export default function AcademyForgotPasswordModal({ isOpen, onClose, onSuccess 
         <div
             className="modal show d-block"
             tabIndex="-1"
-            style={{ backgroundColor: "rgba(10, 25, 47, 0.7)", zIndex: 1055, backdropFilter: "blur(4px)" }}
+            style={{ backgroundColor: "rgba(7, 30, 38, 0.65)", zIndex: 1055, backdropFilter: "blur(4px)" }}
         >
             <div className="modal-dialog modal-dialog-centered" style={{ maxWidth: "460px" }}>
                 <div className="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
@@ -231,11 +231,11 @@ export default function AcademyForgotPasswordModal({ isOpen, onClose, onSuccess 
                     <div
                         className="modal-header border-0 text-white p-4"
                         style={{
-                            background: "linear-gradient(135deg, #0a2540 0%, #1e3a8a 100%)",
+                            background: "linear-gradient(135deg, #071E26 0%, #063D43 100%)",
                         }}
                     >
                         <div className="d-flex align-items-center gap-3">
-                            <div className="bg-white bg-opacity-20 rounded-3 p-2 d-flex align-items-center justify-content-center">
+                            <div className="bg-white bg-opacity-25 rounded-3 p-2 d-flex align-items-center justify-content-center">
                                 <Shield size={24} className="text-white" />
                             </div>
                             <div>

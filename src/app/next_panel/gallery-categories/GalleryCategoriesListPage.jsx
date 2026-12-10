@@ -124,10 +124,10 @@ export default function GalleryCategoriesListPage() {
 
     return (
         <div className="container-fluid">
-            <div className="row g-4">
+            <div className="row g-3">
                 {/* Header */}
                 <div className="col-12">
-                    <div className="bg-white rounded-4 shadow-sm p-4 mb-2">
+                    <div className="bg-white rounded-4 shadow-sm p-4">
                         <div className="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3">
                             <div>
                                 <div className="d-flex align-items-center gap-2 mb-1">
@@ -151,7 +151,7 @@ export default function GalleryCategoriesListPage() {
 
                 {/* Filters & Search */}
                 <div className="col-12">
-                    <div className="bg-white rounded-4 shadow-sm p-3 mb-4">
+                    <div className="bg-white rounded-4 shadow-sm p-3">
                         <div className="row g-3 align-items-center">
                             <div className="col-12 col-md-6 col-lg-5">
                                 <form onSubmit={handleSearch}>
@@ -234,9 +234,9 @@ export default function GalleryCategoriesListPage() {
                             <table className="table table-hover align-middle mb-0">
                                 <thead className="table-light">
                                     <tr>
-                                        <th style={{ width: "60px" }}>#</th>
-                                        <th style={{ width: "150px" }} className="text-end">Actions</th>
-                                        <th style={{ width: "100px" }}>Image</th>
+                                        <th style={{ width: "50px" }}>#</th>
+                                        <th style={{ width: "1%" }} className="text-end text-nowrap">Actions</th>
+                                        <th style={{ width: "90px" }}>Image</th>
                                         <th>Category Name</th>
                                         <th>Slug</th>
                                         <th>Academy</th>
@@ -262,11 +262,11 @@ export default function GalleryCategoriesListPage() {
                                         pagedCategories.map((cat, idx) => (
                                             <tr key={cat.id}>
                                                 <td className="text-muted small">{(page - 1) * PAGE_SIZE + idx + 1}</td>
-                                                <td className="text-end">
-                                                    <div className="d-flex justify-content-end gap-1">
+                                                <td className="text-end text-nowrap">
+                                                    <div className="d-inline-flex flex-nowrap justify-content-end gap-1">
                                                         <Link
                                                             href={`/next_panel/gallery-albums?category_id=${cat.id}`}
-                                                            className="btn btn-sm btn-outline-info"
+                                                            className="btn btn-sm btn-outline-info text-nowrap"
                                                             title="View albums in this category"
                                                         >
                                                             Albums

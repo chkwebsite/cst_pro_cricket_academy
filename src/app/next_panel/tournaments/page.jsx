@@ -185,7 +185,7 @@ export default function TournamentsPage({
 
     return (
         <div className="container-fluid">
-            <div className="row g-4">
+            <div className="row g-3">
                 <div className="col-12">
                     <div className="bg-white rounded-4 shadow-sm p-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
                         <div>
@@ -281,8 +281,8 @@ export default function TournamentsPage({
                             <table className="table align-middle mb-0">
                                 <thead>
                                     <tr>
-                                        <th style={{ width: "50px" }}>#</th>
-                                        <th style={{ width: embeddedInTournamentManagement ? "250px" : "110px" }}>Actions</th>
+                                        <th style={{ width: "44px" }}>#</th>
+                                        <th style={{ width: embeddedInTournamentManagement ? "1%" : "96px" }} className="text-nowrap">Actions</th>
                                         <th>Tournament</th>
                                         <th>Branch</th>
                                         <th>Format</th>
@@ -308,7 +308,7 @@ export default function TournamentsPage({
                                             <tr key={row.id}>
                                                 <th>{(page - 1) * PAGE_SIZE + idx + 1}</th>
                                                 <td>
-                                                    <div className="d-inline-flex flex-wrap align-items-center gap-1">
+                                                    <div className="d-inline-flex flex-nowrap align-items-center gap-1">
                                                         <Link
                                                             href={`${BASE}/${row.id}/edit`}
                                                             className="btn btn-sm btn-outline-primary p-1"

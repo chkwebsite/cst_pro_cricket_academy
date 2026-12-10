@@ -27,9 +27,44 @@ function extractHeaderLabels(table) {
     return labels;
 }
 
+function isElementHydrated(el) {
+    if (!el || typeof el !== "object") return false;
+    for (const key of Object.keys(el)) {
+        if (key.startsWith("__reactFiber$") || key.startsWith("__reactProps$")) {
+            return true;
+        }
+    }
+    return false;
+}
+
+function setAttrIfChanged(el, name, value) {
+    if (el.getAttribute(name) !== value) {
+        el.setAttribute(name, value);
+    }
+}
+
+function removeAttrIfPresent(el, name) {
+    if (el.hasAttribute(name)) {
+        el.removeAttribute(name);
+    }
+}
+
 function enhanceTables() {
     const tables = document.querySelectorAll("table.table");
+    let hasUnhydratedTable = false;
+
     for (const table of tables) {
+        if (
+            table.classList.contains("matrix-table") ||
+            table.classList.contains("table-matrix") ||
+            table.getAttribute("data-responsive-card") === "false"
+        ) {
+            continue;
+        }
+        if (!isElementHydrated(table)) {
+            hasUnhydratedTable = true;
+            continue;
+        }
         const labels = extractHeaderLabels(table);
         const sections = table.querySelectorAll(":scope > tbody, :scope > tfoot");
 
@@ -45,26 +80,31 @@ function enhanceTables() {
                     cells.length === 1 && (Number(cells[0].getAttribute("colspan")) || 1) > 1;
 
                 for (const cell of cells) {
+                    if (!isElementHydrated(cell)) {
+                        hasUnhydratedTable = true;
+                        colIdx += Math.max(1, Number(cell.getAttribute("colspan")) || 1);
+                        continue;
+                    }
                     const span = Math.max(1, Number(cell.getAttribute("colspan")) || 1);
                     if (isSingleSpanRow || span > 1) {
-                        cell.setAttribute("data-card-full", "1");
-                        cell.removeAttribute("data-label");
+                        setAttrIfChanged(cell, "data-card-full", "1");
+                        removeAttrIfPresent(cell, "data-label");
                     } else {
-                        cell.removeAttribute("data-card-full");
+                        removeAttrIfPresent(cell, "data-card-full");
                         const label = labels[colIdx] || "";
                         if (label) {
-                            cell.setAttribute("data-label", label);
+                            setAttrIfChanged(cell, "data-label", label);
                         } else {
-                            cell.removeAttribute("data-label");
+                            removeAttrIfPresent(cell, "data-label");
                         }
                         if (
                             label.toLowerCase() === "actions" ||
                             label.toLowerCase() === "action" ||
                             cell.querySelector(".btn-group")
                         ) {
-                            cell.setAttribute("data-card-actions", "1");
+                            setAttrIfChanged(cell, "data-card-actions", "1");
                         } else {
-                            cell.removeAttribute("data-card-actions");
+                            removeAttrIfPresent(cell, "data-card-actions");
                         }
                     }
                     colIdx += span;
@@ -72,6 +112,8 @@ function enhanceTables() {
             }
         }
     }
+
+    return hasUnhydratedTable;
 }
 
 export default function ResponsiveTableEnhancer() {
@@ -79,18 +121,35 @@ export default function ResponsiveTableEnhancer() {
 
     useEffect(() => {
         let rafId = null;
+        let retryTimer = null;
+        let retries = 0;
+
+        const runEnhance = () => {
+            rafId = null;
+            const hasUnhydrated = enhanceTables();
+            if (hasUnhydrated && retries < 20) {
+                retries += 1;
+                retryTimer = setTimeout(scheduleEnhance, 75);
+            }
+        };
+
         const scheduleEnhance = () => {
+            if (retryTimer !== null) {
+                clearTimeout(retryTimer);
+                retryTimer = null;
+            }
             if (rafId !== null) cancelAnimationFrame(rafId);
-            rafId = requestAnimationFrame(() => {
-                rafId = null;
-                enhanceTables();
-            });
+            rafId = requestAnimationFrame(runEnhance);
         };
 
         scheduleEnhance();
 
-        const observer = new MutationObserver(scheduleEnhance);
-        observer.observe(document.body, {
+        const target = document.querySelector("main") || document.body;
+        const observer = new MutationObserver(() => {
+            retries = 0;
+            scheduleEnhance();
+        });
+        observer.observe(target, {
             childList: true,
             subtree: true,
         });
@@ -98,6 +157,7 @@ export default function ResponsiveTableEnhancer() {
         return () => {
             observer.disconnect();
             if (rafId !== null) cancelAnimationFrame(rafId);
+            if (retryTimer !== null) clearTimeout(retryTimer);
         };
     }, [pathname]);
 

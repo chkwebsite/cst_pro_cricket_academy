@@ -227,7 +227,7 @@ export default function MatchesPage({
             <div className="row g-3">
                 {/* Header */}
                 <div className="col-sm-12">
-                    <div className="bg-white rounded-4 shadow-sm p-4 mb-4">
+                    <div className="bg-white rounded-4 shadow-sm p-4">
                         <div className="d-flex flex-wrap justify-content-between align-items-center gap-3">
                             <div>
                                 {!embeddedInMatchManagement && (
@@ -260,40 +260,47 @@ export default function MatchesPage({
                 {/* Filters */}
                 <div className="col-sm-12">
                     <div className="d-flex flex-wrap align-items-end gap-2 p-3 bg-white border rounded-4 shadow-sm">
-                        <div className="input-group" style={{ maxWidth: "300px" }}>
-                            <span className="input-group-text bg-white"><Search size={18} /></span>
-                            <input
-                                type="text"
-                                className="form-control"
-                                placeholder="Match no, team, tournament, ground"
-                                value={search}
-                                onChange={(e) => setSearch(e.target.value)}
-                            />
+                        <div className="flex-grow-1" style={{ minWidth: "220px", maxWidth: "300px" }}>
+                            <label className="form-label small fw-semibold text-muted mb-1">Search Match</label>
+                            <div className="input-group">
+                                <span className="input-group-text bg-white"><Search size={16} /></span>
+                                <input
+                                    type="text"
+                                    className="form-control"
+                                    placeholder="Match no, team, tournament, ground"
+                                    value={search}
+                                    onChange={(e) => setSearch(e.target.value)}
+                                />
+                            </div>
                         </div>
 
-                        <select
-                            className="form-select"
-                            value={matchType}
-                            onChange={(e) => setMatchType(e.target.value)}
-                            style={{ maxWidth: "170px" }}
-                        >
-                            <option value="">Choose Type</option>
-                            {MATCH_TYPES.map((t) => (
-                                <option key={t} value={t}>{t}</option>
-                            ))}
-                        </select>
+                        <div style={{ minWidth: "145px", maxWidth: "175px" }}>
+                            <label className="form-label small fw-semibold text-muted mb-1">Type</label>
+                            <select
+                                className="form-select"
+                                value={matchType}
+                                onChange={(e) => setMatchType(e.target.value)}
+                            >
+                                <option value="">Choose Type</option>
+                                {MATCH_TYPES.map((t) => (
+                                    <option key={t} value={t}>{t}</option>
+                                ))}
+                            </select>
+                        </div>
 
-                        <select
-                            className="form-select"
-                            value={status}
-                            onChange={(e) => setStatus(e.target.value)}
-                            style={{ maxWidth: "180px" }}
-                        >
-                            <option value="">Choose Status</option>
-                            {MATCH_STATUSES.map((s) => (
-                                <option key={s} value={s}>{s}</option>
-                            ))}
-                        </select>
+                        <div style={{ minWidth: "150px", maxWidth: "185px" }}>
+                            <label className="form-label small fw-semibold text-muted mb-1">Status</label>
+                            <select
+                                className="form-select"
+                                value={status}
+                                onChange={(e) => setStatus(e.target.value)}
+                            >
+                                <option value="">Choose Status</option>
+                                {MATCH_STATUSES.map((s) => (
+                                    <option key={s} value={s}>{s}</option>
+                                ))}
+                            </select>
+                        </div>
 
                         <OrganizationScopeFilters
                             me={me}
@@ -312,49 +319,55 @@ export default function MatchesPage({
                             }}
                         />
 
-                        <select
-                            className="form-select"
-                            value={teamId}
-                            onChange={(e) => setTeamId(e.target.value)}
-                            aria-label="Filter by team"
-                            style={{ maxWidth: "220px" }}
-                        >
-                            <option value="">All Teams</option>
-                            {teamId && !teamOptions.some((team) => String(team.id) === teamId) && (
-                                <option value={teamId}>{initialTeamName || `Team #${teamId}`}</option>
-                            )}
-                            {teamOptions.map((team) => (
-                                <option key={team.id} value={team.id}>{team.team_name}</option>
-                            ))}
-                        </select>
+                        <div style={{ minWidth: "170px", maxWidth: "220px" }}>
+                            <label className="form-label small fw-semibold text-muted mb-1">Team</label>
+                            <select
+                                className="form-select"
+                                value={teamId}
+                                onChange={(e) => setTeamId(e.target.value)}
+                                aria-label="Filter by team"
+                            >
+                                <option value="">All Teams</option>
+                                {teamId && !teamOptions.some((team) => String(team.id) === teamId) && (
+                                    <option value={teamId}>{initialTeamName || `Team #${teamId}`}</option>
+                                )}
+                                {teamOptions.map((team) => (
+                                    <option key={team.id} value={team.id}>{team.team_name}</option>
+                                ))}
+                            </select>
+                        </div>
 
-                        <div className="d-flex align-items-center gap-2">
-                            <input
-                                type="date"
-                                className="form-control"
-                                aria-label="Date from"
-                                style={{ maxWidth: "165px" }}
-                                value={dateFrom}
-                                onChange={(e) => setDateFrom(e.target.value)}
-                            />
-                            <span className="text-muted">to</span>
-                            <input
-                                type="date"
-                                className="form-control"
-                                aria-label="Date to"
-                                style={{ maxWidth: "165px" }}
-                                value={dateTo}
-                                onChange={(e) => setDateTo(e.target.value)}
-                            />
+                        <div>
+                            <label className="form-label small fw-semibold text-muted mb-1">Date Range</label>
+                            <div className="d-flex align-items-center gap-2">
+                                <input
+                                    type="date"
+                                    className="form-control"
+                                    aria-label="Date from"
+                                    style={{ maxWidth: "160px" }}
+                                    value={dateFrom}
+                                    onChange={(e) => setDateFrom(e.target.value)}
+                                />
+                                <span className="text-muted small">to</span>
+                                <input
+                                    type="date"
+                                    className="form-control"
+                                    aria-label="Date to"
+                                    style={{ maxWidth: "160px" }}
+                                    value={dateTo}
+                                    onChange={(e) => setDateTo(e.target.value)}
+                                />
+                            </div>
                         </div>
 
                         <button
                             type="button"
-                            className="btn btn-outline-danger"
+                            className="btn btn-outline-danger flex-shrink-0"
                             onClick={handleClear}
                             aria-label="Clear filters"
+                            title="Clear filters"
                         >
-                            <SearchSlash />
+                            <SearchSlash size={18} />
                         </button>
                     </div>
                 </div>

@@ -2269,7 +2269,7 @@ img, video, iframe { max-width: 100%; }
    15. MISSING BOOTSTRAP FRACTIONAL UTILITIES & CROSS-BROWSER POLISH
    ========================================================== */
 :root {
-  --lime: #00bcd4;
+  --lime: #00A88F;
 }
 .text-lime { color: var(--lime) !important; }
 .bg-navy { background-color: var(--navy) !important; color: #fff; }
