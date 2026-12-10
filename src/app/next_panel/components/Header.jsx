@@ -15,6 +15,7 @@ import {
     Menu,
     RefreshCw,
     Shield,
+    ShoppingBag,
     UserCircle,
     X,
 } from "lucide-react";
@@ -345,6 +346,24 @@ export default function Header({ onToggleSidebar, isMobileOpen = false }) {
                             </div>
 
                             <div className={styles.divider} />
+
+                            <Link
+                                href="/next_panel/account"
+                                className={styles.dropdownLink}
+                                onClick={() => setIsOpen(false)}
+                            >
+                                <UserCircle size={15} />
+                                <span>My Account</span>
+                            </Link>
+
+                            <Link
+                                href="/next_panel/my-orders"
+                                className={styles.dropdownLink}
+                                onClick={() => setIsOpen(false)}
+                            >
+                                <ShoppingBag size={15} />
+                                <span>My Orders</span>
+                            </Link>
 
                             <Link
                                 href="/"

@@ -26,6 +26,7 @@ import Pagination from "../components/Pagination";
 
 export default function BatchesPage() {
     const { user } = useUser();
+    const isCoach = String(user?.user_type || "").toLowerCase().includes("coach") || String(user?.user_type || "") === "3" || Boolean(user?.isCoach);
     const hasSessionUser = Boolean(user);
     const userAcademyId = user?.academy_id;
     const hasAssignedAcademy =
@@ -194,12 +195,14 @@ export default function BatchesPage() {
                 coachesCount={coachesTotal}
                 playersCount={playersTotal}
                 actionButton={
-                    <Link
-                        href="/next_panel/batches/new"
-                        className="btn btn-primary d-flex align-items-center gap-1 fw-semibold shadow-sm"
-                    >
-                        <Plus size={16} /> Create Batch
-                    </Link>
+                    !isCoach ? (
+                        <Link
+                            href="/next_panel/batches/new"
+                            className="btn btn-primary d-flex align-items-center gap-1 fw-semibold shadow-sm"
+                        >
+                            <Plus size={16} /> Create Batch
+                        </Link>
+                    ) : null
                 }
             />
 
@@ -415,21 +418,25 @@ export default function BatchesPage() {
                                                         >
                                                             <Eye size={14} />
                                                         </Link>
-                                                        <Link
-                                                            href={`/next_panel/batches/${batch.id}/edit`}
-                                                            className="btn btn-sm btn-outline-primary p-1"
-                                                            title="Edit Batch"
-                                                        >
-                                                            <Edit size={14} />
-                                                        </Link>
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => handleDeleteBatch(batch)}
-                                                            className="btn btn-sm btn-outline-danger p-1"
-                                                            title="Delete Batch"
-                                                        >
-                                                            <Trash2 size={14} />
-                                                        </button>
+                                                        {!isCoach && (
+                                                            <>
+                                                                <Link
+                                                                    href={`/next_panel/batches/${batch.id}/edit`}
+                                                                    className="btn btn-sm btn-outline-primary p-1"
+                                                                    title="Edit Batch"
+                                                                >
+                                                                    <Edit size={14} />
+                                                                </Link>
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => handleDeleteBatch(batch)}
+                                                                    className="btn btn-sm btn-outline-danger p-1"
+                                                                    title="Delete Batch"
+                                                                >
+                                                                    <Trash2 size={14} />
+                                                                </button>
+                                                            </>
+                                                        )}
                                                     </div>
                                                 </td>
                                                 <td>

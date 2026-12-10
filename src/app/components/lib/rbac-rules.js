@@ -117,7 +117,9 @@ export const ROLE_ALLOWED_ROUTES = {
         "/next_panel/product-images",
         "/next_panel/product-stock",
         "/next_panel/orders",
+        "/next_panel/my-orders",
         "/next_panel/order-payments",
+        "/next_panel/account",
         "/next_panel/umpire-payments",
         "/next_panel/individual-training",
         "/next_panel/gallery-categories",
@@ -136,6 +138,8 @@ export const ROLE_ALLOWED_ROUTES = {
 
     [ROLES.BRANCH_ADMIN]: [
         "/next_panel/dashboard",
+        "/next_panel/users",
+        "/next_panel/user-branches",
         "/next_panel/age-groups",
         "/next_panel/programs",
         "/next_panel/coaches",
@@ -185,7 +189,9 @@ export const ROLE_ALLOWED_ROUTES = {
         "/next_panel/product-images",
         "/next_panel/product-stock",
         "/next_panel/orders",
+        "/next_panel/my-orders",
         "/next_panel/order-payments",
+        "/next_panel/account",
         "/next_panel/umpire-payments",
         "/next_panel/individual-training",
         "/next_panel/gallery-categories",
@@ -242,7 +248,9 @@ export const ROLE_ALLOWED_ROUTES = {
         "/next_panel/player-fees-matrix",
         "/next_panel/ground-payments",
         "/next_panel/orders",
+        "/next_panel/my-orders",
         "/next_panel/order-payments",
+        "/next_panel/account",
         "/next_panel/umpire-payments",
         "/next_panel/financial-summary",
     ],
@@ -254,19 +262,22 @@ export const ROLE_ALLOWED_ROUTES = {
         "/next_panel/batch-players",
         "/next_panel/player-attendance",
         "/next_panel/player-program-fees",
+        "/next_panel/player-fees-matrix",
         "/next_panel/fee-status",
+        "/next_panel/my-orders",
+        "/next_panel/orders",
+        "/next_panel/account",
     ],
 
     [ROLES.PLAYER]: [
         "/next_panel/player-dashboard",
         "/next_panel/dashboard",
         "/next_panel/attendance",
-        "/next_panel/ground-availability",
-        "/next_panel/ground-bookings",
         "/next_panel/fee-status",
         "/next_panel/player-program-fees",
         "/next_panel/my-orders",
         "/next_panel/orders",
+        "/next_panel/account",
     ],
 
     [ROLES.STAFF]: [
@@ -311,11 +322,18 @@ export const ROLE_ALLOWED_ROUTES = {
  */
 export function isRoutePermittedForRole(roleKey, pathname) {
     if (!roleKey) return false;
+    const normalized = pathname.toLowerCase().replace(/\/$/, "");
+    if (
+        normalized === "/next_panel/account" ||
+        normalized.startsWith("/next_panel/account/") ||
+        normalized === "/next_panel/my-orders" ||
+        normalized.startsWith("/next_panel/my-orders/")
+    ) {
+        return true;
+    }
     const allowed = ROLE_ALLOWED_ROUTES[roleKey];
     if (!allowed) return false;
     if (allowed.includes("*")) return true;
-
-    const normalized = pathname.toLowerCase().replace(/\/$/, "");
 
     return allowed.some((route) => {
         const normRoute = route.toLowerCase().replace(/\/$/, "");

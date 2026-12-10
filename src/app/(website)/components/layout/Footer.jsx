@@ -83,8 +83,6 @@ export default function Footer({
               <li><Link href="/refund-policy">Refund &amp; Cancellation</Link></li>
               <li><Link href="/shipping-policy">Shipping Policy</Link></li>
               <li><Link href="/rules">Rules &amp; Regulations</Link></li>
-              <li><Link href="/ground-booking">Ground Booking</Link></li>
-              <li><Link href="/my-bookings">My Slot Bookings</Link></li>
               <li><Link href="/sitemap">Site Map</Link></li>
             </ul>
           </div>

@@ -97,8 +97,14 @@ u.id,
 
         // Role-based Academy & Branch Scoping (RBAC & IDOR Protection)
         if (authUser.isBranchAdmin && authUser.branch_id) {
-            sql += " AND u.branch_id = ? AND u.academy_id = ?";
-            values.push(authUser.branch_id, authUser.academy_id);
+            sql += ` AND u.academy_id = ? AND (
+                u.branch_id = ?
+                OR EXISTS (
+                    SELECT 1 FROM cst_user_branches ub
+                    WHERE ub.user_id = u.id AND ub.branch_id = ? AND ub.status = 1
+                )
+            )`;
+            values.push(authUser.academy_id, authUser.branch_id, authUser.branch_id);
         } else if (authUser.isAcademyAdmin && authUser.academy_id) {
             sql += " AND u.academy_id = ?";
             values.push(authUser.academy_id);

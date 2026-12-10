@@ -302,6 +302,8 @@ export function proxy(request) {
     if (
         isPanelRequest &&
         pathname !== `${PANEL_PREFIX}/dashboard` &&
+        pathname !== `${PANEL_PREFIX}/account` &&
+        pathname !== `${PANEL_PREFIX}/my-orders` &&
         pathname !== NO_PERMISSION_PATH
     ) {
         const rawUserType = String(payload?.user_type || "").toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -377,6 +379,12 @@ export function proxy(request) {
 
         // Coach
         if (userType.includes("coach")) {
+            if (
+                pathname.startsWith(`${PANEL_PREFIX}/fee-status/new`) ||
+                (pathname.includes("/fee-status/") && pathname.endsWith("/edit"))
+            ) {
+                return applySecurityHeaders(NextResponse.redirect(new URL(`${PANEL_PREFIX}/fee-status`, request.url)));
+            }
             const allowedForCoach = [
                 `${PANEL_PREFIX}/dashboard`,
                 `${PANEL_PREFIX}/attendance`,
@@ -385,6 +393,10 @@ export function proxy(request) {
                 `${PANEL_PREFIX}/player-attendance`,
                 `${PANEL_PREFIX}/fee-status`,
                 `${PANEL_PREFIX}/player-program-fees`,
+                `${PANEL_PREFIX}/player-fees-matrix`,
+                `${PANEL_PREFIX}/my-orders`,
+                `${PANEL_PREFIX}/orders`,
+                `${PANEL_PREFIX}/account`,
             ];
             const isAllowed = allowedForCoach.some((a) => matchesMenuPath(pathname, a));
             if (!isAllowed) {
@@ -449,13 +461,12 @@ export function proxy(request) {
                 return applySecurityHeaders(NextResponse.redirect(new URL(`${PANEL_PREFIX}/player-dashboard`, request.url)));
             }
 
-            // View-only safeguards for Player:
-            // Block creating or editing ground bookings and fee status records
+            // Block Player from accessing Ground & Slot Booking pages
             if (
-                pathname.startsWith(`${PANEL_PREFIX}/ground-bookings/new`) ||
-                (pathname.includes("/ground-bookings/") && pathname.endsWith("/edit"))
+                pathname.startsWith(`${PANEL_PREFIX}/ground`) ||
+                pathname.startsWith(`${PANEL_PREFIX}/slot`)
             ) {
-                return applySecurityHeaders(NextResponse.redirect(new URL(`${PANEL_PREFIX}/ground-bookings`, request.url)));
+                return applySecurityHeaders(NextResponse.redirect(new URL(`${PANEL_PREFIX}/player-dashboard`, request.url)));
             }
 
             if (
@@ -468,12 +479,11 @@ export function proxy(request) {
             const allowedForPlayer = [
                 `${PANEL_PREFIX}/player-dashboard`,
                 `${PANEL_PREFIX}/attendance`,
-                `${PANEL_PREFIX}/ground-availability`,
-                `${PANEL_PREFIX}/ground-bookings`,
                 `${PANEL_PREFIX}/fee-status`,
                 `${PANEL_PREFIX}/player-program-fees`,
                 `${PANEL_PREFIX}/my-orders`,
                 `${PANEL_PREFIX}/orders`,
+                `${PANEL_PREFIX}/account`,
             ];
             const isAllowed = allowedForPlayer.some((a) => matchesMenuPath(pathname, a));
             if (!isAllowed) {

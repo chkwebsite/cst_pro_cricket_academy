@@ -85,6 +85,15 @@ export default function AttendanceMatrixPage() {
     // Cell saving tracker: { [`${user_id}_${dateStr}`]: true | "saved" | "error" }
     const [savingStates, setSavingStates] = useState({});
 
+    // Self Check-In state (for Players, Coaches, Staff & non-admin users)
+    const [selfDate, setSelfDate] = useState(todayDateStr);
+    const [selfStatus, setSelfStatus] = useState("Present");
+    const [selfSessionId, setSelfSessionId] = useState("");
+    const [selfRemarks, setSelfRemarks] = useState("");
+    const [selfSessions, setSelfSessions] = useState([]);
+    const [selfSubmitting, setSelfSubmitting] = useState(false);
+    const [selfFeedback, setSelfFeedback] = useState(null);
+
     // Year selection range (last year to next 2 years)
     const yearOptions = useMemo(() => {
         return [currentYear - 1, currentYear, currentYear + 1, currentYear + 2];
@@ -322,8 +331,109 @@ export default function AttendanceMatrixPage() {
     }, [isMasterAdmin, isBranchAdmin, isSuperAdmin, selectedAcademy, selectedBranch, selectedMonth, selectedYear, user]);
 
     useEffect(() => {
+        if (isMasterAdmin || !user?.id) return;
+        let cancelled = false;
+        (async () => {
+            try {
+                const res = await fetch("/api/account");
+                const json = await res.json();
+                if (!cancelled && res.ok && json.success && Array.isArray(json.data?.enrolled_programs)) {
+                    setSelfSessions(json.data.enrolled_programs);
+                }
+            } catch (_) {
+                /* optional enrichment */
+            }
+        })();
+        return () => { cancelled = true; };
+    }, [isMasterAdmin, user?.id]);
+
+    useEffect(() => {
         loadMatrixData();
     }, [loadMatrixData]);
+
+    const minSelfDateStr = useMemo(() => {
+        const d = new Date(currentYear, currentMonth - 1, currentDay - 7);
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    }, [currentYear, currentMonth, currentDay]);
+
+    const selfExistingStatus = (user?.id && selfDate) ? (attendanceMap[`${user.id}_${selfDate}`] || "") : "";
+
+    const handleSelfCheckIn = async (e) => {
+        e.preventDefault();
+        if (!user?.id || selfSubmitting) return;
+        setSelfFeedback(null);
+
+        if (!selfDate || selfDate < minSelfDateStr || selfDate > todayDateStr) {
+            setSelfFeedback({ type: "error", message: "Attendance date must be between today and the past 7 days." });
+            return;
+        }
+
+        const selfUserRecord = users[0];
+        const doj = selfUserRecord?.date_of_joining ? String(selfUserRecord.date_of_joining).slice(0, 10) : null;
+        if (doj && selfDate < doj) {
+            setSelfFeedback({ type: "error", message: `Attendance cannot be marked before your joining date (${doj}).` });
+            return;
+        }
+
+        if (selfExistingStatus) {
+            setSelfFeedback({
+                type: "error",
+                message: `Attendance for ${selfDate} is already marked as "${selfExistingStatus}". Duplicate check-in prevented.`,
+            });
+            return;
+        }
+
+        const chosenSession = selfSessions.find((s) => String(s.user_program_id) === String(selfSessionId));
+        const attType = String(user?.user_type || "").toLowerCase().includes("player") ? "Player" : "Staff";
+
+        setSelfSubmitting(true);
+        try {
+            const payload = {
+                academy_id: Number(user?.academy_id || 1),
+                branch_id: Number(user?.branch_id || 1),
+                user_id: user.id,
+                attendance_type: attType,
+                attendance_date: selfDate,
+                attendance_status: selfStatus,
+                remarks: selfRemarks.trim() || null,
+                prevent_duplicate: true,
+                self_checkin: true,
+            };
+            if (chosenSession?.batch_id) {
+                payload.batch_id = Number(chosenSession.batch_id);
+            } else if (chosenSession?.user_program_id) {
+                payload.user_program_id = Number(chosenSession.user_program_id);
+            }
+
+            const res = await fetch("/api/attendance", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload),
+            });
+            const json = await res.json();
+            if (!res.ok || !json.success) {
+                throw new Error(json.message || "Failed to record daily attendance.");
+            }
+
+            setAttendanceMap((prev) => ({
+                ...prev,
+                [`${user.id}_${selfDate}`]: selfStatus,
+            }));
+            setSelfRemarks("");
+            setSelfFeedback({
+                type: "success",
+                message: `Your attendance for ${selfDate} has been marked as "${selfStatus}".`,
+            });
+            showToast(`Attendance marked for ${selfDate} (${selfStatus})`, "success");
+            await loadMatrixData();
+        } catch (err) {
+            const msg = err.message || "Failed to record attendance.";
+            setSelfFeedback({ type: "error", message: msg });
+            showToast(msg, "error");
+        } finally {
+            setSelfSubmitting(false);
+        }
+    };
 
     // Auto-save Attendance Status on Dropdown Select
     const handleStatusChange = async (targetUser, day, newStatus) => {
@@ -669,6 +779,107 @@ export default function AttendanceMatrixPage() {
                     </div>
                 </div>
             </div>
+
+            {/* Self Daily Attendance Check-In Card */}
+            {!isMasterAdmin && (
+                <div className="card border-0 shadow-sm rounded-4 mb-3 overflow-hidden" style={{ borderLeft: "4px solid #00A88F" }}>
+                    <div className="card-body p-3 p-md-4 bg-white">
+                        <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                            <div>
+                                <h5 className="mb-1 fw-bold d-flex align-items-center gap-2" style={{ color: "#071E26" }}>
+                                    <UserCheck size={20} style={{ color: "#00A88F" }} />
+                                    Mark My Daily Attendance
+                                </h5>
+                                <p className="text-muted small mb-0">
+                                    Check in for today or update within the 7-day window. Duplicate check-ins for the same date are prevented.
+                                </p>
+                            </div>
+                            {selfExistingStatus && (
+                                <span className="badge rounded-pill px-3 py-2 fw-semibold" style={{ backgroundColor: "#E6F7F4", color: "#063D43", border: "1px solid #00A88F" }}>
+                                    <CheckCircle2 size={14} className="me-1 inline" />
+                                    Already Marked ({selfDate}): {selfExistingStatus}
+                                </span>
+                            )}
+                        </div>
+
+                        {selfFeedback && (
+                            <div className={`alert ${selfFeedback.type === "error" ? "alert-danger" : "alert-success"} py-2 px-3 small d-flex align-items-center gap-2 mb-3`}>
+                                {selfFeedback.type === "error" ? <AlertCircle size={16} /> : <CheckCircle2 size={16} />}
+                                <span>{selfFeedback.message}</span>
+                            </div>
+                        )}
+
+                        <form onSubmit={handleSelfCheckIn} className="row g-3 align-items-end">
+                            <div className="col-12 col-sm-6 col-lg-3">
+                                <label className="form-label small fw-semibold text-muted mb-1">Attendance Date</label>
+                                <input
+                                    type="date"
+                                    className="form-control form-control-sm"
+                                    value={selfDate}
+                                    min={minSelfDateStr}
+                                    max={todayDateStr}
+                                    onChange={(e) => {
+                                        setSelfDate(e.target.value);
+                                        setSelfFeedback(null);
+                                    }}
+                                    required
+                                />
+                            </div>
+                            <div className="col-12 col-sm-6 col-lg-3">
+                                <label className="form-label small fw-semibold text-muted mb-1">Status</label>
+                                <select
+                                    className="form-select form-select-sm"
+                                    value={selfStatus}
+                                    onChange={(e) => setSelfStatus(e.target.value)}
+                                >
+                                    <option value="Present">Present</option>
+                                    <option value="Late">Late</option>
+                                    <option value="Half Day">Half Day</option>
+                                    <option value="Leave">Leave</option>
+                                </select>
+                            </div>
+                            {selfSessions.length > 0 && (
+                                <div className="col-12 col-sm-6 col-lg-3">
+                                    <label className="form-label small fw-semibold text-muted mb-1">Batch / Program Session</label>
+                                    <select
+                                        className="form-select form-select-sm"
+                                        value={selfSessionId}
+                                        onChange={(e) => setSelfSessionId(e.target.value)}
+                                    >
+                                        <option value="">General Academy Session</option>
+                                        {selfSessions.map((s) => (
+                                            <option key={s.user_program_id} value={s.user_program_id}>
+                                                {s.batch_name ? `${s.batch_name} (${s.program_name || "Batch"})` : s.program_name || "Training Program"}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+                            )}
+                            <div className={`col-12 ${selfSessions.length > 0 ? "col-sm-6 col-lg-3" : "col-sm-12 col-lg-6"}`}>
+                                <label className="form-label small fw-semibold text-muted mb-1">Notes (Optional)</label>
+                                <div className="d-flex gap-2">
+                                    <input
+                                        type="text"
+                                        className="form-control form-control-sm"
+                                        placeholder="Session / arrival note"
+                                        value={selfRemarks}
+                                        onChange={(e) => setSelfRemarks(e.target.value)}
+                                        maxLength={140}
+                                    />
+                                    <button
+                                        type="submit"
+                                        className="btn btn-sm text-white fw-semibold px-3 text-nowrap"
+                                        style={{ backgroundColor: selfExistingStatus ? "#64748b" : "#00A88F" }}
+                                        disabled={selfSubmitting || Boolean(selfExistingStatus)}
+                                    >
+                                        {selfSubmitting ? "Saving..." : selfExistingStatus ? "Marked" : "Mark Attendance"}
+                                    </button>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
 
             {/* Filter Card */}
             <div className={styles.filterCard}>

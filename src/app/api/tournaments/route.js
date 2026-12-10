@@ -58,8 +58,18 @@ export async function GET(request) {
                 )`;
                 params.push(authUser.id);
             } else if (authUser.isBranchAdmin && authUser.branch_id) {
-                where += ` AND t.branch_id = ? AND t.academy_id = ?`;
-                params.push(authUser.branch_id, authUser.academy_id);
+                where += ` AND t.academy_id = ? AND (
+                    t.branch_id = ?
+                    OR t.branch_id IS NULL
+                    OR t.id IN (SELECT DISTINCT m.tournament_id FROM cst_matches m WHERE m.branch_id = ? AND m.tournament_id IS NOT NULL)
+                    OR t.id IN (
+                        SELECT DISTINCT tt.tournament_id
+                        FROM cst_tournament_teams tt
+                        INNER JOIN cst_teams tm ON tm.id = tt.team_id
+                        WHERE tm.branch_id = ? AND tt.is_deleted = 0
+                    )
+                )`;
+                params.push(authUser.academy_id, authUser.branch_id, authUser.branch_id, authUser.branch_id);
             } else if (authUser.isAcademyAdmin && authUser.academy_id) {
                 where += ` AND t.academy_id = ?`;
                 params.push(authUser.academy_id);

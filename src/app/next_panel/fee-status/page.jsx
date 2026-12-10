@@ -158,6 +158,7 @@ export default function FeeStatusPage() {
     const userRole = String(user?.user_type || "").trim().toLowerCase().replace(/[_-]+/g, " ");
     const isPlayer = userRole.includes("player") || String(user?.user_type) === "7";
     const isCoach = userRole.includes("coach") || String(user?.user_type) === "3" || Boolean(user?.isCoach);
+    const canManageFees = !isPlayer && !isCoach;
 
     // Clean notice param from browser URL without triggering reload
     useEffect(() => {
@@ -363,10 +364,12 @@ export default function FeeStatusPage() {
                                 <p className="text-muted mb-0">
                                     {isPlayer
                                         ? "Track your personal fee dues, program subscriptions, tournament and match fee history."
-                                        : "Track fees charged for tournaments, matches and ground bookings."}
+                                        : isCoach
+                                        ? "View Monthly, Program, Match, and Tournament fee records for players in your assigned batches."
+                                        : "Track fees charged for tournaments, matches, programs and ground bookings."}
                                 </p>
                             </div>
-                            {!isPlayer && (
+                            {canManageFees && (
                                 <Link href="/next_panel/fee-status/new" className="btn btn-primary px-4">
                                     <Wallet size={18} /> Add Fee
                                 </Link>
@@ -517,7 +520,7 @@ export default function FeeStatusPage() {
                                                         >
                                                             <Eye size={16} />
                                                         </Link>
-                                                        {isPendingOrPartial && !isPlayer && (
+                                                        {isPendingOrPartial && canManageFees && (
                                                             <Link
                                                                 href={
                                                                     item.fee_type === "Program Fee"
@@ -531,7 +534,7 @@ export default function FeeStatusPage() {
                                                                 <CreditCard size={16} />
                                                             </Link>
                                                         )}
-                                                        {!isPlayer && (
+                                                        {canManageFees && (
                                                             <>
                                                                 <Link
                                                                     href={

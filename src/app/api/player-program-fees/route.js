@@ -165,11 +165,11 @@ f.id,
             sql += ` AND (ap.user_id = ? OR up.user_id = ? OR (ap.email = ? AND ? IS NOT NULL)) `;
             values.push(authUser.id, authUser.id, authUser.email || null, authUser.email || null);
         } else if (authUser.isCoach) {
-            // Coach: ONLY batch players assigned to this coach, and ONLY pending/partial dues
-            sql += ` AND f.payment_status != 'Paid' AND f.admission_players_id IN (
-                SELECT up.admission_players_id
-                FROM cst_user_programs up
-                JOIN cst_batch_players bp ON bp.user_program_id = up.id
+            // Coach: All Monthly & Program fee records (Paid, Partial, Pending) for batch players assigned to this coach
+            sql += ` AND f.admission_players_id IN (
+                SELECT up2.admission_players_id
+                FROM cst_user_programs up2
+                JOIN cst_batch_players bp ON bp.user_program_id = up2.id
                 JOIN cst_batch_coaches bc ON bc.batch_id = bp.batch_id
                 WHERE bc.coach_user_id = ? AND bc.status = 1 AND bc.is_deleted = 0
             )`;

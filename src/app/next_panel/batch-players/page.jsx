@@ -30,6 +30,7 @@ const STATUS_BADGE = {
 
 export default function BatchPlayersPage() {
     const { user } = useUser();
+    const isCoach = String(user?.user_type || "").toLowerCase().includes("coach") || String(user?.user_type || "") === "3" || Boolean(user?.isCoach);
     const hasSessionUser = Boolean(user);
     const userAcademyId = user?.academy_id;
     const hasAssignedAcademy =
@@ -202,12 +203,14 @@ export default function BatchPlayersPage() {
                 coachesCount={coachesCount}
                 playersCount={stats.active}
                 actionButton={
-                    <Link
-                        href="/next_panel/batch-players/new"
-                        className="btn btn-primary d-flex align-items-center gap-1 fw-semibold shadow-sm"
-                    >
-                        <Plus size={16} /> Assign Player
-                    </Link>
+                    !isCoach ? (
+                        <Link
+                            href="/next_panel/batch-players/new"
+                            className="btn btn-primary d-flex align-items-center gap-1 fw-semibold shadow-sm"
+                        >
+                            <Plus size={16} /> Assign Player
+                        </Link>
+                    ) : null
                 }
             />
 
@@ -377,7 +380,7 @@ export default function BatchPlayersPage() {
                                 <thead className="table-light">
                                     <tr>
                                         <th style={{ width: "40px" }} className="text-center">#</th>
-                                        <th style={{ width: "100px" }} className="text-end">Actions</th>
+                                        {!isCoach && <th style={{ width: "100px" }} className="text-end">Actions</th>}
                                         <th>Player Details</th>
                                         <th>Training Batch</th>
                                         <th>Program & Branch</th>
@@ -390,27 +393,29 @@ export default function BatchPlayersPage() {
                                         <tr key={item.id}>
                                             <td className="text-center text-muted small">{(page - 1) * PAGE_SIZE + index + 1}</td>
 
-                                            <td className="text-end">
-                                                <div className="d-inline-flex gap-1">
-                                                    <Link
-                                                        href={`/next_panel/batch-players/${item.id}/edit`}
-                                                        className="btn btn-sm btn-outline-primary p-1"
-                                                        title="Edit Assignment / Transfer"
-                                                    >
-                                                        <Edit size={14} />
-                                                    </Link>
-                                                    {item.status === "Active" && (
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => handleDelete(item)}
-                                                            className="btn btn-sm btn-outline-danger p-1"
-                                                            title="Mark as Left"
+                                            {!isCoach && (
+                                                <td className="text-end">
+                                                    <div className="d-inline-flex gap-1">
+                                                        <Link
+                                                            href={`/next_panel/batch-players/${item.id}/edit`}
+                                                            className="btn btn-sm btn-outline-primary p-1"
+                                                            title="Edit Assignment / Transfer"
                                                         >
-                                                            <Trash2 size={14} />
-                                                        </button>
-                                                    )}
-                                                </div>
-                                            </td>
+                                                            <Edit size={14} />
+                                                        </Link>
+                                                        {item.status === "Active" && (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => handleDelete(item)}
+                                                                className="btn btn-sm btn-outline-danger p-1"
+                                                                title="Mark as Left"
+                                                            >
+                                                                <Trash2 size={14} />
+                                                            </button>
+                                                        )}
+                                                    </div>
+                                                </td>
+                                            )}
                                             <td>
                                                 <div className="fw-bold text-dark">
                                                     {item.first_name} {item.last_name}

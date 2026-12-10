@@ -195,9 +195,7 @@ export default function Header({
 
   const isMatchesActive =
     pathname.startsWith("/matches") ||
-    pathname.startsWith("/tournaments") ||
-    pathname.startsWith("/ground-booking") ||
-    pathname.startsWith("/my-bookings");
+    pathname.startsWith("/tournaments");
 
   return (
     <>
@@ -377,20 +375,6 @@ export default function Header({
                 >
                   Tournaments &amp; Cups
                 </Link>
-                <Link
-                  href="/ground-booking"
-                  className={pathname === "/ground-booking" ? "is-active" : ""}
-                  onClick={closeDesktopDropdown}
-                >
-                  Ground Booking
-                </Link>
-                <Link
-                  href="/my-bookings"
-                  className={pathname === "/my-bookings" ? "is-active" : ""}
-                  onClick={closeDesktopDropdown}
-                >
-                  My Slot Bookings
-                </Link>
               </div>
             </li>
             <li>
@@ -496,20 +480,20 @@ export default function Header({
                       </Link>
                     )}
                     <Link
-                      href="/my-bookings"
-                      className="dropdown-item"
-                      style={{ display: "block", padding: "10px 14px", fontSize: "14px", color: "var(--navy)" }}
-                      onClick={() => setUserDropdownOpen(false)}
-                    >
-                      <i className="bi bi-calendar-check me-2"></i>My Bookings
-                    </Link>
-                    <Link
                       href="/orders"
                       className="dropdown-item"
                       style={{ display: "block", padding: "10px 14px", fontSize: "14px", color: "var(--navy)" }}
                       onClick={() => setUserDropdownOpen(false)}
                     >
                       <i className="bi bi-receipt me-2"></i>My Orders
+                    </Link>
+                    <Link
+                      href="/profile"
+                      className="dropdown-item"
+                      style={{ display: "block", padding: "10px 14px", fontSize: "14px", color: "var(--navy)" }}
+                      onClick={() => setUserDropdownOpen(false)}
+                    >
+                      <i className="bi bi-person-badge me-2"></i>My Account
                     </Link>
                     <button
                       type="button"
@@ -682,20 +666,6 @@ export default function Header({
                 onClick={closeNav}
               >
                 Tournaments &amp; Cups
-              </Link>
-              <Link
-                className={`sub ${pathname === "/ground-booking" ? "is-active" : ""}`}
-                href="/ground-booking"
-                onClick={closeNav}
-              >
-                Ground Booking
-              </Link>
-              <Link
-                className={`sub ${pathname === "/my-bookings" ? "is-active" : ""}`}
-                href="/my-bookings"
-                onClick={closeNav}
-              >
-                My Slot Bookings
               </Link>
             </div>
           )}

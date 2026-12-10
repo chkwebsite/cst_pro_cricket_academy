@@ -26,15 +26,23 @@ export async function GET(request) {
 
         if (authUser) {
             const roleId = Number(authUser.role_id);
-            if (authUser.isPlayer) {
+            if (authUser.isPlayer || authUser.isCoach) {
                 conditions.push("(o.customer_user_id = ? OR LOWER(o.customer_email) = LOWER(?))");
                 values.push(authUser.id, authUser.email || "");
             } else if (roleId === 2) {
                 conditions.push("o.academy_id = ?");
                 values.push(authUser.academy_id);
-            } else if (roleId === 3) {
-                conditions.push("o.fulfillment_branch_id = ?");
-                values.push(authUser.branch_id);
+            } else if (authUser.isBranchAdmin && authUser.branch_id) {
+                conditions.push(`(
+                    o.fulfillment_branch_id = ?
+                    OR o.customer_user_id = ?
+                    OR o.customer_user_id IN (SELECT id FROM cst_users WHERE branch_id = ? AND is_deleted = 0)
+                    OR LOWER(COALESCE(o.customer_email, '')) IN (
+                        SELECT LOWER(email) FROM cst_users
+                        WHERE branch_id = ? AND is_deleted = 0 AND email IS NOT NULL AND email != ''
+                    )
+                )`);
+                values.push(authUser.branch_id, authUser.id, authUser.branch_id, authUser.branch_id);
             } else if (roleId !== 1) {
                 if (authUser.branchIds && authUser.branchIds.length > 0) {
                     const placeholders = authUser.branchIds.map(() => "?").join(", ");

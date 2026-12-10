@@ -28,6 +28,7 @@ import {
     ShoppingBag,
     ShoppingCart,
     UserCheck,
+    UserCircle,
     Users,
     Video,
     X,
@@ -47,6 +48,8 @@ const iconMap = {
     "player-dashboard": LayoutDashboard,
     "my-orders": ShoppingBag,
     orders: ShoppingBag,
+    account: UserCircle,
+    "user-circle": UserCircle,
     "shopping-bag": ShoppingBag,
     "shopping-cart": ShoppingCart,
     "layout-dashboard": LayoutDashboard,
@@ -453,75 +456,91 @@ export default function Sidebar({ children }) {
                         return accountantUrls.has(m.menu_url);
                     });
                 } else if (role === ROLES.COACH) {
-                    // Coach: Dashboard, My Attendance, My Batches, My Batch Players, Player Attendance, Player Fee Dues
+                    // Coach: Dashboard, My Batches, Batch Players, All Assigned Batch Player Fees, Attendance, My Orders, Account
                     const coachUrls = new Set([
                         "/next_panel/dashboard",
-                        "/next_panel/attendance",
                         "/next_panel/batches",
                         "/next_panel/batch-players",
-                        "/next_panel/player-attendance",
-                        "/next_panel/fee-status",
                         "/next_panel/player-program-fees",
+                        "/next_panel/player-fees-matrix",
+                        "/next_panel/fee-status",
+                        "/next_panel/player-attendance",
+                        "/next_panel/attendance",
+                        "/next_panel/my-orders",
+                        "/next_panel/account",
                     ]);
                     const coachItems = allMenus
-                        .filter((m) => coachUrls.has(m.menu_url))
+                        .filter((m) => coachUrls.has(normalizeMenuPath(m.menu_url)) || coachUrls.has(m.menu_url))
                         .map((m) => {
-                            if (m.menu_url === "/next_panel/dashboard") {
-                                return { ...m, parent_id: null, menu_name: "Dashboard", menu_title: "Dashboard", menu_icon: "layout-dashboard", menu_order: 0 };
+                            const url = normalizeMenuPath(m.menu_url) || m.menu_url;
+                            if (url === "/next_panel/dashboard") {
+                                return { ...m, parent_id: null, menu_url: url, menu_name: "Dashboard", menu_title: "Dashboard", menu_icon: "layout-dashboard", menu_order: 0 };
                             }
-                            if (m.menu_url === "/next_panel/attendance") {
-                                return { ...m, parent_id: null, menu_name: "My Attendance", menu_title: "My Attendance", menu_icon: "calendar-check", menu_order: 1 };
+                            if (url === "/next_panel/batches") {
+                                return { ...m, parent_id: null, menu_url: url, menu_name: "My Batches", menu_title: "My Batches", menu_icon: "layers", menu_order: 1 };
                             }
-                            if (m.menu_url === "/next_panel/batches") {
-                                return { ...m, parent_id: null, menu_name: "My Batches", menu_title: "My Batches", menu_order: 2 };
+                            if (url === "/next_panel/batch-players") {
+                                return { ...m, parent_id: null, menu_url: url, menu_name: "Batch Players", menu_title: "Batch Players", menu_icon: "users", menu_order: 2 };
                             }
-                            if (m.menu_url === "/next_panel/batch-players") {
-                                return { ...m, parent_id: null, menu_name: "My Batch Players", menu_title: "My Batch Players", menu_order: 3 };
+                            if (url === "/next_panel/player-program-fees") {
+                                return { ...m, parent_id: null, menu_url: url, menu_name: "Monthly & Program Fees", menu_title: "Monthly & Program Fees", menu_icon: "receipt", menu_order: 3 };
                             }
-                            if (m.menu_url === "/next_panel/player-attendance") {
-                                return { ...m, parent_id: null, menu_name: "Player Attendance", menu_title: "Player Attendance", menu_order: 4 };
+                            if (url === "/next_panel/player-fees-matrix") {
+                                return { ...m, parent_id: null, menu_url: url, menu_name: "12-Month Fee Matrix", menu_title: "12-Month Fee Matrix", menu_icon: "calendar", menu_order: 4 };
                             }
-                            if (m.menu_url === "/next_panel/player-program-fees" || m.menu_url === "/next_panel/fee-status") {
-                                return { ...m, parent_id: null, menu_name: "Player Fee Dues", menu_title: "Player Fee Dues", menu_order: 5 };
+                            if (url === "/next_panel/fee-status") {
+                                return { ...m, parent_id: null, menu_url: url, menu_name: "Match & Tournament Fees", menu_title: "Match & Tournament Fees", menu_icon: "fee-status", menu_order: 5 };
                             }
-                            return { ...m, parent_id: null };
+                            if (url === "/next_panel/player-attendance") {
+                                return { ...m, parent_id: null, menu_url: url, menu_name: "Player Attendance", menu_title: "Player Attendance", menu_icon: "calendar-check", menu_order: 6 };
+                            }
+                            if (url === "/next_panel/attendance") {
+                                return { ...m, parent_id: null, menu_url: url, menu_name: "My Attendance", menu_title: "My Attendance", menu_icon: "calendar-check", menu_order: 7 };
+                            }
+                            if (url === "/next_panel/my-orders") {
+                                return { ...m, parent_id: null, menu_url: url, menu_name: "My Orders", menu_title: "My Orders", menu_icon: "shopping-bag", menu_order: 8 };
+                            }
+                            if (url === "/next_panel/account") {
+                                return { ...m, parent_id: null, menu_url: url, menu_name: "Account", menu_title: "Account", menu_icon: "account", menu_order: 9 };
+                            }
+                            return { ...m, parent_id: null, menu_url: url };
                         });
-                    // Ensure Dashboard is always included for Coach
-                    if (!coachItems.some((m) => m.menu_url === "/next_panel/dashboard")) {
-                        coachItems.unshift({
-                            id: 99990,
-                            parent_id: null,
-                            menu_key: "dashboard",
-                            menu_name: "Dashboard",
-                            menu_title: "Dashboard",
-                            menu_url: "/next_panel/dashboard",
-                            menu_icon: "layout-dashboard",
-                            menu_order: 0,
-                        });
-                    }
-                    // Remove duplicate fee item if both match
-                    const seenUrls = new Set();
-                    filtered = coachItems.filter((item) => {
-                        if (item.menu_name === "Player Fee Dues") {
-                            if (seenUrls.has("fee_dues")) return false;
-                            seenUrls.add("fee_dues");
+
+                    const requiredCoachMenus = [
+                        { id: 99990, menu_key: "dashboard", menu_name: "Dashboard", menu_url: "/next_panel/dashboard", menu_icon: "layout-dashboard", menu_order: 0 },
+                        { id: 99981, menu_key: "batches", menu_name: "My Batches", menu_url: "/next_panel/batches", menu_icon: "layers", menu_order: 1 },
+                        { id: 99982, menu_key: "batch-players", menu_name: "Batch Players", menu_url: "/next_panel/batch-players", menu_icon: "users", menu_order: 2 },
+                        { id: 99983, menu_key: "player-program-fees", menu_name: "Monthly & Program Fees", menu_url: "/next_panel/player-program-fees", menu_icon: "receipt", menu_order: 3 },
+                        { id: 99984, menu_key: "player-fees-matrix", menu_name: "12-Month Fee Matrix", menu_url: "/next_panel/player-fees-matrix", menu_icon: "calendar", menu_order: 4 },
+                        { id: 99985, menu_key: "fee-status", menu_name: "Match & Tournament Fees", menu_url: "/next_panel/fee-status", menu_icon: "fee-status", menu_order: 5 },
+                        { id: 99986, menu_key: "player-attendance", menu_name: "Player Attendance", menu_url: "/next_panel/player-attendance", menu_icon: "calendar-check", menu_order: 6 },
+                        { id: 99987, menu_key: "attendance", menu_name: "My Attendance", menu_url: "/next_panel/attendance", menu_icon: "calendar-check", menu_order: 7 },
+                        { id: 99988, menu_key: "my-orders", menu_name: "My Orders", menu_url: "/next_panel/my-orders", menu_icon: "shopping-bag", menu_order: 8 },
+                        { id: 99989, menu_key: "account", menu_name: "Account", menu_url: "/next_panel/account", menu_icon: "account", menu_order: 9 },
+                    ];
+
+                    const presentCoachUrls = new Set(coachItems.map((m) => normalizeMenuPath(m.menu_url)));
+                    requiredCoachMenus.forEach((reqItem) => {
+                        if (!presentCoachUrls.has(reqItem.menu_url)) {
+                            coachItems.push({ ...reqItem, parent_id: null, menu_title: reqItem.menu_name });
+                            presentCoachUrls.add(reqItem.menu_url);
                         }
-                        return true;
-                    }).sort((a, b) => (Number(a.menu_order) || 99) - (Number(b.menu_order) || 99));
+                    });
+
+                    filtered = coachItems.sort((a, b) => (Number(a.menu_order) || 99) - (Number(b.menu_order) || 99));
                 } else if (userIsPlayer) {
                     // PLAYER SPECIFIC MENU RULES:
                     // 1. "Player Dashboard" is shown at the top. General "Dashboard" (/next_panel/dashboard) is removed.
-                    // 2. "Product master" and administrative management menus MUST NOT be shown.
-                    // 3. Permitted player menus: Player Dashboard, My Attendance, My Fee Status, My Program Fees, Ground Availability, Ground Bookings, My Orders.
+                    // 2. Ground/Slot Booking and administrative management menus MUST NOT be shown.
+                    // 3. Permitted player menus: Player Dashboard, My Attendance, My Fee Status, My Program Fees, My Orders, Account.
                     const playerAllowedUrls = new Set([
                         "/next_panel/player-dashboard",
                         "/next_panel/attendance",
                         "/next_panel/fee-status",
                         "/next_panel/player-program-fees",
-                        "/next_panel/ground-availability",
-                        "/next_panel/ground-bookings",
                         "/next_panel/orders",
                         "/next_panel/my-orders",
+                        "/next_panel/account",
                     ]);
 
                     (Array.isArray(permissions) ? permissions : []).forEach((p) => {
@@ -532,7 +551,9 @@ export default function Sidebar({ children }) {
                             url !== "/next_panel/dashboard" &&
                             !url.includes("product") &&
                             !url.includes("stock") &&
-                            !url.includes("order-payments")
+                            !url.includes("order-payments") &&
+                            !url.includes("ground") &&
+                            !url.includes("slot")
                         ) {
                             playerAllowedUrls.add(url);
                         }
@@ -540,11 +561,16 @@ export default function Sidebar({ children }) {
 
                     const playerItems = allMenus
                         .filter((m) => {
-                            // Strictly remove general dashboard for player
+                            // Strictly remove general dashboard and all Ground/Slot pages for player
                             if (
                                 m.menu_url === "/next_panel/dashboard" ||
                                 m.menu_key === "dashboard"
                             ) return false;
+                            const rawKey = String(m.menu_key || "").toLowerCase();
+                            const rawUrl = String(m.menu_url || "").toLowerCase();
+                            if (rawKey.includes("ground") || rawKey.includes("slot") || rawUrl.includes("ground") || rawUrl.includes("slot")) {
+                                return false;
+                            }
                             if (m.id === 54 || m.menu_key === "Product_Master" || m.menu_key === "store-management") return false;
                             if (["product-categories", "products", "product-images", "product-stock", "order-payments"].includes(m.menu_key)) return false;
                             const normUrl = normalizeMenuPath(m.menu_url);
@@ -597,37 +623,26 @@ export default function Sidebar({ children }) {
                                     menu_order: 3,
                                 };
                             }
-                            if (normUrl === "/next_panel/ground-availability" || m.menu_key === "ground-availability") {
-                                return {
-                                    ...m,
-                                    parent_id: null,
-                                    menu_url: "/next_panel/ground-availability",
-                                    menu_name: "Ground Availability",
-                                    menu_title: "Ground Availability",
-                                    menu_icon: "ground-availability",
-                                    menu_order: 4,
-                                };
-                            }
-                            if (normUrl === "/next_panel/ground-bookings" || m.menu_key === "ground-bookings") {
-                                return {
-                                    ...m,
-                                    parent_id: null,
-                                    menu_url: "/next_panel/ground-bookings",
-                                    menu_name: "Ground Bookings",
-                                    menu_title: "Ground Bookings",
-                                    menu_icon: "ground-bookings",
-                                    menu_order: 5,
-                                };
-                            }
                             if (normUrl === "/next_panel/orders" || m.menu_key === "orders" || normUrl === "/next_panel/my-orders") {
                                 return {
                                     ...m,
                                     parent_id: null,
-                                    menu_url: "/next_panel/orders",
+                                    menu_url: "/next_panel/my-orders",
                                     menu_name: "My Orders",
                                     menu_title: "My Orders",
                                     menu_icon: "shopping-bag",
-                                    menu_order: 6,
+                                    menu_order: 4,
+                                };
+                            }
+                            if (normUrl === "/next_panel/account" || m.menu_key === "account") {
+                                return {
+                                    ...m,
+                                    parent_id: null,
+                                    menu_url: "/next_panel/account",
+                                    menu_name: "Account",
+                                    menu_title: "Account",
+                                    menu_icon: "account",
+                                    menu_order: 5,
                                 };
                             }
                             return {
@@ -689,42 +704,29 @@ export default function Sidebar({ children }) {
                         });
                     }
 
-                    if (!playerItems.some((m) => normalizeMenuPath(m.menu_url) === "/next_panel/ground-availability")) {
+                    if (!playerItems.some((m) => normalizeMenuPath(m.menu_url) === "/next_panel/my-orders")) {
                         playerItems.push({
-                            id: 99995,
+                            id: 99998,
                             parent_id: null,
-                            menu_key: "ground-availability",
-                            menu_name: "Ground Availability",
-                            menu_title: "Ground Availability",
-                            menu_url: "/next_panel/ground-availability",
-                            menu_icon: "ground-availability",
+                            menu_key: "my-orders",
+                            menu_name: "My Orders",
+                            menu_title: "My Orders",
+                            menu_url: "/next_panel/my-orders",
+                            menu_icon: "shopping-bag",
                             menu_order: 4,
                         });
                     }
 
-                    if (!playerItems.some((m) => normalizeMenuPath(m.menu_url) === "/next_panel/ground-bookings")) {
+                    if (!playerItems.some((m) => normalizeMenuPath(m.menu_url) === "/next_panel/account")) {
                         playerItems.push({
-                            id: 99993,
+                            id: 99999,
                             parent_id: null,
-                            menu_key: "ground-bookings",
-                            menu_name: "Ground Bookings",
-                            menu_title: "Ground Bookings",
-                            menu_url: "/next_panel/ground-bookings",
-                            menu_icon: "ground-bookings",
+                            menu_key: "account",
+                            menu_name: "Account",
+                            menu_title: "Account",
+                            menu_url: "/next_panel/account",
+                            menu_icon: "account",
                             menu_order: 5,
-                        });
-                    }
-
-                    if (!playerItems.some((m) => normalizeMenuPath(m.menu_url) === "/next_panel/orders")) {
-                        playerItems.push({
-                            id: 99998,
-                            parent_id: null,
-                            menu_key: "orders",
-                            menu_name: "My Orders",
-                            menu_title: "My Orders",
-                            menu_url: "/next_panel/orders",
-                            menu_icon: "shopping-bag",
-                            menu_order: 6,
                         });
                     }
 

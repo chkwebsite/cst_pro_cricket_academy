@@ -79,7 +79,7 @@ WHERE 1 = 1
         const values = [];
 
         if (authUser) {
-            if (authUser.isPlayer) {
+            if (authUser.isPlayer || authUser.isCoach) {
                 sql += " AND (o.customer_user_id = ? OR LOWER(o.customer_email) = LOWER(?))";
                 values.push(authUser.id, authUser.email || "");
             } else if (authUser.isSuperAdmin) {
@@ -91,9 +91,17 @@ WHERE 1 = 1
             } else if (authUser.isAcademyAdmin) {
                 sql += " AND (o.academy_id = ? OR b.academy_id = ?)";
                 values.push(authUser.academy_id, authUser.academy_id);
-            } else if (authUser.isBranchAdmin) {
-                sql += " AND o.fulfillment_branch_id = ?";
-                values.push(authUser.branch_id);
+            } else if (authUser.isBranchAdmin && authUser.branch_id) {
+                sql += ` AND (
+                    o.fulfillment_branch_id = ?
+                    OR o.customer_user_id = ?
+                    OR o.customer_user_id IN (SELECT id FROM cst_users WHERE branch_id = ? AND is_deleted = 0)
+                    OR LOWER(COALESCE(o.customer_email, '')) IN (
+                        SELECT LOWER(email) FROM cst_users
+                        WHERE branch_id = ? AND is_deleted = 0 AND email IS NOT NULL AND email != ''
+                    )
+                )`;
+                values.push(authUser.branch_id, authUser.id, authUser.branch_id, authUser.branch_id);
             } else {
                 if (authUser.accessibleBranchIds && authUser.accessibleBranchIds.length > 0) {
                     const placeholders = authUser.accessibleBranchIds.map(() => "?").join(", ");

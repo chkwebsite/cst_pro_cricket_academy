@@ -476,16 +476,22 @@ export default function PlayerDashboardPage() {
                     <CreditCard size={14} className="text-success" /> My Fee Status
                 </Link>
                 <Link
-                    href="/next_panel/ground-availability"
+                    href="/next_panel/player-program-fees"
                     className="btn btn-sm btn-white border rounded-pill shadow-sm px-3 py-1.5 d-inline-flex align-items-center gap-1.5 text-dark fw-semibold"
                 >
-                    <Calendar size={14} className="text-info" /> Ground Availability
+                    <DollarSign size={14} className="text-teal" /> Program Fees
                 </Link>
                 <Link
-                    href="/next_panel/orders"
+                    href="/next_panel/my-orders"
                     className="btn btn-sm btn-white border rounded-pill shadow-sm px-3 py-1.5 d-inline-flex align-items-center gap-1.5 text-dark fw-semibold"
                 >
                     <ShoppingBag size={14} className="text-warning" /> My Orders
+                </Link>
+                <Link
+                    href="/next_panel/account"
+                    className="btn btn-sm btn-white border rounded-pill shadow-sm px-3 py-1.5 d-inline-flex align-items-center gap-1.5 text-dark fw-semibold"
+                >
+                    <User size={14} className="text-primary" /> Account
                 </Link>
             </div>
 
@@ -991,15 +997,8 @@ export default function PlayerDashboardPage() {
                                         <h5 className="fw-bold text-dark font-oswald text-uppercase mb-1">
                                             All Upcoming Academy Fixtures
                                         </h5>
-                                        <p className="text-muted small mb-0">Upcoming matches scheduled across CST Cricket Academy grounds.</p>
+                                        <p className="text-muted small mb-0">Upcoming matches scheduled across CST Cricket Academy venues.</p>
                                     </div>
-                                    <Link
-                                        href="/next_panel/ground-availability"
-                                        onClick={handleRestrictedAction}
-                                        className="btn btn-sm btn-outline-primary rounded-pill px-3 shadow-sm d-inline-flex align-items-center gap-1.5"
-                                    >
-                                        <Calendar size={13} /> Check Ground Availability
-                                    </Link>
                                 </div>
 
                                 {upcomingMatches.length === 0 ? (

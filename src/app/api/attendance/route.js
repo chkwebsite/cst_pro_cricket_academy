@@ -205,7 +205,10 @@ export async function POST(request) {
                 check_out = item.check_out || null,
                 late_minutes = Number(item.late_minutes) || 0,
                 remarks = item.remarks || null,
-                marked_by = authUser.id
+                marked_by = authUser.id,
+                batch_id = item.batch_id || null,
+                user_program_id = item.user_program_id || null,
+                prevent_duplicate = item.prevent_duplicate === true || item.self_checkin === true,
             } = item;
 
             // Strict Role-Based Boundary Enforcement
@@ -305,6 +308,70 @@ export async function POST(request) {
                         success: false,
                         message: `Attendance cannot be marked before ${userDojRows[0].first_name || 'user'}'s joining date (${dojStr}).`
                     }, { status: 400 });
+                }
+            }
+
+            const normalizedDateStr = String(attendance_date).slice(0, 10);
+
+            // Optional Batch / Enrollment Validation for Player or Self Check-In
+            if (batch_id) {
+                const [batchRows] = await connection.execute(
+                    `SELECT bt.id, bt.batch_name
+                     FROM cst_batches bt
+                     WHERE bt.id = ? AND bt.is_deleted = 0
+                     LIMIT 1`,
+                    [Number(batch_id)]
+                );
+                if (batchRows.length === 0) {
+                    await connection.rollback();
+                    return NextResponse.json({
+                        success: false,
+                        message: "Selected training batch does not exist or is inactive."
+                    }, { status: 400 });
+                }
+                const batchLabel = batchRows[0].batch_name || `Batch #${batch_id}`;
+                if (!remarks || !String(remarks).toLowerCase().includes(batchLabel.toLowerCase())) {
+                    remarks = remarks ? `Batch: ${batchLabel} — ${remarks}` : `Batch: ${batchLabel}`;
+                }
+            } else if (user_program_id) {
+                const [progRows] = await connection.execute(
+                    `SELECT up.id, p.program_name
+                     FROM cst_user_programs up
+                     LEFT JOIN cst_programs p ON p.id = up.program_id
+                     WHERE up.id = ? AND up.user_id = ? AND up.is_deleted = 0
+                     LIMIT 1`,
+                    [Number(user_program_id), user_id]
+                );
+                if (progRows.length === 0) {
+                    await connection.rollback();
+                    return NextResponse.json({
+                        success: false,
+                        message: "Selected program enrollment does not belong to this user."
+                    }, { status: 403 });
+                }
+                const progLabel = progRows[0].program_name || `Program #${user_program_id}`;
+                if (!remarks || !String(remarks).toLowerCase().includes(progLabel.toLowerCase())) {
+                    remarks = remarks ? `Session: ${progLabel} — ${remarks}` : `Session: ${progLabel}`;
+                }
+            }
+
+            // Duplicate Prevention when self check-in / prevent_duplicate is requested
+            if (prevent_duplicate) {
+                const [existingRows] = await connection.execute(
+                    `SELECT id, attendance_status, remarks
+                     FROM cst_attendance
+                     WHERE user_id = ? AND attendance_date = ?
+                     LIMIT 1`,
+                    [user_id, normalizedDateStr]
+                );
+                if (existingRows.length > 0) {
+                    await connection.rollback();
+                    return NextResponse.json({
+                        success: false,
+                        alreadyMarked: true,
+                        message: `Attendance for ${normalizedDateStr} is already marked as "${existingRows[0].attendance_status}". Duplicate submission prevented.`,
+                        existing: existingRows[0],
+                    }, { status: 409 });
                 }
             }
 

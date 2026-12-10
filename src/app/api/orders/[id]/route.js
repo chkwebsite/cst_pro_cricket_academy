@@ -215,10 +215,33 @@ o.*,
         const authResult = await getAuthenticatedUser(request);
         const authUser = authResult?.user?.id ? authResult.user : (authResult?.id ? authResult : null);
         if (authUser) {
-            if (authUser.isPlayer) {
+            if (authUser.isPlayer || authUser.isCoach) {
                 if (Number(order.customer_user_id) !== Number(authUser.id) && String(order.customer_email || "").toLowerCase() !== String(authUser.email || "").toLowerCase()) {
                     return NextResponse.json(
                         { success: false, message: "Forbidden. You can only view your own orders." },
+                        { status: 403 }
+                    );
+                }
+            } else if (authUser.isBranchAdmin && authUser.branch_id) {
+                let isBranchCustomer = Number(order.fulfillment_branch_id) === Number(authUser.branch_id)
+                    || Number(order.customer_user_id) === Number(authUser.id);
+                if (!isBranchCustomer && order.customer_user_id) {
+                    const [cuRows] = await db.execute(
+                        "SELECT id FROM cst_users WHERE id = ? AND branch_id = ? AND is_deleted = 0 LIMIT 1",
+                        [order.customer_user_id, authUser.branch_id]
+                    );
+                    isBranchCustomer = cuRows.length > 0;
+                }
+                if (!isBranchCustomer && order.customer_email) {
+                    const [ceRows] = await db.execute(
+                        "SELECT id FROM cst_users WHERE LOWER(email) = LOWER(?) AND branch_id = ? AND is_deleted = 0 LIMIT 1",
+                        [order.customer_email, authUser.branch_id]
+                    );
+                    isBranchCustomer = ceRows.length > 0;
+                }
+                if (!isBranchCustomer) {
+                    return NextResponse.json(
+                        { success: false, message: "Forbidden. Order belongs to another branch." },
                         { status: 403 }
                     );
                 }

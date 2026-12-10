@@ -33,6 +33,7 @@ export default function PlayerProgramFeesPage() {
     const { user } = useUser();
     const role = getUserRole(user);
     const isPlayer = role === ROLES.PLAYER || String(user?.user_type || "").toLowerCase().includes("player") || String(user?.user_type || "") === "7";
+    const isCoach = role === ROLES.COACH || String(user?.user_type || "").toLowerCase().includes("coach") || String(user?.user_type || "") === "3";
     const isAdminOrAccountant = [ROLES.SUPER_ADMIN, ROLES.ACADEMY_ADMIN, ROLES.BRANCH_ADMIN, ROLES.ACCOUNTANT].includes(role);
 
     const hasSessionUser = Boolean(user);
@@ -168,10 +169,20 @@ export default function PlayerProgramFeesPage() {
                     <small className="text-muted">
                         {isPlayer
                             ? "View your coaching program fees, monthly dues and payment status."
+                            : isCoach
+                            ? "View Monthly & Program fee records for players in your assigned batches."
                             : "Manage recurring monthly fee invoices, collections, and dues."}
                     </small>
                 </div>
                 <div className="d-flex gap-2">
+                    {isCoach && (
+                        <Link
+                            href="/next_panel/player-fees-matrix"
+                            className="btn btn-outline-info d-flex align-items-center gap-1"
+                        >
+                            <Calendar size={16} /> Yearly Matrix (Jan-Dec)
+                        </Link>
+                    )}
                     {isAdminOrAccountant && (
                         <>
                             <Link
