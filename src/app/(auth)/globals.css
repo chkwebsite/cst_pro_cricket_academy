@@ -4,20 +4,21 @@
   --font-inter: 'Inter', system-ui, -apple-system, sans-serif;
   --font-oswald: 'Oswald', sans-serif;
   --font-poppins: 'Poppins', sans-serif;
-  --navy: #062f38;
-  --navy-2: #0a4a55;
-  --navy-dark: #04222a;
-  --red: #d7263d;
-  --red-dark: #b81d30;
-  --lime: #00bcd4;
-  --cyan: #00bcd4;
-  --teal: #009688;
-  --cream: #f7f5ef;
-  --text: #1d2433;
-  --muted: #6b7587;
+  --navy: #071E26;
+  --navy-2: #063D43;
+  --navy-dark: #041419;
+  --red: #E51E3A;
+  --red-dark: #C4152F;
+  --lime: #00A88F;
+  --cyan: #00A88F;
+  --teal: #063D43;
+  --green: #00A88F;
+  --cream: #F7F6F2;
+  --text: #071E26;
+  --muted: #5b6b70;
   --radius: 18px;
-  --shadow: 0 10px 30px rgba(6, 47, 56, 0.12);
-  --shadow-lg: 0 20px 50px rgba(6, 47, 56, 0.16);
+  --shadow: 0 10px 30px rgba(7, 30, 38, 0.12);
+  --shadow-lg: 0 20px 50px rgba(7, 30, 38, 0.16);
 }
 
 html,
@@ -92,8 +93,8 @@ a {
   align-items: center;
   justify-content: center;
   padding: 2rem 1rem;
-  background: radial-gradient(circle at 10% 20%, rgba(0, 188, 212, 0.08) 0%, transparent 40%),
-              radial-gradient(circle at 90% 80%, rgba(215, 38, 61, 0.06) 0%, transparent 40%),
+  background: radial-gradient(circle at 10% 20%, rgba(0, 168, 143, 0.09) 0%, transparent 40%),
+              radial-gradient(circle at 90% 80%, rgba(229, 30, 58, 0.06) 0%, transparent 40%),
               var(--cream);
 }
 
@@ -102,13 +103,13 @@ a {
   border-radius: 24px;
   box-shadow: var(--shadow-lg);
   overflow: hidden;
-  border: 1px solid rgba(6, 47, 56, 0.08);
+  border: 1px solid rgba(7, 30, 38, 0.08);
 }
 
 .auth-left-brand {
   position: relative;
   overflow: hidden;
-  background: linear-gradient(135deg, rgba(6, 47, 56, 0.98) 0%, rgba(10, 74, 85, 0.93) 100%),
+  background: linear-gradient(135deg, rgba(7, 30, 38, 0.98) 0%, rgba(6, 61, 67, 0.95) 100%),
               url('/images/website/hero-pattern.svg') center/cover;
   color: #ffffff;
   padding: 3rem;

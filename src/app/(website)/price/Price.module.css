@@ -4,7 +4,7 @@
    ========================================================== */
 
 .pageWrapper {
-  background-color: #f8faf9;
+  background-color: #F7F6F2;
   min-height: 100vh;
   min-height: 100dvh;
   padding: 50px 20px 80px;
@@ -28,9 +28,9 @@
   gap: 8px;
   padding: 6px 16px;
   border-radius: 50px;
-  background-color: #eaf3ed;
-  border: 1px solid #d4e7db;
-  color: #1e3a2f;
+  background-color: rgba(0, 168, 143, 0.12);
+  border: 1px solid rgba(0, 168, 143, 0.3);
+  color: #063D43;
   font-size: 0.82rem;
   font-weight: 600;
   margin-bottom: 22px;
@@ -46,18 +46,18 @@
 .mainHeading {
   font-size: 3rem;
   font-weight: 800;
-  color: #111827;
+  color: #071E26;
   line-height: 1.15;
   letter-spacing: -0.03em;
   margin: 0 0 16px;
 }
 
 .highlightText {
-  color: #d7263d;
+  color: #E51E3A;
 }
 
 .subHeading {
-  color: #64748b;
+  color: #5b6b70;
   font-size: 1.05rem;
   line-height: 1.6;
   max-width: 660px;

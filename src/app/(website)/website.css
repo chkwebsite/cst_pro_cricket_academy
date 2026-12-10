@@ -7,21 +7,22 @@
   --font-inter: 'Inter', system-ui, -apple-system, sans-serif;
   --font-oswald: 'Oswald', sans-serif;
   --font-poppins: 'Poppins', sans-serif;
-  --navy: #062f38;
-  --navy-2: #0a4a55;
-  --red: #d7263d;
-  --red-dark: #b81d30;
-  --lime: #00bcd4;   /* cyan accent */
-  --cyan: #00bcd4;
-  --teal: #009688;
-  --cream: #f7f5ef;
-  --text: #1d2433;
-  --muted: #6b7587;
+  --navy: #071E26;
+  --navy-2: #063D43;
+  --red: #E51E3A;
+  --red-dark: #C4152F;
+  --lime: #00A88F;   /* Cricket Green accent */
+  --cyan: #00A88F;
+  --teal: #063D43;
+  --green: #00A88F;
+  --cream: #F7F6F2;
+  --text: #071E26;
+  --muted: #5b6b70;
   --radius: 18px;
-  --shadow: 0 10px 30px rgba(6,47,56, .12);
+  --shadow: 0 10px 30px rgba(7, 30, 38, .12);
   --bs-primary: var(--navy);
-  --bs-primary-rgb: 6, 47, 56;
-  --bs-body-font-family: var(--font-inter), 'Inter', system-ui, -apple-system, sans-serif;
+  --bs-primary-rgb: 7, 30, 38;
+  --bs-body-font-family: var(--font-poppins), var(--font-inter), system-ui, -apple-system, sans-serif;
 }
 
 html { 

@@ -70,7 +70,7 @@
 .academyName {
     font-size: 0.92rem;
     font-weight: 700;
-    color: #062f38;
+    color: #071E26;
     letter-spacing: -0.01em;
 }
 
@@ -79,7 +79,7 @@
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.06em;
-    color: #00bcd4;
+    color: #00A88F;
 }
 
 /* Right side actions */
@@ -96,19 +96,19 @@
     padding: 6px 14px;
     font-size: 0.82rem;
     font-weight: 600;
-    color: #062f38;
-    background: rgba(6, 47, 56, 0.05);
-    border: 1px solid rgba(6, 47, 56, 0.12);
+    color: #071E26;
+    background: rgba(7, 30, 38, 0.05);
+    border: 1px solid rgba(7, 30, 38, 0.12);
     border-radius: 50px;
     text-decoration: none;
     transition: all 0.2s ease;
 }
 
 .websiteBtn:hover {
-    background: #062f38;
+    background: #071E26;
     color: #ffffff;
-    border-color: #062f38;
-    box-shadow: 0 4px 12px rgba(6, 47, 56, 0.15);
+    border-color: #071E26;
+    box-shadow: 0 4px 12px rgba(7, 30, 38, 0.15);
 }
 
 /* User dropdown trigger */
