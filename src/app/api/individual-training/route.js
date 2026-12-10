@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import pool from "@/app/components/lib/db";
 import { getAuthenticatedUser } from "@/app/components/lib/tenant-isolation.js";
+import { notifyIndividualTraining } from "@/app/components/lib/email";
 
 const VALID_DAYS = [
     "Monday",
@@ -468,11 +469,26 @@ export async function POST(request) {
         await connection.commit();
         transactionStarted = false;
 
+        const emailNotification = await notifyIndividualTraining({
+            trainingId: result.insertId,
+            academyId: data.academy_id,
+            branchId: data.branch_id,
+            userProgramId: data.user_program_id,
+            coachUserId: data.coach_user_id,
+            trainingDays: data.training_days,
+            startTime: data.start_time,
+            endTime: data.end_time,
+            startDate: data.start_date,
+            status: data.status,
+            isUpdate: false,
+        });
+
         return NextResponse.json(
             {
                 success: true,
                 message: "Individual training created successfully.",
                 id: result.insertId,
+                email_notification: emailNotification,
             },
             { status: 201 }
         );

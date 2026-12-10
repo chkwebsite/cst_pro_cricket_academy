@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import pool from "@/app/components/lib/db";
+import { notifyPasswordResetCompleted } from "@/app/components/lib/email";
 
 const JWT_SECRET = process.env.JWT_SECRET || "cricketAcademy_2026@Admin#Panel$Role%Secure123";
 
@@ -91,9 +92,14 @@ export async function POST(request) {
             [decoded.user_id]
         );
 
+        const emailNotification = await notifyPasswordResetCompleted({
+            userId: Number(decoded.user_id),
+        });
+
         return NextResponse.json({
             success: true,
             message: "Your password has been reset successfully! You can now sign in with your new password.",
+            email_notification: emailNotification,
         });
     } catch (error) {
         console.error("Error in forgot-password/reset-password:", error);

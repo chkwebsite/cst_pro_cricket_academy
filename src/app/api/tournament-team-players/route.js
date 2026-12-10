@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import pool from "@/app/components/lib/db";
 import { getAuthenticatedUser } from "@/app/components/lib/tenant-isolation.js";
+import { notifyFeeStatusPayment, notifyTournamentNotification } from "@/app/components/lib/email";
 
 
 const validRoles = [
@@ -455,13 +456,15 @@ export async function POST(request) {
     tt.id,
         tt.tournament_id,
         tt.team_id,
+        tt.registration_no,
         tt.status AS registration_status,
             tt.is_deleted AS registration_deleted,
                 t.academy_id,
                 t.branch_id,
                 t.is_deleted AS tournament_deleted,
                 tm.is_deleted AS team_deleted,
-                tm.team_type
+                tm.team_type,
+                tm.team_name
         FROM cst_tournament_teams tt
         INNER JOIN cst_tournaments t
             ON t.id = tt.tournament_id
@@ -759,6 +762,7 @@ export async function POST(request) {
 
         const tournamentTeamPlayerId = playerResult.insertId;
 
+        let feeNotificationContext = null;
         // Fee ledger and payment records apply ONLY to Academy and Branch teams, never External teams
         if (!isExternalTeam) {
             // Map player payment status to fee status
@@ -804,7 +808,7 @@ export async function POST(request) {
             );
 
             if (finalPaidAmount > 0) {
-                await connection.execute(
+                const [fpResult] = await connection.execute(
                     `
                     INSERT INTO cst_fee_payments (
                         fee_status_id,
@@ -826,6 +830,10 @@ export async function POST(request) {
                         createdBy,
                     ]
                 );
+                feeNotificationContext = {
+                    feeStatusId: feeStatusResult.insertId,
+                    feePaymentId: fpResult.insertId,
+                };
             }
         }
 
@@ -842,11 +850,36 @@ export async function POST(request) {
         await connection.commit();
         transactionStarted = false;
 
+        const emailNotification = await notifyTournamentNotification({
+            tournamentId: registration.tournament_id,
+            academyId: registration.academy_id,
+            branchId: registration.branch_id,
+            event: "player_added",
+            teamName: registration.team_name || null,
+            registrationNo: registration.registration_no || null,
+            userId,
+            outsidePlayerId,
+            playerFee: finalPlayerFee,
+        });
+
+        if (feeNotificationContext) {
+            await notifyFeeStatusPayment({
+                feePaymentId: feeNotificationContext.feePaymentId,
+                feeStatusId: feeNotificationContext.feeStatusId,
+                amount: finalPaidAmount,
+                paymentMode,
+                transactionNo: transaction_no ? String(transaction_no).trim() : null,
+                paymentDate: new Date(),
+                actorUserId: createdBy,
+            });
+        }
+
         return NextResponse.json(
             {
                 success: true,
                 message: "Tournament player and fee record added successfully",
                 data: newPlayer[0],
+                email_notification: emailNotification,
             },
             { status: 201 }
         );

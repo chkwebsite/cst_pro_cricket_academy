@@ -1,6 +1,7 @@
 import pool from "./db.js";
 import { ROLES, getUserRole } from "./rbac-rules.js";
 import { NextResponse } from "next/server.js";
+import { notifySubscriptionExpiry } from "./email";
 
 /**
  * Format a Date object or date-like string to YYYY-MM-DD
@@ -254,6 +255,17 @@ export async function getAcademySubscription(academyId, connectionOrPool = pool)
                      WHERE id = ?`,
                     [computed.subscription_status, rawSub.id]
                 );
+                if (computed.subscription_status === "grace_period" || computed.subscription_status === "expired") {
+                    void notifySubscriptionExpiry({
+                        academyId: Number(academyId),
+                        planName: computed.plan_name,
+                        expiryDate: computed.subscription_end_date,
+                        graceEndDate: computed.grace_end_date,
+                        graceDaysRemaining: computed.grace_days_remaining,
+                        isExpired: computed.subscription_status === "expired",
+                        dedupeDaily: true,
+                    }).catch((err) => console.warn("Subscription expiry email notice error:", err));
+                }
             } catch (syncErr) {
                 console.warn("Failed to auto-sync subscription_status:", syncErr.message);
             }

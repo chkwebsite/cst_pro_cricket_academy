@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import pool from "@/app/components/lib/db";
 import { getAuthUser } from "@/app/components/lib/rbac";
+import { computeUpdatedFieldLabels, notifyUserRegistration } from "@/app/components/lib/email";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -121,7 +122,7 @@ export async function PUT(request, { params }) {
 
         // Check exists
         const [existing] = await connection.query(
-            "SELECT id, email, phone FROM cst_public_users WHERE id = ? AND is_deleted = 0 LIMIT 1",
+            "SELECT id, name, email, phone, status FROM cst_public_users WHERE id = ? AND is_deleted = 0 LIMIT 1",
             [id]
         );
 
@@ -200,9 +201,36 @@ export async function PUT(request, { params }) {
             values
         );
 
+        const passwordUpdated = Boolean(body.password && String(body.password).trim().length >= 6);
+        const nextName = body.name !== undefined ? String(body.name).trim() : existing[0].name;
+        const nextEmail = body.email !== undefined ? String(body.email).trim().toLowerCase() : existing[0].email;
+        const nextPhone = body.phone !== undefined ? String(body.phone).trim().replace(/[^0-9]/g, "") : existing[0].phone;
+        const nextStatus = body.status !== undefined && auth.isAdmin ? (Number(body.status) === 1 ? 1 : 0) : existing[0].status;
+
+        const updatedFields = computeUpdatedFieldLabels(
+            existing[0],
+            { name: nextName, email: nextEmail, phone: nextPhone, status: nextStatus },
+            { name: "Full Name", email: "Email", phone: "Phone", status: "Status" },
+            passwordUpdated
+        );
+
+        const emailNotification = await notifyUserRegistration({
+            email: nextEmail,
+            previousEmail: existing[0].email,
+            name: nextName,
+            phone: nextPhone,
+            roleName: "Public Member",
+            status: nextStatus,
+            userId: Number(id),
+            loginPath: "/website-login",
+            isUpdate: true,
+            updatedFields,
+        });
+
         return NextResponse.json({
             success: true,
             message: "Public user updated successfully.",
+            email_notification: emailNotification,
         });
     } catch (error) {
         console.error("PUT /api/public-users/[id] error:", error);

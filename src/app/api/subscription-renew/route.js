@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getAuthenticatedUser } from "@/app/components/lib/tenant-isolation";
 import { renewSubscription } from "@/app/components/lib/subscription-service";
+import { notifySubscriptionRenewal } from "@/app/components/lib/email";
 
 export const dynamic = "force-dynamic";
 
@@ -69,10 +70,24 @@ export async function POST(request) {
             forceStartDate: effectiveForceStart,
         });
 
+        const emailNotification = await notifySubscriptionRenewal({
+            academyId: Number(targetAcademyId),
+            planName: result.plan_name,
+            amountPaid: result.amount,
+            paymentMode: payment_mode,
+            paymentStatus: "Success",
+            paymentDate: new Date(),
+            invoiceNo: result.invoice_number,
+            transactionId: result.transaction_id,
+            validUntil: result.end_date,
+            actorUserId: user.id,
+        });
+
         return NextResponse.json({
             success: true,
             message: `Subscription successfully renewed for ${result.plan_name}`,
             data: result,
+            email_notification: emailNotification,
         });
     } catch (error) {
         console.error("POST /api/subscription-renew error:", error);

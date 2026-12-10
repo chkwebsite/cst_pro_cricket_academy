@@ -6,6 +6,7 @@ import path from "path";
 import fs from "fs/promises";
 import crypto from "crypto";
 import { saveUploadedFile } from "@/app/components/lib/upload-fs";
+import { computeUpdatedFieldLabels, notifyUserRegistration } from "@/app/components/lib/email";
 
 export const runtime = "nodejs";
 
@@ -252,12 +253,21 @@ export async function POST(request) {
             { expiresIn: "30d" }
         );
 
+        const emailNotification = await notifyUserRegistration({
+            email,
+            name,
+            roleName: "Public Member",
+            userId: newUserId,
+            loginPath: "/website-login",
+        });
+
         const response = NextResponse.json({
             success: true,
             message: "Public account registered successfully!",
             user: userPayload,
             session,
             token,
+            email_notification: emailNotification,
         }, { status: 201 });
 
         response.cookies.set("public_auth_token", token, {
@@ -429,15 +439,13 @@ export async function PUT(request) {
             );
         }
 
-        // Fetch old image if not uploading new one
-        if (!profileImage) {
-            const [cur] = await db.query(
-                "SELECT profile_image FROM cst_public_users WHERE id = ? LIMIT 1",
-                [userId]
-            );
-            if (cur.length > 0) {
-                profileImage = cur[0].profile_image;
-            }
+        const [prevRows] = await db.query(
+            "SELECT name, email, phone, profile_image FROM cst_public_users WHERE id = ? LIMIT 1",
+            [userId]
+        );
+        const prevUser = prevRows[0] || {};
+        if (!profileImage && prevUser.profile_image) {
+            profileImage = prevUser.profile_image;
         }
 
         await db.query(
@@ -446,6 +454,29 @@ export async function PUT(request) {
              WHERE id = ? AND status = 1 AND is_deleted = 0`,
             [name, email, cleanPhone, profileImage, userId]
         );
+
+        const updatedFields = computeUpdatedFieldLabels(
+            prevUser,
+            { name, email, phone: cleanPhone, profile_image: profileImage },
+            {
+                name: "Full Name",
+                email: "Email",
+                phone: "Phone",
+                profile_image: "Profile Photo",
+            }
+        );
+
+        const emailNotification = await notifyUserRegistration({
+            email,
+            previousEmail: prevUser.email || null,
+            name,
+            phone: cleanPhone,
+            roleName: "Public Member",
+            userId: Number(userId),
+            loginPath: "/website-login",
+            isUpdate: true,
+            updatedFields,
+        });
 
         const updatedUser = {
             id: Number(userId),
@@ -464,6 +495,7 @@ export async function PUT(request) {
             message: "Profile updated successfully.",
             data: updatedUser,
             user: updatedUser,
+            email_notification: emailNotification,
         });
     } catch (error) {
         if (uploadedFilePath) {

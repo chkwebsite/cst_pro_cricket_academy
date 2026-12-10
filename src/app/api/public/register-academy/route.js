@@ -13,6 +13,7 @@ import {
     generateTransactionId,
     recordSubscriptionHistory,
 } from "@/app/components/lib/subscription-service";
+import { notifyAcademyRegistration } from "@/app/components/lib/email";
 
 export const runtime = "nodejs";
 
@@ -453,10 +454,23 @@ export async function POST(request) {
         await connection.commit();
         transactionStarted = false;
 
+        const emailNotification = await notifyAcademyRegistration({
+            email,
+            academyId,
+            academyName: academy_name,
+            academyCode: academy_code,
+            adminName: [safeFirstName, safeLastName].filter(Boolean).join(" ").trim() || contact_person,
+            appointmentNo: appointmentNo,
+            planName: freePlan.plan_name,
+            trialEndDate: endDateStr,
+            adminUserId,
+        });
+
         return NextResponse.json(
             {
                 success: true,
                 message: "Academy and Academy Admin account created successfully!",
+                email_notification: emailNotification,
                 data: {
                     academy: {
                         id: academyId,

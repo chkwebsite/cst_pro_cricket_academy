@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import pool from "@/app/components/lib/db";
 import { getAuthenticatedUser, verifyRecordAccess } from "@/app/components/lib/tenant-isolation";
+import { notifyFeeStatusPayment, notifyMatchPlayerSelection } from "@/app/components/lib/email";
 
 
 const VALID_ROLES = ["playing_11", "substitute", "captain", "vice_captain", "wicket_keeper"];
@@ -819,6 +820,7 @@ export async function POST(request) {
             ]
         );
 
+        let createdFeeStatusId = null;
         // Individual player fees apply only to Academy/Branch teams, never External teams
         if (!isExternalTeam) {
             const feeStatus = selection.data.status === 0
@@ -859,9 +861,10 @@ export async function POST(request) {
                     createdBy,
                 ]
             );
+            createdFeeStatusId = feeStatusResult.insertId;
 
             if (finalPaidAmount > 0) {
-                await connection.execute(
+                const [fpResult] = await connection.execute(
                     `INSERT INTO cst_fee_payments (
                         fee_status_id,
                         amount,
@@ -881,16 +884,39 @@ export async function POST(request) {
                         createdBy,
                     ]
                 );
+                createdFeeStatusId = { feeStatusId: feeStatusResult.insertId, feePaymentId: fpResult.insertId };
             }
         }
 
         await connection.commit();
+
+        const emailNotification = await notifyMatchPlayerSelection({
+            matchId,
+            teamId,
+            userId: player.user_id,
+            outsidePlayerId: player.outside_player_id,
+            playerFee: finalPlayerFee,
+            paidAmount: finalPaidAmount,
+        });
+
+        if (createdFeeStatusId && typeof createdFeeStatusId === "object") {
+            await notifyFeeStatusPayment({
+                feePaymentId: createdFeeStatusId.feePaymentId,
+                feeStatusId: createdFeeStatusId.feeStatusId,
+                amount: finalPaidAmount,
+                paymentMode,
+                transactionNo: body.transaction_no ? String(body.transaction_no).trim() : null,
+                paymentDate: new Date(),
+                actorUserId: createdBy,
+            });
+        }
 
         return NextResponse.json(
             {
                 success: true,
                 message: "Match player added successfully.",
                 id: result.insertId,
+                email_notification: emailNotification,
             },
             { status: 201 }
         );

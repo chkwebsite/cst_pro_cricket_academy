@@ -9,6 +9,7 @@ import { getAuthUser } from "@/app/components/lib/rbac.js";
 import { validateUploadedFile } from "@/app/components/lib/upload-validation";
 import { normalizeUploadUrl } from "@/app/components/lib/upload-path";
 import { deleteUploadedFile, saveUploadedFile } from "@/app/components/lib/upload-fs";
+import { computeUpdatedFieldLabels, notifyPlayerAdmission } from "@/app/components/lib/email";
 
 
 // =====================================================
@@ -775,10 +776,76 @@ p.id,
             }
         }
 
+        const updatedFields = computeUpdatedFieldLabels(
+            existingPlayer[0],
+            {
+                first_name,
+                last_name,
+                father_name,
+                mother_name,
+                email,
+                phone,
+                address,
+                city,
+                state,
+                pin_code,
+                age_group_id,
+                gender,
+                playing_academy,
+                branch_id,
+                status: status ?? 1,
+            },
+            {
+                first_name: "First Name",
+                last_name: "Last Name",
+                father_name: "Father Name",
+                mother_name: "Mother Name",
+                email: "Email",
+                phone: "Phone",
+                address: "Address",
+                city: "City",
+                state: "State",
+                pin_code: "Pin Code",
+                age_group_id: "Age Group",
+                gender: "Gender",
+                playing_academy: "Playing Academy",
+                branch_id: "Branch",
+                status: "Status",
+            }
+        );
+
+        const playerFullName =
+            [first_name, last_name].filter(Boolean).join(" ").trim() ||
+            admission_no ||
+            existingPlayer[0].admission_no;
+
+        const emailNotification = await notifyPlayerAdmission({
+            email,
+            previousEmail: existingPlayer[0].email,
+            playerName: playerFullName,
+            guardianName: father_name || mother_name || null,
+            admissionNo: admission_no || existingPlayer[0].admission_no,
+            branchId: branch_id ? Number(branch_id) : null,
+            programId: program_id ? Number(program_id) : null,
+            ageGroupId: age_group_id ? Number(age_group_id) : null,
+            gender: gender || null,
+            phone: phone || null,
+            city: city || null,
+            state: state || null,
+            feePaid: paid_amount ? Number(paid_amount) : 0,
+            paymentMode: payment_mode,
+            transactionNo: transaction_no,
+            status: status ?? 1,
+            userId: syncedUserId || existingPlayer[0].user_id || null,
+            isUpdate: true,
+            updatedFields,
+        });
+
         return NextResponse.json({
             success: true,
             message: "Admission player updated successfully",
-            data: rows[0]
+            data: rows[0],
+            email_notification: emailNotification,
         });
 
 

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import db from "@/app/components/lib/db";
 import { getAuthenticatedUser, verifyRecordAccess } from "@/app/components/lib/tenant-isolation";
+import { notifyOrderPayment } from "@/app/components/lib/email";
 
 const PAYMENT_METHODS = [
     "Cash",
@@ -347,11 +348,28 @@ export async function PUT(request, { params }) {
 
         await connection.commit();
 
+        let emailNotification = null;
+        if (
+            ["Success", "Paid"].includes(payment.payment_status) &&
+            !["Success", "Paid"].includes(existing.payment_status)
+        ) {
+            emailNotification = await notifyOrderPayment({
+                orderId: Number(existing.order_id),
+                orderPaymentId: Number(id),
+                amount: Number(payment.amount),
+                paymentMethod: payment.payment_method,
+                transactionNo: payment.transaction_no || payment.gateway_transaction_id || null,
+                paymentDate: payment.payment_date || new Date(),
+                actorUserId: authUser?.id ? Number(authUser.id) : null,
+            });
+        }
+
         return NextResponse.json({
             success: true,
             message: "Payment updated successfully.",
             id: Number(id),
             order_payment_status: orderPaymentStatus,
+            email_notification: emailNotification,
         });
     } catch (error) {
         if (connection) await connection.rollback();

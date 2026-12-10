@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import pool from "@/app/components/lib/db";
 import { syncOnPaymentRecorded } from "@/app/components/lib/playerFlowSync.js";
 import { getAuthenticatedUser, verifyRecordAccess } from "@/app/components/lib/tenant-isolation";
+import { notifyMonthlyFeePayment } from "@/app/components/lib/email";
 
 // ============================================
 // GET: Single Payment
@@ -284,9 +285,24 @@ export async function PUT(request, context) {
 
         await connection.commit();
 
+        let emailNotification = null;
+        if (payment_status === "Success" && paymentRow.payment_status !== "Success") {
+            emailNotification = await notifyMonthlyFeePayment({
+                paymentId: Number(id),
+                playerProgramFeeId: Number(paymentRow.player_program_fee_id),
+                receiptNo: paymentRow.receipt_no,
+                paidAmount: paid_amount !== undefined ? Number(paid_amount) : Number(paymentRow.paid_amount),
+                paymentMode: payment_mode !== undefined ? payment_mode : paymentRow.payment_mode,
+                transactionNo: transaction_no !== undefined ? transaction_no : paymentRow.transaction_no,
+                paymentDate: payment_date !== undefined ? payment_date : paymentRow.payment_date,
+                actorUserId: Number(authUser.id),
+            });
+        }
+
         return NextResponse.json({
             success: true,
-            message: "Payment details updated successfully."
+            message: "Payment details updated successfully.",
+            email_notification: emailNotification,
         });
 
     } catch (error) {

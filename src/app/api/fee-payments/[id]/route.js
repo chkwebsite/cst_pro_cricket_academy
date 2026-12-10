@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import pool from "@/app/components/lib/db";
 import { getAuthenticatedUser, verifyRecordAccess } from "@/app/components/lib/tenant-isolation";
+import { notifyFeeStatusPayment } from "@/app/components/lib/email";
 
 
 const PAYMENT_MODES = [
@@ -545,9 +546,23 @@ export async function PUT(request, context) {
 
         await connection.commit();
 
+        let emailNotification = null;
+        if (status === "Paid" && old.status !== "Paid") {
+            emailNotification = await notifyFeeStatusPayment({
+                feePaymentId: Number(id),
+                feeStatusId,
+                amount,
+                paymentMode,
+                transactionNo,
+                paymentDate: paymentDate || new Date(),
+                actorUserId: createdBy,
+            });
+        }
+
         return NextResponse.json({
             success: true,
             message: "Payment updated successfully.",
+            email_notification: emailNotification,
         });
     } catch (error) {
         if (connection) await connection.rollback();

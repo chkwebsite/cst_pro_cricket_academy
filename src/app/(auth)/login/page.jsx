@@ -14,7 +14,9 @@ function LoginContent() {
   const [activeTab, setActiveTab] = useState(initialTab);
 
   // Academy Forgot Password Modal State
-  const [isAcademyForgotOpen, setIsAcademyForgotOpen] = useState(false);
+  const forgotParam = searchParams.get("forgot") === "1";
+  const forgotIdentifierParam = searchParams.get("identifier") || "";
+  const [isAcademyForgotOpen, setIsAcademyForgotOpen] = useState(forgotParam);
   const [passwordResetSuccess, setPasswordResetSuccess] = useState("");
 
   // Academy User Form State
@@ -715,6 +717,7 @@ function LoginContent() {
       {/* Academy Forgot Password Modal */}
       <AcademyForgotPasswordModal
         isOpen={isAcademyForgotOpen}
+        initialIdentifier={forgotIdentifierParam}
         onClose={() => setIsAcademyForgotOpen(false)}
         onSuccess={({ identifier, message }) => {
           setIsAcademyForgotOpen(false);

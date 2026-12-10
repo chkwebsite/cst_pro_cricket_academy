@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import pool from "@/app/components/lib/db";
 import { getAuthenticatedUser } from "@/app/components/lib/tenant-isolation.js";
+import { notifyGroundBooking, notifyGroundPayment } from "@/app/components/lib/email";
 
 
 // =====================================================
@@ -911,6 +912,34 @@ export async function POST(request) {
 
         await connection.commit();
 
+        const emailNotification = await notifyGroundBooking({
+            bookingId,
+            bookingNo,
+            customerEmail: customer_email || null,
+            customerName: customer_name,
+            groundId: Number(ground_id),
+            slotId: Number(slot_id),
+            bookingDate: booking_date,
+            bookingStatus: "Booked",
+            totalAmount,
+            paidAmount,
+            balanceAmount,
+            isUpdate: false,
+            academyId: Number(academy_id),
+            actorUserId: Number(authUser.id),
+        });
+
+        if (paidAmount > 0) {
+            await notifyGroundPayment({
+                bookingId,
+                amount: paidAmount,
+                paymentMode: payment_mode,
+                transactionNo: transaction_no || null,
+                paymentDate: new Date(),
+                actorUserId: Number(authUser.id),
+            });
+        }
+
         return NextResponse.json(
             {
                 success: true,
@@ -927,7 +956,8 @@ export async function POST(request) {
                     balance_amount: balanceAmount,
                     payment_status: paymentStatus,
                     booking_status: "Booked"
-                }
+                },
+                email_notification: emailNotification,
             },
             { status: 201 }
         );

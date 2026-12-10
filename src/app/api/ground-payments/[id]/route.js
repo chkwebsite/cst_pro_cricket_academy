@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import pool from "@/app/components/lib/db";
 import { getAuthenticatedUser } from "@/app/components/lib/tenant-isolation.js";
+import { notifyGroundPayment } from "@/app/components/lib/email";
 import {
     applyGroundBookingPaymentDelta,
     getOutstandingCents,
@@ -337,10 +338,24 @@ export async function PUT(request, { params }) {
         await connection.commit();
         transactionStarted = false;
 
+        let emailNotification = null;
+        if (toCents(paymentAmount) > 0) {
+            emailNotification = await notifyGroundPayment({
+                bookingId,
+                groundPaymentId: paymentId,
+                amount: paymentAmount,
+                paymentMode: payment_mode,
+                transactionNo: transaction_no || null,
+                paymentDate: payment_date,
+                actorUserId: Number(authUser.id),
+            });
+        }
+
         return NextResponse.json({
             success: true,
             message: "Ground payment updated successfully",
             data: updatedPayments[0],
+            email_notification: emailNotification,
         });
 
     } catch (error) {

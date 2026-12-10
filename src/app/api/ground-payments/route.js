@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import pool from "@/app/components/lib/db";
 import { getAuthenticatedUser } from "@/app/components/lib/tenant-isolation.js";
+import { notifyGroundPayment } from "@/app/components/lib/email";
 import {
     applyGroundBookingPaymentDelta,
     getOutstandingCents,
@@ -311,11 +312,22 @@ export async function POST(request) {
         await connection.commit();
         transactionStarted = false;
 
+        const emailNotification = await notifyGroundPayment({
+            bookingId,
+            groundPaymentId: result.insertId,
+            amount: paymentAmount,
+            paymentMode: payment_mode,
+            transactionNo: transaction_no || null,
+            paymentDate: payment_date,
+            actorUserId: Number(authUser.id),
+        });
+
         return NextResponse.json(
             {
                 success: true,
                 message: "Ground payment added successfully",
                 data: newPayment[0],
+                email_notification: emailNotification,
             },
             { status: 201 }
         );

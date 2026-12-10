@@ -6,6 +6,7 @@ import { getAuthenticatedUser } from "@/app/components/lib/tenant-isolation";
 import { validateUploadedFile } from "@/app/components/lib/upload-validation";
 import { saveUploadedFile } from "@/app/components/lib/upload-fs";
 import { normalizeUploadUrl } from "@/app/components/lib/upload-path";
+import { notifyAcademyRegistration } from "@/app/components/lib/email";
 
 
 // GET ACADEMY LIST WITH FILTER
@@ -290,10 +291,27 @@ export async function POST(request) {
             status,
             ]);
 
+        const emailNotification = await notifyAcademyRegistration({
+            email: email.trim(),
+            academyId: result.insertId,
+            academyName: academy_name.trim(),
+            academyCode: academy_code.trim(),
+            adminName: contact_person.trim(),
+            contactPerson: contact_person.trim(),
+            phone: phone.trim(),
+            city: city.trim(),
+            state: state.trim(),
+            website: website?.trim() || null,
+            status,
+            adminUserId: authUser?.id || null,
+            isUpdate: false,
+        });
+
         return NextResponse.json(
             {
                 success: true,
                 message: "Academy created successfully",
+                email_notification: emailNotification,
                 data: {
                     id: result.insertId,
                     academy_name,

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import pool from "@/app/components/lib/db";
 import { getAuthenticatedUser } from "@/app/components/lib/tenant-isolation.js";
+import { notifyStaffRegistration } from "@/app/components/lib/email";
 
 async function generateAppointmentNo(connection) {
     const year = new Date().getFullYear();
@@ -416,11 +417,27 @@ export async function POST(request) {
 
         await connection.commit();
 
+        const emailNotification = await notifyStaffRegistration({
+            userId: user_id ? Number(user_id) : null,
+            appointmentNo: appointment_no,
+            fallbackEmail: body.email || null,
+            name: [first_name, last_name].filter(Boolean).join(" ").trim(),
+            roleId: role_id ? Number(role_id) : null,
+            academyId: academy_id ? Number(academy_id) : null,
+            branchId: branch_id ? Number(branch_id) : null,
+            speciality: speciality ? String(speciality).trim() : null,
+            qualification: qualification ? String(qualification).trim() : null,
+            experience,
+            joiningDate: date_of_joining || null,
+            status: status !== undefined ? Number(status) : 1,
+        });
+
         return NextResponse.json(
             {
                 success: true,
                 message: "Staff created successfully",
                 data: { id: result.insertId, appointment_no, first_name, last_name: last_name || null },
+                email_notification: emailNotification,
             },
             { status: 201 }
         );

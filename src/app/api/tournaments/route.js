@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import pool from "@/app/components/lib/db";
 import { syncTournamentStatuses } from "./syncStatuses";
 import { getAuthenticatedUser } from "@/app/components/lib/tenant-isolation.js";
+import { notifyTournamentNotification } from "@/app/components/lib/email";
 
 // =====================================================
 // GET - ALL TOURNAMENTS
@@ -568,10 +569,18 @@ export async function POST(request) {
             ]
         );
 
+        const emailNotification = await notifyTournamentNotification({
+            tournamentId: result.insertId,
+            academyId: actualAcademyId,
+            branchId: branch_id ? Number(branch_id) : null,
+            event: "created",
+        });
+
         return NextResponse.json(
             {
                 success: true,
                 message: "Tournament created successfully",
+                email_notification: emailNotification,
                 data: {
                     id: result.insertId,
                     academy_id: actualAcademyId,

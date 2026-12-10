@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import pool from "@/app/components/lib/db";
 import { getAuthenticatedUser } from "@/app/components/lib/tenant-isolation";
 import { generateInvoiceNumber, generateTransactionId, recordSubscriptionHistory } from "@/app/components/lib/subscription-service";
+import { notifySubscriptionPayment } from "@/app/components/lib/email";
 
 export const dynamic = "force-dynamic";
 
@@ -187,10 +188,25 @@ export async function POST(request) {
             remarks: `Recorded manual payment of ₹${Number(amount)} for academy #${academy_id}`,
         });
 
+        let emailNotification = null;
+        if (String(payment_status).toLowerCase() === "success") {
+            emailNotification = await notifySubscriptionPayment({
+                academyId: Number(academy_id),
+                subscriptionId: subscription_id ? Number(subscription_id) : null,
+                amount: Number(amount),
+                paymentMode: payment_mode,
+                paymentStatus: payment_status,
+                invoiceNo,
+                transactionId: txnId,
+                actorUserId: user.id,
+            });
+        }
+
         return NextResponse.json(
             {
                 success: true,
                 message: "Payment successfully recorded",
+                email_notification: emailNotification,
                 data: {
                     id: result.insertId,
                     invoice_number: invoiceNo,

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import pool from "@/app/components/lib/db";
 import { getAuthenticatedUser } from "@/app/components/lib/tenant-isolation.js";
+import { notifyStudentEnquiry } from "@/app/components/lib/email";
 
 
 // GET: All student enquiries
@@ -369,11 +370,23 @@ export async function POST(request) {
             ]
         );
 
+        const emailNotification = await notifyStudentEnquiry({
+            academyId: Number(academy_id),
+            branchId: branch_id ? Number(branch_id) : null,
+            studentName: student_name.trim(),
+            phone: phone.trim(),
+            email: email?.trim() || null,
+            programId: program_id ? Number(program_id) : null,
+            message: message?.trim() || null,
+            enquirySource: enquiry_source,
+        });
+
         return NextResponse.json(
             {
                 success: true,
                 message: "Student enquiry created successfully",
                 id: result.insertId,
+                email_notification: emailNotification,
             },
             { status: 201 }
         );

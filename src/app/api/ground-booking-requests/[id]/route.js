@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import pool from "@/app/components/lib/db";
 import { getAuthenticatedUser } from "@/app/components/lib/tenant-isolation.js";
+import { notifyGroundBookingRequest } from "@/app/components/lib/email";
 
 const validStatuses = [
     "Pending",
@@ -325,9 +326,23 @@ export async function PUT(request, { params }) {
             ]
         );
 
+        const emailNotification = await notifyGroundBookingRequest({
+            requestNumber: existing.request_number || `GBR-${id}`,
+            customerName,
+            customerEmail: email || existing.email || null,
+            mobile,
+            groundId: Number(groundId),
+            bookingDate,
+            startTime,
+            endTime,
+            requestStatus,
+            adminRemarks: adminRemarks || null,
+        });
+
         return NextResponse.json({
             success: true,
             message: "Booking request updated successfully",
+            email_notification: emailNotification,
         });
     } catch (error) {
         console.error("PUT booking request error:", error);

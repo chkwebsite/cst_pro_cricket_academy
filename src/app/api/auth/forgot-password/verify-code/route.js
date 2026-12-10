@@ -45,7 +45,7 @@ export async function POST(request) {
             return NextResponse.json(
                 {
                     success: false,
-                    message: "Invalid or expired verification code. Please confirm the code with your Branch/Academy Admin.",
+                    message: "Invalid or expired 6-digit verification code. Please check your email or request a new code.",
                 },
                 { status: 400 }
             );

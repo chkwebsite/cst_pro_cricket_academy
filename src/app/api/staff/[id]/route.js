@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import pool from "@/app/components/lib/db";
 import { getAuthUser } from "@/app/components/lib/rbac";
+import { computeUpdatedFieldLabels, notifyStaffRegistration } from "@/app/components/lib/email";
 
 // =====================================================
 // GET - SINGLE STAFF
@@ -155,7 +156,12 @@ export async function PUT(request, { params }) {
         }
 
         const [existing] = await connection.query(
-            `SELECT id, academy_id, branch_id FROM cst_staff WHERE id = ? AND is_deleted = 0 LIMIT 1`,
+            `SELECT id, user_id, appointment_no, role_id, academy_id, branch_id,
+                    first_name, last_name, gender, speciality, experience,
+                    qualification, date_of_joining, status
+             FROM cst_staff
+             WHERE id = ? AND is_deleted = 0
+             LIMIT 1`,
             [id]
         );
         if (existing.length === 0) {
@@ -253,7 +259,59 @@ export async function PUT(request, { params }) {
 
         await connection.commit();
 
-        return NextResponse.json({ success: true, message: "Staff updated successfully", data: { id: Number(id) } });
+        const updatedFields = computeUpdatedFieldLabels(
+            existing[0],
+            {
+                role_id,
+                academy_id,
+                branch_id,
+                first_name,
+                last_name,
+                gender,
+                speciality,
+                experience,
+                qualification,
+                date_of_joining,
+                status: status !== undefined ? Number(status) : 1,
+            },
+            {
+                role_id: "Role",
+                academy_id: "Academy",
+                branch_id: "Branch",
+                first_name: "First Name",
+                last_name: "Last Name",
+                gender: "Gender",
+                speciality: "Speciality",
+                experience: "Experience",
+                qualification: "Qualification",
+                date_of_joining: "Joining Date",
+                status: "Status",
+            }
+        );
+
+        const emailNotification = await notifyStaffRegistration({
+            userId: existing[0].user_id ? Number(existing[0].user_id) : null,
+            appointmentNo: existing[0].appointment_no || null,
+            fallbackEmail: body.email || null,
+            name: [first_name, last_name].filter(Boolean).join(" ").trim(),
+            roleId: role_id ? Number(role_id) : null,
+            academyId: academy_id ? Number(academy_id) : null,
+            branchId: branch_id ? Number(branch_id) : null,
+            speciality: speciality ? String(speciality).trim() : null,
+            qualification: qualification ? String(qualification).trim() : null,
+            experience,
+            joiningDate: date_of_joining || null,
+            status: status !== undefined ? Number(status) : 1,
+            isUpdate: true,
+            updatedFields,
+        });
+
+        return NextResponse.json({
+            success: true,
+            message: "Staff updated successfully",
+            data: { id: Number(id) },
+            email_notification: emailNotification,
+        });
     } catch (error) {
         await connection.rollback();
         console.error("STAFF PUT ERROR:", error);
@@ -288,7 +346,12 @@ export async function DELETE(request, { params }) {
         }
 
         const [existing] = await connection.query(
-            `SELECT id, academy_id, branch_id FROM cst_staff WHERE id = ? AND is_deleted = 0 LIMIT 1`,
+            `SELECT id, user_id, appointment_no, role_id, academy_id, branch_id,
+                    first_name, last_name, gender, speciality, experience,
+                    qualification, date_of_joining, status
+             FROM cst_staff
+             WHERE id = ? AND is_deleted = 0
+             LIMIT 1`,
             [id]
         );
         if (existing.length === 0) {

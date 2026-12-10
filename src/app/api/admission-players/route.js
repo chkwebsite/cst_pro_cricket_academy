@@ -9,6 +9,7 @@ import { getAuthenticatedUser } from "@/app/components/lib/tenant-isolation.js";
 import { validateUploadedFile } from "@/app/components/lib/upload-validation";
 import { normalizeUploadUrl } from "@/app/components/lib/upload-path";
 import { deleteUploadedFile, saveUploadedFile } from "@/app/components/lib/upload-fs";
+import { computeUpdatedFieldLabels, notifyPlayerAdmission } from "@/app/components/lib/email";
 
 const uploadDir = path.join(
     process.cwd(),
@@ -1019,77 +1020,104 @@ export async function POST(request) {
 
             await connection.commit();
 
-            /* -----------------------------
-               GET CREATED PLAYER
-            ----------------------------- */
+            const createdRow = await (async () => {
+                /* -----------------------------
+                   GET CREATED PLAYER
+                ----------------------------- */
 
-            const [rows] =
-                await connection.query(
-                    `
-                    SELECT
-                        p.id,
-                        p.user_id,
-                        p.admission_no,
+                const [rows] =
+                    await connection.query(
+                        `
+                        SELECT
+                            p.id,
+                            p.user_id,
+                            p.admission_no,
 
-                        p.first_name,
-                        p.last_name,
-                        p.father_name,
-                        p.mother_name,
+                            p.first_name,
+                            p.last_name,
+                            p.father_name,
+                            p.mother_name,
 
-                        p.email,
-                        p.phone,
+                            p.email,
+                            p.phone,
 
-                        p.address,
-                        p.city,
-                        p.state,
-                        p.pin_code,
+                            p.address,
+                            p.city,
+                            p.state,
+                            p.pin_code,
 
-                        p.under_age,
-                        p.age_group_id,
-                        ag.age_group,
-                        p.gender,
+                            p.under_age,
+                            p.age_group_id,
+                            ag.age_group,
+                            p.gender,
 
-                        p.aadhaar_no,
-                        p.aadhaar_card,
+                            p.aadhaar_no,
+                            p.aadhaar_card,
 
-                        p.playing_academy,
+                            p.playing_academy,
 
-                        p.branch_id,
-                        b.branch_name,
+                            p.branch_id,
+                            b.branch_name,
 
-                        p.role_id,
-                        r.role_name,
+                            p.role_id,
+                            r.role_name,
 
-                        p.status,
-                        p.is_deleted,
+                            p.status,
+                            p.is_deleted,
 
-                        p.created_at,
-                        p.updated_at
+                            p.created_at,
+                            p.updated_at
 
-                    FROM cst_admission_players p
+                        FROM cst_admission_players p
 
-                    INNER JOIN cst_branch b
-                        ON b.id = p.branch_id
+                        INNER JOIN cst_branch b
+                            ON b.id = p.branch_id
 
-                    INNER JOIN cst_roles r
-                        ON r.id = p.role_id
+                        INNER JOIN cst_roles r
+                            ON r.id = p.role_id
 
-                    LEFT JOIN cst_age_groups ag
-                        ON ag.id = p.age_group_id
+                        LEFT JOIN cst_age_groups ag
+                            ON ag.id = p.age_group_id
 
-                    WHERE p.id = ?
+                        WHERE p.id = ?
 
-                    LIMIT 1
-                    `,
-                    [insertedPlayerId]
-                );
+                        LIMIT 1
+                        `,
+                        [insertedPlayerId]
+                    );
+                return rows[0];
+            })();
+
+            const playerFullName = [first_name, last_name].filter(Boolean).join(" ").trim() || admissionNo;
+            const emailNotification = await notifyPlayerAdmission({
+                email,
+                playerName: playerFullName,
+                guardianName: father_name || mother_name || null,
+                admissionNo,
+                academyId: authUser?.academy_id || null,
+                branchId: branch_id ? Number(branch_id) : null,
+                programId: program_id ? Number(program_id) : null,
+                batchId: batch_id ? Number(batch_id) : null,
+                ageGroupId: age_group_id ? Number(age_group_id) : null,
+                gender: gender || null,
+                phone: phone || null,
+                city: city || null,
+                state: state || null,
+                feePaid: paid_amount ? Number(paid_amount) : 0,
+                paymentMode: payment_mode,
+                transactionNo: transaction_no,
+                status,
+                userId: syncedUserId || null,
+                isUpdate: false,
+            });
 
             return NextResponse.json(
                 {
                     success: true,
                     message:
                         "Admission player created and enrolled successfully",
-                    data: rows[0],
+                    data: createdRow,
+                    email_notification: emailNotification,
                 },
                 {
                     status: 201,
@@ -1699,12 +1727,76 @@ export async function PUT(request, context) {
                 [playerId]
             );
 
+        const updatedFields = computeUpdatedFieldLabels(
+            existingPlayer,
+            {
+                first_name,
+                last_name,
+                father_name,
+                mother_name,
+                email,
+                phone,
+                address,
+                city,
+                state,
+                pin_code,
+                age_group_id,
+                gender,
+                playing_academy,
+                branch_id,
+                status,
+            },
+            {
+                first_name: "First Name",
+                last_name: "Last Name",
+                father_name: "Father Name",
+                mother_name: "Mother Name",
+                email: "Email",
+                phone: "Phone",
+                address: "Address",
+                city: "City",
+                state: "State",
+                pin_code: "Pin Code",
+                age_group_id: "Age Group",
+                gender: "Gender",
+                playing_academy: "Playing Academy",
+                branch_id: "Branch",
+                status: "Status",
+            }
+        );
+
+        const playerFullName = [first_name, last_name].filter(Boolean).join(" ").trim() || existingPlayer.admission_no;
+        const emailNotification = await notifyPlayerAdmission({
+            email,
+            previousEmail: existingPlayer.email,
+            playerName: playerFullName,
+            guardianName: father_name || mother_name || null,
+            admissionNo: existingPlayer.admission_no,
+            academyId: authUser?.academy_id || null,
+            branchId: branch_id ? Number(branch_id) : null,
+            programId: program_id ? Number(program_id) : null,
+            batchId: batch_id ? Number(batch_id) : null,
+            ageGroupId: age_group_id ? Number(age_group_id) : null,
+            gender: gender || null,
+            phone: phone || null,
+            city: city || null,
+            state: state || null,
+            feePaid: paid_amount ? Number(paid_amount) : 0,
+            paymentMode: payment_mode,
+            transactionNo: transaction_no,
+            status,
+            userId: rows[0]?.user_id || existingPlayer.user_id || null,
+            isUpdate: true,
+            updatedFields,
+        });
+
         return NextResponse.json(
             {
                 success: true,
                 message:
                     "Admission player updated successfully",
                 data: rows[0],
+                email_notification: emailNotification,
             },
             {
                 status: 200,

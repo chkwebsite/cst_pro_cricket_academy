@@ -3,6 +3,7 @@ import pool from "@/app/components/lib/db";
 import crypto from "crypto";
 import { syncOnPaymentRecorded } from "@/app/components/lib/playerFlowSync.js";
 import { getAuthenticatedUser, verifyRecordAccess } from "@/app/components/lib/tenant-isolation";
+import { notifyMonthlyFeePayment } from "@/app/components/lib/email";
 
 
 // ============================================
@@ -590,6 +591,17 @@ VALUES(?, ?, ?, ?, ?, COALESCE(?, CURRENT_TIMESTAMP), 'Success', ?, ?)
 
         await connection.commit();
 
+        const emailNotification = await notifyMonthlyFeePayment({
+            paymentId: result.insertId,
+            playerProgramFeeId: Number(player_program_fee_id),
+            receiptNo,
+            paidAmount: amount,
+            paymentMode: payment_mode,
+            transactionNo: transaction_no,
+            paymentDate: payment_date || new Date(),
+            actorUserId: received_by,
+        });
+
         return NextResponse.json(
             {
                 success: true,
@@ -603,7 +615,8 @@ VALUES(?, ?, ?, ?, ?, COALESCE(?, CURRENT_TIMESTAMP), 'Success', ?, ?)
                     transaction_no,
                     payment_status: "Success",
                     ...feeSummary
-                }
+                },
+                email_notification: emailNotification,
             },
             { status: 201 }
         );

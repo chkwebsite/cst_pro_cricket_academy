@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import pool from "@/app/components/lib/db";
 import { getAuthenticatedUser, verifyRecordAccess } from "@/app/components/lib/tenant-isolation";
+import { notifyFeeStatusPayment } from "@/app/components/lib/email";
 
 export const dynamic = "force-dynamic";
 
@@ -622,11 +623,22 @@ export async function POST(request) {
 
         await connection.commit();
 
+        const emailNotification = await notifyFeeStatusPayment({
+            feePaymentId: result.insertId,
+            feeStatusId,
+            amount,
+            paymentMode,
+            transactionNo: body.transaction_no ? String(body.transaction_no).trim() : null,
+            paymentDate: paymentDate || new Date(),
+            actorUserId: createdBy,
+        });
+
         return NextResponse.json(
             {
                 success: true,
                 message: "Payment recorded successfully.",
                 id: result.insertId,
+                email_notification: emailNotification,
             },
             { status: 201 }
         );

@@ -10,6 +10,7 @@ import { validateUploadedFile } from "@/app/components/lib/upload-validation";
 import { normalizeUploadUrl } from "@/app/components/lib/upload-path";
 import { saveUploadedFile } from "@/app/components/lib/upload-fs";
 import { findDuplicateUserContact } from "@/app/components/lib/user-uniqueness";
+import { notifyUserRegistration } from "@/app/components/lib/email";
 
 
 // =====================================================
@@ -1011,6 +1012,18 @@ VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 
         transactionStarted = false;
 
+        const emailNotification = await notifyUserRegistration({
+            email,
+            name: [first_name, last_name].filter(Boolean).join(" ").trim() || appointment_no,
+            phone,
+            appointmentNo: appointment_no,
+            roleName: user_type,
+            academyId: academy_id ? Number(academy_id) : null,
+            branchId: branch_id ? Number(branch_id) : null,
+            status,
+            userId,
+        });
+
 
         // =====================================================
         // SUCCESS
@@ -1036,7 +1049,8 @@ VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                         imageName
                             ? normalizeUploadUrl(imageName, "users")
                             : null
-                }
+                },
+                email_notification: emailNotification,
             },
             {
                 status: 201

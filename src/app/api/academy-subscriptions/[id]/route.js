@@ -7,6 +7,7 @@ import {
     addDays,
     recordSubscriptionHistory,
 } from "@/app/components/lib/subscription-service";
+import { notifySubscriptionExpiry } from "@/app/components/lib/email";
 
 export const dynamic = "force-dynamic";
 
@@ -184,9 +185,25 @@ export async function PUT(request, { params }) {
             remarks: body.reason || `Updated subscription #${id} status to ${subscription_status}`,
         });
 
+        let emailNotification = null;
+        if (
+            ["grace_period", "expired", "suspended"].includes(subscription_status) &&
+            prev.subscription_status !== subscription_status
+        ) {
+            emailNotification = await notifySubscriptionExpiry({
+                academyId: Number(prev.academy_id),
+                expiryDate: subscription_end_date,
+                graceEndDate: grace_end_date,
+                isExpired: subscription_status !== "grace_period",
+                dedupeDaily: false,
+                actorUserId: user.id,
+            });
+        }
+
         return NextResponse.json({
             success: true,
             message: "Subscription updated successfully",
+            email_notification: emailNotification,
             data: {
                 id: Number(id),
                 subscription_status,
@@ -278,9 +295,25 @@ export async function PATCH(request, { params }) {
             remarks: remarks || `Quick action: ${action}`,
         });
 
+        let emailNotification = null;
+        if (
+            ["grace_period", "expired", "suspended"].includes(newStatus) &&
+            prev.subscription_status !== newStatus
+        ) {
+            emailNotification = await notifySubscriptionExpiry({
+                academyId: Number(prev.academy_id),
+                expiryDate: newEndDate,
+                graceEndDate: newGraceEndDate,
+                isExpired: newStatus !== "grace_period",
+                dedupeDaily: false,
+                actorUserId: user.id,
+            });
+        }
+
         return NextResponse.json({
             success: true,
             message: `Subscription successfully updated (${action})`,
+            email_notification: emailNotification,
             data: {
                 id: Number(id),
                 subscription_status: newStatus,

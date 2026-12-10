@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import pool from "@/app/components/lib/db";
 import { getAuthenticatedUser } from "@/app/components/lib/tenant-isolation.js";
+import { notifyGroundBooking } from "@/app/components/lib/email";
 
 // Helper to check tenant permission for a ground booking record
 function isBookingAuthorized(booking, authUser) {
@@ -519,9 +520,26 @@ export async function PUT(request, { params }) {
 
         await connection.commit();
 
+        const emailNotification = await notifyGroundBooking({
+            bookingId: Number(id),
+            customerEmail: customer_email || null,
+            customerName: customer_name,
+            groundId: Number(ground_id),
+            slotId: Number(slot_id),
+            bookingDate: booking_date,
+            bookingStatus: booking_status,
+            totalAmount,
+            paidAmount,
+            balanceAmount,
+            isUpdate: true,
+            academyId: Number(academy_id),
+            actorUserId: Number(authUser.id),
+        });
+
         return NextResponse.json({
             success: true,
             message: "Ground booking updated successfully",
+            email_notification: emailNotification,
             data: {
                 id: Number(id),
                 academy_id: Number(academy_id),

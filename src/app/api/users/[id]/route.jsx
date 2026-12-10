@@ -8,6 +8,7 @@ import { validateUploadedFile } from "@/app/components/lib/upload-validation";
 import { normalizeUploadUrl } from "@/app/components/lib/upload-path";
 import { deleteUploadedFile, saveUploadedFile } from "@/app/components/lib/upload-fs";
 import { findDuplicateUserContact } from "@/app/components/lib/user-uniqueness";
+import { computeUpdatedFieldLabels, notifyUserRegistration } from "@/app/components/lib/email";
 
 // =====================================================
 // GET SINGLE USER
@@ -1141,6 +1142,48 @@ export async function PUT(request, { params }) {
             await deleteUploadedFile(existingUser.profile_image, "users");
         }
 
+        const updatedFields = computeUpdatedFieldLabels(
+            existingUser,
+            {
+                appointment_no,
+                academy_id,
+                branch_id,
+                first_name,
+                last_name,
+                email,
+                phone,
+                user_type,
+                status,
+            },
+            {
+                appointment_no: "Appointment No",
+                academy_id: "Academy",
+                branch_id: "Branch",
+                first_name: "First Name",
+                last_name: "Last Name",
+                email: "Email",
+                phone: "Phone",
+                user_type: "Role / User Type",
+                status: "Status",
+            },
+            Boolean(password)
+        );
+
+        const emailNotification = await notifyUserRegistration({
+            email,
+            previousEmail: existingUser.email,
+            name: [first_name, last_name].filter(Boolean).join(" ").trim() || appointment_no,
+            phone,
+            appointmentNo: appointment_no,
+            roleName: user_type,
+            academyId: academy_id ? Number(academy_id) : null,
+            branchId: branch_id ? Number(branch_id) : null,
+            status,
+            userId: Number(userId),
+            isUpdate: true,
+            updatedFields,
+        });
+
 
         // =====================================================
         // SUCCESS
@@ -1152,6 +1195,8 @@ export async function PUT(request, { params }) {
 
                 message:
                     "User updated successfully",
+
+                email_notification: emailNotification,
 
                 data: {
                     id: userId,

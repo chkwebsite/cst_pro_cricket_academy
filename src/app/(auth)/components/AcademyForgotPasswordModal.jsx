@@ -16,12 +16,17 @@ import {
     RefreshCw,
 } from "lucide-react";
 
-export default function AcademyForgotPasswordModal({ isOpen, onClose, onSuccess }) {
+export default function AcademyForgotPasswordModal({
+    isOpen,
+    onClose,
+    onSuccess,
+    initialIdentifier = "",
+}) {
     // Steps: 1 = Request Code (Input Appt/Email/Phone), 2 = Enter 6-digit Code, 3 = Set New Password
     const [step, setStep] = useState(1);
 
     // Form inputs
-    const [identifier, setIdentifier] = useState("");
+    const [identifier, setIdentifier] = useState(initialIdentifier || "");
     const [otpCode, setOtpCode] = useState("");
     const [newPassword, setNewPassword] = useState("");
     const [confirmPassword, setConfirmPassword] = useState("");
@@ -31,6 +36,7 @@ export default function AcademyForgotPasswordModal({ isOpen, onClose, onSuccess 
     const [userId, setUserId] = useState(null);
     const [userName, setUserName] = useState("");
     const [appointmentNo, setAppointmentNo] = useState("");
+    const [maskedEmail, setMaskedEmail] = useState("");
     const [resetToken, setResetToken] = useState("");
 
     // UI Feedback
@@ -45,7 +51,7 @@ export default function AcademyForgotPasswordModal({ isOpen, onClose, onSuccess 
     useEffect(() => {
         if (isOpen) {
             setStep(1);
-            setIdentifier("");
+            setIdentifier(initialIdentifier || "");
             setOtpCode("");
             setNewPassword("");
             setConfirmPassword("");
@@ -53,12 +59,13 @@ export default function AcademyForgotPasswordModal({ isOpen, onClose, onSuccess 
             setUserId(null);
             setUserName("");
             setAppointmentNo("");
+            setMaskedEmail("");
             setResetToken("");
             setError("");
             setSuccessMsg("");
             setTimeLeft(600);
         }
-    }, [isOpen]);
+    }, [isOpen, initialIdentifier]);
 
     // Timer countdown effect in Step 2
     useEffect(() => {
@@ -107,10 +114,9 @@ export default function AcademyForgotPasswordModal({ isOpen, onClose, onSuccess 
             setUserId(data.user_id);
             setUserName(data.user_name || "");
             setAppointmentNo(data.appointment_no || "");
+            setMaskedEmail(data.masked_email || "");
             setTimeLeft(data.expires_in_seconds || 600);
-            if (data.otp_code) {
-                setOtpCode(String(data.otp_code));
-            }
+            setOtpCode("");
             setStep(2);
             setSuccessMsg(data.message);
         } catch (err) {
@@ -307,7 +313,7 @@ export default function AcademyForgotPasswordModal({ isOpen, onClose, onSuccess 
                                     <div className="d-flex align-items-start gap-2">
                                         <Clock size={16} className="text-primary mt-1 flex-shrink-0" />
                                         <p className="small text-muted mb-0" style={{ fontSize: "0.82rem" }}>
-                                            Upon verification, a secure <strong>6-digit code</strong> will be generated. You can receive this code directly from your <strong>Branch Admin</strong> or <strong>Academy Admin</strong>.
+                                            Upon verification, a secure <strong>6-digit code</strong> will be sent directly to your <strong>registered email address</strong> (valid for 10 minutes).
                                         </p>
                                     </div>
                                 </div>
@@ -359,25 +365,16 @@ export default function AcademyForgotPasswordModal({ isOpen, onClose, onSuccess 
                                     </div>
                                 </div>
 
-                                {otpCode ? (
-                                    <div className="alert alert-success py-2 px-3 rounded-3 small mb-3">
-                                        <div className="d-flex align-items-center gap-2">
-                                            <Key size={16} className="text-success flex-shrink-0" />
-                                            <span>
-                                                6-Digit verification code <strong>{otpCode}</strong> has been auto-filled! Click <strong>Confirm &amp; Proceed</strong> to continue.
-                                            </span>
-                                        </div>
+                                <div className="alert alert-info py-2 px-3 rounded-3 small mb-3">
+                                    <div className="d-flex align-items-start gap-2">
+                                        <Key size={16} className="text-primary flex-shrink-0 mt-1" />
+                                        <span>
+                                            Enter the 6-digit verification code sent to{" "}
+                                            <strong>{maskedEmail || "your registered email address"}</strong>.
+                                            Please check your inbox (and spam folder) and type it manually below.
+                                        </span>
                                     </div>
-                                ) : (
-                                    <div className="alert alert-info py-2 px-3 rounded-3 small mb-3">
-                                        <div className="d-flex align-items-start gap-2">
-                                            <Key size={16} className="text-primary flex-shrink-0 mt-1" />
-                                            <span>
-                                                Please ask your <strong>Branch Admin</strong> or <strong>Academy Admin</strong> to provide your 6-digit verification code.
-                                            </span>
-                                        </div>
-                                    </div>
-                                )}
+                                </div>
 
                                 <div className="mb-3 text-center">
                                     <label className="form-label fw-semibold small text-dark mb-2">

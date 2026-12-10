@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import pool from "@/app/components/lib/db";
 import { getAuthenticatedUser } from "@/app/components/lib/tenant-isolation.js";
+import { notifyFeeStatusPayment, notifyTournamentNotification } from "@/app/components/lib/email";
 
 /*
 |--------------------------------------------------------------------------
@@ -423,8 +424,9 @@ export async function POST(request) {
             ]
         );
 
+        let createdFeePaymentId = null;
         if (paidAmount > 0) {
-            await connection.query(
+            const [fpResult] = await connection.query(
                 `
                 INSERT INTO cst_fee_payments (
                     fee_status_id,
@@ -446,16 +448,39 @@ export async function POST(request) {
                     authUser.id
                 ]
             );
+            createdFeePaymentId = fpResult.insertId;
         }
 
         await connection.commit();
         transactionStarted = false;
 
+        const emailNotification = await notifyTournamentNotification({
+            tournamentId,
+            academyId: tournament.academy_id,
+            branchId: tournament.branch_id,
+            event: "team_registered",
+            teamName,
+            registrationNo: finalRegNo,
+        });
+
+        if (paidAmount > 0) {
+            await notifyFeeStatusPayment({
+                feePaymentId: createdFeePaymentId,
+                feeStatusId: feeResult.insertId,
+                amount: paidAmount,
+                paymentMode: "Cash",
+                transactionNo: finalRegNo,
+                paymentDate: new Date(),
+                actorUserId: authUser.id,
+            });
+        }
+
         return NextResponse.json(
             {
                 success: true,
                 message: "Team registered in tournament successfully",
-                data: { id: result.insertId }
+                data: { id: result.insertId },
+                email_notification: emailNotification,
             },
             { status: 201 }
         );

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import db from "@/app/components/lib/db";
 import { getAuthenticatedUser, verifyRecordAccess } from "@/app/components/lib/tenant-isolation";
+import { notifyOrderPayment } from "@/app/components/lib/email";
 
 const PAYMENT_METHODS = [
     "Cash",
@@ -443,12 +444,26 @@ COALESCE(SUM(
 
         await connection.commit();
 
+        let emailNotification = null;
+        if (payment_status === "Success" || payment_status === "Paid") {
+            emailNotification = await notifyOrderPayment({
+                orderId: Number(order_id),
+                orderPaymentId: result.insertId,
+                amount: Number(amount),
+                paymentMethod: payment_method,
+                transactionNo: transaction_no || gateway_transaction_id || null,
+                paymentDate: effectivePaymentDate || new Date(),
+                actorUserId: Number(authUser.id),
+            });
+        }
+
         return NextResponse.json(
             {
                 success: true,
                 message: "Payment record created successfully.",
                 id: result.insertId,
                 order_payment_status: orderPaymentStatus,
+                email_notification: emailNotification,
             },
             { status: 201 }
         );

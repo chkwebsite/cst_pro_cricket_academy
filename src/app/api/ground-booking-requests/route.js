@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import pool from "@/app/components/lib/db";
 import { getAuthenticatedUser } from "@/app/components/lib/tenant-isolation.js";
+import { notifyGroundBookingRequest } from "@/app/components/lib/email";
 
 // GET: Fetch all booking requests (Tenant Scoped)
 export async function GET(request) {
@@ -308,6 +309,18 @@ export async function POST(request) {
             ]
         );
 
+        const emailNotification = await notifyGroundBookingRequest({
+            requestNumber,
+            customerName: customer_name.trim(),
+            customerEmail: email || null,
+            mobile: mobile.trim(),
+            groundId: Number(ground_id),
+            bookingDate: booking_date,
+            startTime: start_time,
+            endTime: end_time,
+            requestStatus: "Pending",
+        });
+
         return NextResponse.json(
             {
                 success: true,
@@ -317,6 +330,7 @@ export async function POST(request) {
                     request_number: requestNumber,
                     request_status: "Pending",
                 },
+                email_notification: emailNotification,
             },
             { status: 201 }
         );

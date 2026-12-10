@@ -7,6 +7,7 @@ import { recordSubscriptionHistory } from "@/app/components/lib/subscription-ser
 import { validateUploadedFile } from "@/app/components/lib/upload-validation";
 import { normalizeUploadUrl } from "@/app/components/lib/upload-path";
 import { deleteUploadedFile, saveUploadedFile } from "@/app/components/lib/upload-fs";
+import { computeUpdatedFieldLabels, notifyAcademyRegistration } from "@/app/components/lib/email";
 
 // GET SINGLE ACADEMY LIST
 
@@ -254,9 +255,67 @@ export async function PUT(req, { params }) {
                 id,
             ]
         );
+        const updatedStatus =
+            status !== null && status !== ""
+                ? Number(status)
+                : existingAcademy.status;
+
+        const updatedFields = computeUpdatedFieldLabels(
+            existingAcademy,
+            {
+                academy_name,
+                academy_code,
+                contact_person,
+                email,
+                phone,
+                website,
+                address,
+                city,
+                state,
+                pin_code,
+                gst_no,
+                pan_no,
+                status: updatedStatus,
+            },
+            {
+                academy_name: "Academy Name",
+                academy_code: "Academy Code",
+                contact_person: "Contact Person",
+                email: "Email",
+                phone: "Phone",
+                website: "Website",
+                address: "Address",
+                city: "City",
+                state: "State",
+                pin_code: "Pin Code",
+                gst_no: "GST No",
+                pan_no: "PAN No",
+                status: "Status",
+            }
+        );
+
+        const emailNotification = await notifyAcademyRegistration({
+            email: email.trim(),
+            previousEmail: existingAcademy.email,
+            academyId: Number(id),
+            academyName: academy_name.trim(),
+            academyCode: academy_code.trim(),
+            contactPerson: contact_person.trim(),
+            adminName: contact_person.trim(),
+            phone: phone.trim(),
+            city: city.trim(),
+            state: state.trim(),
+            website: website?.trim() || null,
+            status: updatedStatus,
+            adminUserId: authUser?.id || null,
+            isUpdate: true,
+            updatedFields,
+        });
+
         return NextResponse.json({
             success: true,
             message: "Academy updated successfully",
+            email_notification: emailNotification,
             data: {
                 id,
                 academy_name:
