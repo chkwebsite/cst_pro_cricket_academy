@@ -4,9 +4,9 @@ import { getServerSession } from "@/app/components/lib/auth-session";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request) {
     try {
-        const session = await getServerSession();
+        const session = await getServerSession(request);
 
         if (session && session.user) {
             return NextResponse.json({

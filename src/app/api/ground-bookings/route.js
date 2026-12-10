@@ -63,8 +63,17 @@ export async function GET(request) {
 
         // Role-based Tenant Scoping
         if (authUser.isPlayer) {
-            where += " AND (gb.customer_phone IS NOT NULL AND gb.customer_phone = ?)";
-            params.push(authUser.phone || "");
+            const cleanPhone = String(authUser.phone || "").trim();
+            const phoneDigits = cleanPhone.replace(/[^0-9]/g, "");
+            if (phoneDigits.length >= 7) {
+                where += " AND (gb.customer_phone = ? OR RIGHT(REPLACE(REPLACE(gb.customer_phone, ' ', ''), '-', ''), 10) = ?)";
+                params.push(cleanPhone, phoneDigits.slice(-10));
+            } else if (cleanPhone) {
+                where += " AND gb.customer_phone = ?";
+                params.push(cleanPhone);
+            } else {
+                where += " AND 1 = 0";
+            }
         } else if (authUser.isUmpire || String(authUser.user_type || "").toLowerCase().includes("umpire")) {
             let umpireId = authUser.umpire_id;
             if (!umpireId) {

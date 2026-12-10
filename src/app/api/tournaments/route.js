@@ -48,9 +48,14 @@ export async function GET(request) {
             ? { user: null }
             : await getAuthenticatedUser(request);
         if (authUser && !isPublicScope) {
-            if (authUser.isPlayer) {
-                where += ` AND (t.academy_id = ? AND (t.branch_id = ? OR t.branch_id IS NULL))`;
-                params.push(authUser.academy_id, authUser.branch_id);
+            if (authUser.isPlayer || authUser.role === "PLAYER" || String(authUser.user_type || "").toLowerCase().includes("player")) {
+                where += ` AND t.id IN (
+                    SELECT tt.tournament_id
+                    FROM cst_tournament_team_players ttp
+                    INNER JOIN cst_tournament_teams tt ON tt.id = ttp.tournament_team_id
+                    WHERE ttp.user_id = ? AND ttp.is_deleted = 0 AND tt.is_deleted = 0
+                )`;
+                params.push(authUser.id);
             } else if (authUser.isBranchAdmin && authUser.branch_id) {
                 where += ` AND t.branch_id = ? AND t.academy_id = ?`;
                 params.push(authUser.branch_id, authUser.academy_id);

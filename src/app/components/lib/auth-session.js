@@ -12,11 +12,18 @@ const JWT_SECRET = process.env.JWT_SECRET || "cricketAcademy_2026@Admin#Panel$Ro
  * Checks both Academy User (auth_token) and Public User (public_auth_token) cookies.
  * Returns { user, permissions } or null.
  */
-export async function getServerSession() {
+export async function getServerSession(request = null) {
     try {
         const cookieStore = await cookies();
-        const authToken = cookieStore.get("auth_token")?.value;
+        let authToken = cookieStore.get("auth_token")?.value;
         const publicToken = cookieStore.get("public_auth_token")?.value;
+
+        if (!authToken && request && typeof request.headers?.get === "function") {
+            const authHeader = request.headers.get("authorization");
+            if (authHeader && authHeader.toLowerCase().startsWith("bearer ")) {
+                authToken = authHeader.slice(7).trim();
+            }
+        }
 
         // 1. Academy User Token
         if (authToken) {

@@ -150,6 +150,28 @@ export async function GET(request, { params }) {
         const match = rows[0];
         const authUser = await getAuthUser(request);
         if (authUser && !authUser.isSuperAdmin) {
+            if (authUser.isPlayer || authUser.role === "PLAYER" || String(authUser.user_type || "").toLowerCase().includes("player")) {
+                const [partRows] = await connection.query(
+                    `SELECT 1 AS allowed
+                     FROM cst_matches m
+                     WHERE m.id = ?
+                       AND (
+                           EXISTS (SELECT 1 FROM cst_match_players mp WHERE mp.match_id = m.id AND mp.user_id = ?)
+                           OR EXISTS (SELECT 1 FROM cst_team_players tp WHERE tp.user_id = ? AND tp.is_deleted = 0 AND (tp.team_id = m.team_a_id OR tp.team_id = m.team_b_id))
+                           OR EXISTS (
+                               SELECT 1 FROM cst_tournament_team_players ttp
+                               JOIN cst_tournament_teams tt ON tt.id = ttp.tournament_team_id
+                               WHERE ttp.user_id = ? AND ttp.is_deleted = 0 AND tt.is_deleted = 0
+                                 AND (tt.team_id = m.team_a_id OR tt.team_id = m.team_b_id)
+                           )
+                       )
+                     LIMIT 1`,
+                    [matchId, authUser.id, authUser.id, authUser.id]
+                );
+                if (partRows.length === 0) {
+                    return NextResponse.json({ success: false, message: "Forbidden. You are not part of this match." }, { status: 403 });
+                }
+            }
             if (authUser.isAcademyAdmin && authUser.academy_id && Number(match.academy_id) !== Number(authUser.academy_id)) {
                 return NextResponse.json({ success: false, message: "Forbidden. Match belongs to another academy." }, { status: 403 });
             }

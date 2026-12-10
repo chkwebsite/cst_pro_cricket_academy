@@ -278,7 +278,24 @@ export async function GET(request) {
             searchParams.get("public") === "true";
 
         if (authUser && !isPublicScope) {
-            if (authUser.isUmpire || String(authUser.user_type || "").toLowerCase().includes("umpire")) {
+            if (authUser.isPlayer || authUser.role === "PLAYER" || String(authUser.user_type || "").toLowerCase().includes("player")) {
+                sql += ` AND (
+                    m.id IN (SELECT mp_p.match_id FROM cst_match_players mp_p WHERE mp_p.user_id = ?)
+                    OR m.team_a_id IN (SELECT tp_p.team_id FROM cst_team_players tp_p WHERE tp_p.user_id = ? AND tp_p.is_deleted = 0)
+                    OR m.team_b_id IN (SELECT tp_p2.team_id FROM cst_team_players tp_p2 WHERE tp_p2.user_id = ? AND tp_p2.is_deleted = 0)
+                    OR m.team_a_id IN (
+                        SELECT tt_p.team_id FROM cst_tournament_team_players ttp_p
+                        JOIN cst_tournament_teams tt_p ON tt_p.id = ttp_p.tournament_team_id
+                        WHERE ttp_p.user_id = ? AND ttp_p.is_deleted = 0 AND tt_p.is_deleted = 0
+                    )
+                    OR m.team_b_id IN (
+                        SELECT tt_p2.team_id FROM cst_tournament_team_players ttp_p2
+                        JOIN cst_tournament_teams tt_p2 ON tt_p2.id = ttp_p2.tournament_team_id
+                        WHERE ttp_p2.user_id = ? AND ttp_p2.is_deleted = 0 AND tt_p2.is_deleted = 0
+                    )
+                )`;
+                values.push(authUser.id, authUser.id, authUser.id, authUser.id, authUser.id);
+            } else if (authUser.isUmpire || String(authUser.user_type || "").toLowerCase().includes("umpire")) {
                 if (currentUmpireId) {
                     sql += ` AND (
                         m.id IN (SELECT match_id FROM cst_match_umpires WHERE umpire_id = ?)

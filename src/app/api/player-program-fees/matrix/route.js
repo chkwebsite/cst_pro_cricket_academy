@@ -74,8 +74,17 @@ export async function GET(request) {
         const playerValues = [];
 
         const authUser = await getAuthUser(request);
-        if (authUser) {
-            if (authUser.isCoach) {
+        if (!authUser) {
+            return NextResponse.json(
+                { success: false, message: "Unauthorized. Authentication required." },
+                { status: 401 }
+            );
+        }
+
+        if (authUser.isPlayer || authUser.role === "PLAYER" || String(authUser.user_type || "").toLowerCase().includes("player")) {
+            playerSql += ` AND (up.user_id = ? OR ap.user_id = ? OR (ap.email = ? AND ? IS NOT NULL AND ap.email != '')) `;
+            playerValues.push(authUser.id, authUser.id, authUser.email || null, authUser.email || null);
+        } else if (authUser.isCoach) {
                 playerSql += ` AND ap.id IN (
                     SELECT up2.admission_players_id
                     FROM cst_user_programs up2
@@ -117,16 +126,6 @@ export async function GET(request) {
                     playerValues.push(Number(branch_id));
                 }
             }
-        } else {
-            if (academy_id) {
-                playerSql += ` AND p.academy_id = ? `;
-                playerValues.push(Number(academy_id));
-            }
-            if (branch_id) {
-                playerSql += ` AND up.branch_id = ? `;
-                playerValues.push(Number(branch_id));
-            }
-        }
 
         if (program_id) {
             playerSql += ` AND up.program_id = ? `;

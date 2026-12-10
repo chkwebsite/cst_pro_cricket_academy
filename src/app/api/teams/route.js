@@ -105,12 +105,17 @@ export async function GET(request) {
 
         // Tenant Isolation
         if (authUser) {
-            if (authUser.isPlayer) {
+            if (authUser.isPlayer || authUser.role === "PLAYER" || String(authUser.user_type || "").toLowerCase().includes("player")) {
                 sql += ` AND (
-                    (t.academy_id = ? AND (t.branch_id = ? OR t.branch_id IS NULL))
-                    OR t.id IN (SELECT team_id FROM cst_team_players WHERE user_id = ? AND is_deleted = 0)
+                    t.id IN (SELECT team_id FROM cst_team_players WHERE user_id = ? AND is_deleted = 0)
+                    OR t.id IN (
+                        SELECT tt.team_id
+                        FROM cst_tournament_team_players ttp
+                        INNER JOIN cst_tournament_teams tt ON tt.id = ttp.tournament_team_id
+                        WHERE ttp.user_id = ? AND ttp.is_deleted = 0 AND tt.is_deleted = 0
+                    )
                 )`;
-                params.push(Number(authUser.academy_id), Number(authUser.branch_id), Number(authUser.id));
+                params.push(Number(authUser.id), Number(authUser.id));
             } else if (authUser.isBranchAdmin) {
                 sql += ` AND t.academy_id = ? AND t.branch_id = ?`;
                 params.push(Number(authUser.academy_id), Number(authUser.branch_id));

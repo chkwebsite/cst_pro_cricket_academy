@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import pool from "@/app/components/lib/db";
 import { cookies } from "next/headers";
 import jwt from "jsonwebtoken";
+import { getAuthUser, JWT_SECRET } from "@/app/components/lib/rbac.js";
 import { ensurePlayerAccess } from "@/app/components/lib/playerAccessInit.js";
 
 function formatDismissal(dismissalType, bowlerName, fielderName) {
@@ -47,16 +48,25 @@ export async function GET(request) {
         const { searchParams } = new URL(request.url);
         let requestedUserId = searchParams.get("user_id");
 
-        // 1. Identify authenticated user from JWT token
-        let authUser = null;
-        try {
-            const cookieStore = await cookies();
-            const token = cookieStore.get("auth_token")?.value;
-            if (token && process.env.JWT_SECRET) {
-                authUser = jwt.verify(token, process.env.JWT_SECRET);
+        // 1. Identify authenticated user from Bearer header or JWT cookie
+        let authUser = await getAuthUser(request);
+        if (!authUser) {
+            try {
+                const authHeader = request.headers.get("authorization");
+                let token = null;
+                if (authHeader && authHeader.toLowerCase().startsWith("bearer ")) {
+                    token = authHeader.slice(7).trim();
+                }
+                if (!token) {
+                    const cookieStore = await cookies();
+                    token = cookieStore.get("auth_token")?.value;
+                }
+                if (token) {
+                    authUser = jwt.verify(token, JWT_SECRET);
+                }
+            } catch {
+                // Token parse error or expired
             }
-        } catch {
-            // Token parse error or expired
         }
 
         connection = await pool.getConnection();
@@ -342,6 +352,8 @@ export async function GET(request) {
                 ap.state,
                 ap.pin_code,
                 ap.under_age,
+                ap.age_group_id,
+                COALESCE(ag.age_group, CASE WHEN ap.under_age REGEXP '^[0-9]+$' THEN NULL ELSE ap.under_age END) AS age_group_name,
                 ap.gender,
                 ap.aadhaar_no,
                 ap.playing_academy,
@@ -354,6 +366,7 @@ export async function GET(request) {
              FROM cst_admission_players ap
              LEFT JOIN cst_branch b ON b.id = ap.branch_id
              LEFT JOIN cst_roles r ON r.id = ap.role_id
+             LEFT JOIN cst_age_groups ag ON ag.id = COALESCE(ap.age_group_id, CASE WHEN ap.under_age REGEXP '^[0-9]+$' THEN CAST(ap.under_age AS UNSIGNED) ELSE NULL END) AND ag.is_deleted = 0
              WHERE (ap.user_id = ? 
                 OR (ap.admission_no = ? AND ? IS NOT NULL AND ? != '')
                 OR (ap.email = ? AND ? IS NOT NULL AND ? != '') 
@@ -950,11 +963,31 @@ export async function GET(request) {
             console.warn("Error fetching enrolled tournaments:", tErr.message);
         }
 
-        // 8. Fetch All Live & Upcoming Matches / Tournaments
+        // 8. Fetch Live & Upcoming Matches / Tournaments
+        // Strictly scope to matches/tournaments the player is part of when viewing as player (or previewing player).
         let liveMatches = [];
         let upcomingMatches = [];
         let upcomingTournaments = [];
         try {
+            const participantMatchClause = `
+                (
+                    m.id IN (SELECT mp_s.match_id FROM cst_match_players mp_s WHERE mp_s.user_id = ?)
+                    OR m.team_a_id IN (SELECT tp_s.team_id FROM cst_team_players tp_s WHERE tp_s.user_id = ? AND tp_s.is_deleted = 0)
+                    OR m.team_b_id IN (SELECT tp_s2.team_id FROM cst_team_players tp_s2 WHERE tp_s2.user_id = ? AND tp_s2.is_deleted = 0)
+                    OR m.team_a_id IN (
+                        SELECT tt_s.team_id FROM cst_tournament_team_players ttp_s
+                        INNER JOIN cst_tournament_teams tt_s ON tt_s.id = ttp_s.tournament_team_id
+                        WHERE ttp_s.user_id = ? AND ttp_s.is_deleted = 0 AND tt_s.is_deleted = 0
+                    )
+                    OR m.team_b_id IN (
+                        SELECT tt_s2.team_id FROM cst_tournament_team_players ttp_s2
+                        INNER JOIN cst_tournament_teams tt_s2 ON tt_s2.id = ttp_s2.tournament_team_id
+                        WHERE ttp_s2.user_id = ? AND ttp_s2.is_deleted = 0 AND tt_s2.is_deleted = 0
+                    )
+                )
+            `;
+            const participantParams = [user.id, user.id, user.id, user.id, user.id];
+
             const [liveRows] = await connection.query(
                 `SELECT 
                     m.id,
@@ -973,8 +1006,10 @@ export async function GET(request) {
                  LEFT JOIN cst_ground g ON g.id = m.ground_id
                  LEFT JOIN cst_tournaments t ON t.id = m.tournament_id
                  WHERE LOWER(m.status) IN ('live', 'ongoing', 'in progress')
+                   AND ${participantMatchClause}
                  ORDER BY m.match_date ASC
-                 LIMIT 6`
+                 LIMIT 6`,
+                participantParams
             );
             liveMatches = liveRows;
 
@@ -995,10 +1030,12 @@ export async function GET(request) {
                  LEFT JOIN cst_teams tb ON tb.id = m.team_b_id
                  LEFT JOIN cst_ground g ON g.id = m.ground_id
                  LEFT JOIN cst_tournaments t ON t.id = m.tournament_id
-                 WHERE LOWER(m.status) IN ('upcoming', 'scheduled')
-                    OR (m.match_date >= CURDATE() AND LOWER(m.status) NOT IN ('completed', 'cancelled'))
+                 WHERE (LOWER(m.status) IN ('upcoming', 'scheduled')
+                    OR (m.match_date >= CURDATE() AND LOWER(m.status) NOT IN ('completed', 'cancelled')))
+                   AND ${participantMatchClause}
                  ORDER BY m.match_date ASC, m.match_time ASC
-                 LIMIT 10`
+                 LIMIT 10`,
+                participantParams
             );
             upcomingMatches = upcomingMRows;
 
@@ -1012,9 +1049,17 @@ export async function GET(request) {
                     status,
                     registration_fee
                  FROM cst_tournaments
-                 WHERE is_deleted = 0 AND (LOWER(status) IN ('upcoming', 'ongoing', 'live', 'open') OR end_date >= CURDATE())
+                 WHERE is_deleted = 0
+                   AND (LOWER(status) IN ('upcoming', 'ongoing', 'live', 'open') OR end_date >= CURDATE())
+                   AND id IN (
+                       SELECT tt_u.tournament_id
+                       FROM cst_tournament_team_players ttp_u
+                       INNER JOIN cst_tournament_teams tt_u ON tt_u.id = ttp_u.tournament_team_id
+                       WHERE ttp_u.user_id = ? AND ttp_u.is_deleted = 0 AND tt_u.is_deleted = 0
+                   )
                  ORDER BY start_date ASC
-                 LIMIT 6`
+                 LIMIT 6`,
+                [user.id]
             );
             upcomingTournaments = upcomingTRows;
         } catch (fixErr) {
