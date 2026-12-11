@@ -418,8 +418,8 @@ export async function PUT(request) {
         );
 
         // Sync matching staff profile safely if present
-        const staffSets = ["first_name = ?", "last_name = ?", "updated_at = NOW()"];
-        const staffParams = [first_name, last_name || null];
+        const staffSets = ["first_name = ?", "last_name = ?", "email = COALESCE(?, email)", "updated_at = NOW()"];
+        const staffParams = [first_name, last_name || null, email || null];
         if (gender !== undefined) {
             staffSets.push("gender = ?");
             staffParams.push(gender || null);

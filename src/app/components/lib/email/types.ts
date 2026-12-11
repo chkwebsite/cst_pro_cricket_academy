@@ -50,6 +50,7 @@ export interface StaffRegistrationTemplateData {
   joiningDate?: string;
   statusLabel?: string;
   loginUrl?: string;
+  defaultPassword?: string;
   isUpdate?: boolean;
   updatedFields?: string[] | string;
   updatedAt?: string;
@@ -72,6 +73,7 @@ export interface PlayerAdmissionTemplateData {
   feePaid?: string | number;
   statusLabel?: string;
   portalUrl?: string;
+  defaultPassword?: string;
   isUpdate?: boolean;
   updatedFields?: string[] | string;
   updatedAt?: string;

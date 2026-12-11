@@ -847,7 +847,7 @@ export async function POST(request) {
         try {
             await ensurePlayerAccess(connection);
 
-            const { userId: syncedUserId } = await syncPlayerUserAndRole({
+            const { userId: syncedUserId, defaultPassword: playerDefaultPassword } = await syncPlayerUserAndRole({
                 connection,
                 admissionNo,
                 userId: user_id,
@@ -1108,6 +1108,7 @@ export async function POST(request) {
                 transactionNo: transaction_no,
                 status,
                 userId: syncedUserId || null,
+                defaultPassword: playerDefaultPassword || null,
                 isUpdate: false,
             });
 
@@ -1445,7 +1446,7 @@ export async function PUT(request, context) {
         try {
             await ensurePlayerAccess(connection);
 
-            const { userId: syncedUserId } = await syncPlayerUserAndRole({
+            const { userId: syncedUserId, defaultPassword: playerDefaultPassword } = await syncPlayerUserAndRole({
                 connection,
                 admissionPlayerId: playerId,
                 admissionNo: existingPlayer.admission_no,

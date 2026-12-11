@@ -29,7 +29,7 @@ export default async function RootLayout({ children }) {
   }
 
   try {
-    jwt.verify(token, process.env.JWT_SECRET);
+    jwt.verify(token, process.env.JWT_SECRET || "cricketAcademy_2026@Admin#Panel$Role%Secure123");
   } catch {
     redirect("/login");
   }

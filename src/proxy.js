@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import jwt from "jsonwebtoken";
+import { ROLE_ALLOWED_ROUTES } from "@/app/components/lib/rbac-rules";
 
 const PANEL_PREFIX = "/next_panel";
 const LOGIN_PATH = "/login";
@@ -217,9 +218,9 @@ export function proxy(request) {
             }
 
             const rawUserType = String(payload?.user_type || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-        const rawRole = String(payload?.role || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-        const userType = rawUserType || rawRole;
-        const isPlayerUser = rawUserType.includes("player") || rawRole.includes("player") || rawUserType === "7" || rawRole === "7";
+            const rawRole = String(payload?.role || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+            const userType = `${rawUserType} ${rawRole}`;
+            const isPlayerUser = userType.includes("player") || rawUserType === "7" || rawRole === "7";
             const PLAYER_RESTRICTED = [
                 "/api/users",
                 "/api/roles",
@@ -308,8 +309,8 @@ export function proxy(request) {
     ) {
         const rawUserType = String(payload?.user_type || "").toLowerCase().replace(/[^a-z0-9]/g, "");
         const rawRole = String(payload?.role || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-        const userType = rawUserType || rawRole;
-        const isPlayerUser = rawUserType.includes("player") || rawRole.includes("player") || rawUserType === "7" || rawRole === "7";
+        const userType = `${rawUserType} ${rawRole}`;
+        const isPlayerUser = userType.includes("player") || rawUserType === "7" || rawRole === "7";
 
         // Super Admin
         if (userType.includes("super")) {
@@ -492,8 +493,14 @@ export function proxy(request) {
             return applySecurityHeaders(NextResponse.next());
         }
 
-        // Other roles
-        const permissions = Array.isArray(payload?.permissions) ? payload.permissions : [];
+        // Other roles (including Umpire or any custom roles)
+        const roleFallback = Array.isArray(ROLE_ALLOWED_ROUTES[payload?.role])
+            ? ROLE_ALLOWED_ROUTES[payload.role]
+            : [];
+        const permissions =
+            Array.isArray(payload?.permissions) && payload.permissions.length > 0
+                ? payload.permissions
+                : roleFallback;
         if (!hasPagePermission(pathname, permissions)) {
             return applySecurityHeaders(NextResponse.redirect(new URL(NO_PERMISSION_PATH, request.url)));
         }

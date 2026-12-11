@@ -334,6 +334,25 @@ function renderSecurityNoPasswordNote(): string {
   </div>`;
 }
 
+function renderInitialCredentialsBox(loginIdentifier?: string, defaultPassword?: string): string {
+  const pwd = String(defaultPassword || "").trim();
+  if (!pwd) return "";
+  return `<div style="margin:18px 0;padding:14px 16px;border-radius:12px;background:#FFF7ED;border:1px solid #FED7AA;color:${BRAND.navy};">
+    <div style="font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:#C2410C;margin-bottom:8px;">
+      Initial Portal Login Credentials
+    </div>
+    ${
+      loginIdentifier
+        ? `<div style="font-size:13.5px;margin-bottom:4px;"><strong>Login ID / Email:</strong> ${escapeHtml(loginIdentifier)}</div>`
+        : ""
+    }
+    <div style="font-size:14px;margin-bottom:8px;"><strong>Initial Default Password:</strong> <code style="padding:2px 8px;border-radius:6px;background:#FFFFFF;border:1px solid #FDBA74;color:${BRAND.navy};font-weight:800;">${escapeHtml(pwd)}</code></div>
+    <div style="font-size:12px;line-height:1.5;color:#7C2D12;">
+      You can sign in immediately using these credentials. Please change your password after your first login from <strong>Account &rarr; Change Password</strong> for account security.
+    </div>
+  </div>`;
+}
+
 function renderUpdatedFieldsBox(updatedFields?: string[] | string, updatedAt?: string): string {
   const rawList = Array.isArray(updatedFields)
     ? updatedFields
@@ -447,7 +466,11 @@ export function renderEmailTemplate(
           ["Joining Date", d.joiningDate],
           ["Profile Status", d.statusLabel],
         ])}
-        ${renderSecurityNoPasswordNote()}
+        ${
+          !isUpdate && d.defaultPassword
+            ? renderInitialCredentialsBox(d.email || d.appointmentNo, d.defaultPassword)
+            : renderSecurityNoPasswordNote()
+        }
         ${renderCtaButton("Access Staff Workspace", d.loginUrl || `${siteUrl}/login`, "green")}`;
       break;
     }
@@ -489,7 +512,11 @@ export function renderEmailTemplate(
           ["Initial Fee Paid", !isUpdate && d.feePaid !== undefined ? formatInr(d.feePaid) : undefined],
           ["Admission Status", d.statusLabel],
         ])}
-        ${renderSecurityNoPasswordNote()}
+        ${
+          !isUpdate && d.defaultPassword
+            ? renderInitialCredentialsBox(d.email || d.admissionNo, d.defaultPassword)
+            : renderSecurityNoPasswordNote()
+        }
         ${renderCtaButton("Open Player Dashboard", d.portalUrl || `${siteUrl}/next_panel/player-dashboard`, "green")}`;
       break;
     }

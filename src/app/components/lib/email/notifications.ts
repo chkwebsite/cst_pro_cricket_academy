@@ -460,6 +460,7 @@ export async function notifyPlayerAdmission(params: {
   transactionNo?: string | null;
   status?: number | string | null;
   userId?: number | null;
+  defaultPassword?: string | null;
   isUpdate?: boolean;
   updatedFields?: string[];
 }): Promise<NotificationOutcome> {
@@ -497,6 +498,11 @@ export async function notifyPlayerAdmission(params: {
           : "Inactive"
         : undefined;
 
+    const initialDefaultPassword =
+      !params.isUpdate && params.defaultPassword && String(params.defaultPassword).trim()
+        ? String(params.defaultPassword).trim()
+        : undefined;
+
     const res = await sendTemplatedEmail({
       templateId: "player_admission",
       to: recipients[0],
@@ -520,6 +526,7 @@ export async function notifyPlayerAdmission(params: {
         feePaid: !params.isUpdate ? Number(params.feePaid || 0) : undefined,
         statusLabel,
         portalUrl: `${getSiteUrl()}/login`,
+        defaultPassword: initialDefaultPassword,
         isUpdate: Boolean(params.isUpdate),
         updatedFields: params.updatedFields?.join(", "),
         updatedAt: params.isUpdate ? formatDateTimeStamp(new Date()) : undefined,
@@ -640,12 +647,13 @@ export async function notifyUserRegistration(params: {
 }
 
 /**
- * 5. Staff Registration & Profile Update (strictly excludes passwords)
+ * 5. Staff Registration & Profile Update (default password ONLY on initial registration)
  */
 export async function notifyStaffRegistration(params: {
   userId?: number | null;
   appointmentNo?: string | null;
   fallbackEmail?: string | null;
+  previousEmail?: string | null;
   name: string;
   roleId?: number | null;
   academyId?: number | null;
@@ -655,6 +663,7 @@ export async function notifyStaffRegistration(params: {
   experience?: number | string | null;
   joiningDate?: string | null;
   status?: number | string | null;
+  defaultPassword?: string | null;
   isUpdate?: boolean;
   updatedFields?: string[];
 }): Promise<NotificationOutcome> {
@@ -663,15 +672,31 @@ export async function notifyStaffRegistration(params: {
     let phone: string | undefined;
 
     if (params.userId || params.appointmentNo) {
-      const [uRows] = await queryRows(
-        `SELECT email, phone FROM cst_users WHERE (id = ? OR appointment_no = ?) AND is_deleted = 0 LIMIT 1`,
+      const [sRows] = await queryRows(
+        `SELECT s.email AS staff_email, u.email AS user_email, u.phone
+         FROM cst_staff s
+         LEFT JOIN cst_users u ON (u.id = s.user_id OR u.appointment_no = s.appointment_no) AND u.is_deleted = 0
+         WHERE (s.user_id = ? OR s.appointment_no = ?) AND s.is_deleted = 0
+         LIMIT 1`,
         [params.userId || -1, params.appointmentNo || ""]
       );
-      if (!targetEmail) targetEmail = normalizeValidEmail(uRows[0]?.email);
-      phone = uRows[0]?.phone || undefined;
+      if (!targetEmail) {
+        targetEmail = normalizeValidEmail(sRows[0]?.staff_email) || normalizeValidEmail(sRows[0]?.user_email);
+      }
+      phone = sRows[0]?.phone || undefined;
+
+      if (!targetEmail) {
+        const [uRows] = await queryRows(
+          `SELECT email, phone FROM cst_users WHERE (id = ? OR appointment_no = ?) AND is_deleted = 0 LIMIT 1`,
+          [params.userId || -1, params.appointmentNo || ""]
+        );
+        targetEmail = normalizeValidEmail(uRows[0]?.email);
+        if (!phone) phone = uRows[0]?.phone || undefined;
+      }
     }
 
-    if (!targetEmail) {
+    const recipients = uniqueValidEmails([targetEmail, params.isUpdate ? params.previousEmail : null]);
+    if (recipients.length === 0) {
       return skippedOutcome(
         `No email linked to staff ${params.name} (${params.appointmentNo || "N/A"})`,
         "staff_registration"
@@ -695,14 +720,20 @@ export async function notifyStaffRegistration(params: {
           : "Inactive"
         : undefined;
 
+    const initialDefaultPassword =
+      !params.isUpdate && params.defaultPassword && String(params.defaultPassword).trim()
+        ? String(params.defaultPassword).trim()
+        : undefined;
+
     const res = await sendTemplatedEmail({
       templateId: "staff_registration",
-      to: targetEmail,
+      to: recipients[0],
+      cc: recipients.length > 1 ? recipients.slice(1) : undefined,
       academyId: resolvedAcademyId,
       userId: params.userId ?? null,
       data: {
         name: params.name,
-        email: targetEmail,
+        email: recipients[0],
         phone,
         staffRole,
         appointmentNo: params.appointmentNo || undefined,
@@ -714,6 +745,7 @@ export async function notifyStaffRegistration(params: {
         joiningDate: params.joiningDate ? formatReadableDate(params.joiningDate) : undefined,
         statusLabel,
         loginUrl: `${getSiteUrl()}/login`,
+        defaultPassword: initialDefaultPassword,
         isUpdate: Boolean(params.isUpdate),
         updatedFields: params.updatedFields?.join(", "),
         updatedAt: params.isUpdate ? formatDateTimeStamp(new Date()) : undefined,
@@ -725,7 +757,7 @@ export async function notifyStaffRegistration(params: {
       },
     });
 
-    return logResult(params.isUpdate ? "staff_profile_update" : "staff_registration", [targetEmail], res);
+    return logResult(params.isUpdate ? "staff_profile_update" : "staff_registration", recipients, res);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     console.error("[EmailNotify] Unexpected error in notifyStaffRegistration:", msg);

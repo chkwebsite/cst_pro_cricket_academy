@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import pool from "@/app/components/lib/db";
 import { getAuthUser } from "@/app/components/lib/rbac";
 import { computeUpdatedFieldLabels, notifyStaffRegistration } from "@/app/components/lib/email";
+import { ensureStaffEmailSchema } from "@/app/components/lib/staff-schema";
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // =====================================================
 // GET - SINGLE STAFF
@@ -15,6 +18,7 @@ export async function GET(request, { params }) {
 
     const connection = await pool.getConnection();
     try {
+        await ensureStaffEmailSchema(connection);
         const { id } = await params;
 
         if (!id || !/^\d+$/.test(String(id))) {
@@ -25,12 +29,16 @@ export async function GET(request, { params }) {
             `SELECT
                 s.id, s.appointment_no, s.user_id, s.role_id, r.role_name,
                 s.academy_id, ac.academy_name, s.branch_id, b.branch_name,
-                s.first_name, s.last_name, s.father_name, s.mother_name, s.gender,
+                s.first_name, s.last_name,
+                COALESCE(NULLIF(TRIM(s.email), ''), NULLIF(TRIM(u.email), '')) AS email,
+                u.phone AS phone,
+                s.father_name, s.mother_name, s.gender,
                 s.speciality, s.experience, s.previous_academy, s.previous_academy_duration,
                 s.qualification, s.achievement, s.last_salary, s.current_salary,
                 s.dob, s.date_of_joining, s.date_of_appointment, s.status,
                 s.created_at, s.updated_at
              FROM cst_staff s
+             LEFT JOIN cst_users u ON u.id = s.user_id AND u.is_deleted = 0
              LEFT JOIN cst_roles r ON s.role_id = r.id
              LEFT JOIN cst_academy ac ON s.academy_id = ac.id
              LEFT JOIN cst_branch b ON s.branch_id = b.id
@@ -85,6 +93,7 @@ export async function PUT(request, { params }) {
 
     const connection = await pool.getConnection();
     try {
+        await ensureStaffEmailSchema(connection);
         const { id } = await params;
 
         if (!id || !/^\d+$/.test(String(id))) {
@@ -98,6 +107,7 @@ export async function PUT(request, { params }) {
             branch_id,
             first_name,
             last_name,
+            email,
             father_name,
             mother_name,
             gender,
@@ -115,8 +125,13 @@ export async function PUT(request, { params }) {
             status,
         } = body;
 
+        const cleanEmail = email && String(email).trim() ? String(email).trim().toLowerCase() : null;
+
         if (!first_name || !String(first_name).trim()) {
             return NextResponse.json({ success: false, message: "First name is required", errors: { first_name: "First name is required." } }, { status: 400 });
+        }
+        if (cleanEmail && !EMAIL_REGEX.test(cleanEmail)) {
+            return NextResponse.json({ success: false, message: "Please enter a valid email address", errors: { email: "Please enter a valid email address." } }, { status: 400 });
         }
         if (!academy_id) {
             return NextResponse.json({ success: false, message: "Academy is required", errors: { academy_id: "Please select an academy." } }, { status: 400 });
@@ -157,7 +172,7 @@ export async function PUT(request, { params }) {
 
         const [existing] = await connection.query(
             `SELECT id, user_id, appointment_no, role_id, academy_id, branch_id,
-                    first_name, last_name, gender, speciality, experience,
+                    first_name, last_name, email, gender, speciality, experience,
                     qualification, date_of_joining, status
              FROM cst_staff
              WHERE id = ? AND is_deleted = 0
@@ -200,13 +215,50 @@ export async function PUT(request, { params }) {
         }
 
         const [roleRows] = await connection.query(
-            `SELECT id FROM cst_roles WHERE id = ? AND status = 1 LIMIT 1`,
+            `SELECT id, role_name FROM cst_roles WHERE id = ? AND status = 1 LIMIT 1`,
             [role_id]
         );
         if (roleRows.length === 0) {
             await connection.rollback();
             return NextResponse.json({ success: false, message: "Invalid or inactive role" }, { status: 400 });
         }
+
+        if (cleanEmail) {
+            const [dupStaff] = await connection.query(
+                `SELECT id FROM cst_staff WHERE LOWER(TRIM(email)) = LOWER(?) AND id <> ? AND is_deleted = 0 LIMIT 1`,
+                [cleanEmail, id]
+            );
+            if (dupStaff.length > 0) {
+                await connection.rollback();
+                return NextResponse.json(
+                    {
+                        success: false,
+                        message: "A staff member with this email already exists",
+                        errors: { email: "This email address is already registered to another staff member." },
+                    },
+                    { status: 409 }
+                );
+            }
+
+            const linkedUid = existing[0].user_id ? Number(existing[0].user_id) : -1;
+            const [dupUser] = await connection.query(
+                `SELECT id FROM cst_users WHERE LOWER(TRIM(email)) = LOWER(?) AND id <> ? AND is_deleted = 0 LIMIT 1`,
+                [cleanEmail, linkedUid]
+            );
+            if (dupUser.length > 0) {
+                await connection.rollback();
+                return NextResponse.json(
+                    {
+                        success: false,
+                        message: "This email address is already used by another user account",
+                        errors: { email: "This email address is already in use." },
+                    },
+                    { status: 409 }
+                );
+            }
+        }
+
+        const staffStatus = status !== undefined ? Number(status) : 1;
 
         await connection.query(
             `UPDATE cst_staff
@@ -215,6 +267,7 @@ export async function PUT(request, { params }) {
                  branch_id = ?,
                  first_name = ?,
                  last_name = ?,
+                 email = ?,
                  father_name = ?,
                  mother_name = ?,
                  gender = ?,
@@ -238,6 +291,7 @@ export async function PUT(request, { params }) {
                 branch_id,
                 first_name.trim(),
                 last_name ? last_name.trim() : null,
+                cleanEmail,
                 father_name ? father_name.trim() : null,
                 mother_name ? mother_name.trim() : null,
                 gender,
@@ -252,10 +306,38 @@ export async function PUT(request, { params }) {
                 dob,
                 date_of_joining,
                 date_of_appointment,
-                status !== undefined ? Number(status) : 1,
+                staffStatus,
                 id,
             ]
         );
+
+        // Keep linked cst_users email, profile, and role synchronized
+        if (existing[0].user_id) {
+            await connection.query(
+                `UPDATE cst_users
+                 SET first_name = ?,
+                     last_name = ?,
+                     email = COALESCE(?, email),
+                     academy_id = ?,
+                     branch_id = ?,
+                     status = ?,
+                     updated_at = NOW()
+                 WHERE id = ? AND is_deleted = 0`,
+                [
+                    first_name.trim(),
+                    last_name ? last_name.trim() : null,
+                    cleanEmail,
+                    academy_id,
+                    branch_id,
+                    staffStatus,
+                    existing[0].user_id,
+                ]
+            );
+            await connection.query(
+                `UPDATE cst_user_branches SET branch_id = ?, status = ? WHERE user_id = ?`,
+                [branch_id, staffStatus, existing[0].user_id]
+            );
+        }
 
         await connection.commit();
 
@@ -267,12 +349,13 @@ export async function PUT(request, { params }) {
                 branch_id,
                 first_name,
                 last_name,
+                email: cleanEmail,
                 gender,
                 speciality,
                 experience,
                 qualification,
                 date_of_joining,
-                status: status !== undefined ? Number(status) : 1,
+                status: staffStatus,
             },
             {
                 role_id: "Role",
@@ -280,6 +363,7 @@ export async function PUT(request, { params }) {
                 branch_id: "Branch",
                 first_name: "First Name",
                 last_name: "Last Name",
+                email: "Email",
                 gender: "Gender",
                 speciality: "Speciality",
                 experience: "Experience",
@@ -292,7 +376,8 @@ export async function PUT(request, { params }) {
         const emailNotification = await notifyStaffRegistration({
             userId: existing[0].user_id ? Number(existing[0].user_id) : null,
             appointmentNo: existing[0].appointment_no || null,
-            fallbackEmail: body.email || null,
+            fallbackEmail: cleanEmail,
+            previousEmail: existing[0].email && existing[0].email !== cleanEmail ? existing[0].email : null,
             name: [first_name, last_name].filter(Boolean).join(" ").trim(),
             roleId: role_id ? Number(role_id) : null,
             academyId: academy_id ? Number(academy_id) : null,
@@ -301,7 +386,7 @@ export async function PUT(request, { params }) {
             qualification: qualification ? String(qualification).trim() : null,
             experience,
             joiningDate: date_of_joining || null,
-            status: status !== undefined ? Number(status) : 1,
+            status: staffStatus,
             isUpdate: true,
             updatedFields,
         });
@@ -309,11 +394,21 @@ export async function PUT(request, { params }) {
         return NextResponse.json({
             success: true,
             message: "Staff updated successfully",
-            data: { id: Number(id) },
+            data: { id: Number(id), email: cleanEmail },
             email_notification: emailNotification,
         });
     } catch (error) {
         await connection.rollback();
+        if (error.code === "ER_DUP_ENTRY" && String(error.message || "").toLowerCase().includes("email")) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: "This email address is already registered to another staff member",
+                    errors: { email: "This email address is already in use." },
+                },
+                { status: 409 }
+            );
+        }
         console.error("STAFF PUT ERROR:", error);
         return NextResponse.json(
             { success: false, message: "Failed to update staff", error: error.message },
@@ -347,7 +442,7 @@ export async function DELETE(request, { params }) {
 
         const [existing] = await connection.query(
             `SELECT id, user_id, appointment_no, role_id, academy_id, branch_id,
-                    first_name, last_name, gender, speciality, experience,
+                    first_name, last_name, email, gender, speciality, experience,
                     qualification, date_of_joining, status
              FROM cst_staff
              WHERE id = ? AND is_deleted = 0

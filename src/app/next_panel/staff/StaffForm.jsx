@@ -5,6 +5,8 @@ import { useEffect, useState } from "react";
 import { useUser } from "../components/UserContext";
 import { FormError } from "@/app/components/form";
 
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 const EMPTY_FORM = {
     user_id: "",
     role_id: "",
@@ -12,6 +14,7 @@ const EMPTY_FORM = {
     branch_id: "",
     first_name: "",
     last_name: "",
+    email: "",
     father_name: "",
     mother_name: "",
     gender: "",
@@ -36,6 +39,7 @@ export default function StaffForm({ id = null }) {
     const [formData, setFormData] = useState(EMPTY_FORM);
     const [appointmentNo, setAppointmentNo] = useState(""); // read-only, shown only in edit mode
     const [createdAppointmentNo, setCreatedAppointmentNo] = useState(null); // drives the success popup
+    const [createdEmailStatus, setCreatedEmailStatus] = useState(null);
 
     const [branches, setBranches] = useState([]);
     const [roles, setRoles] = useState([]);
@@ -138,6 +142,7 @@ export default function StaffForm({ id = null }) {
                     branch_id: data.branch_id ?? "",
                     first_name: data.first_name || "",
                     last_name: data.last_name || "",
+                    email: data.email || "",
                     father_name: data.father_name || "",
                     mother_name: data.mother_name || "",
                     gender: data.gender || "",
@@ -222,6 +227,14 @@ export default function StaffForm({ id = null }) {
     const handleBlur = (field) => () => {
         let err = null;
         if (field === "first_name" && !formData.first_name.trim()) err = "First name is required.";
+        if (field === "email") {
+            const cleanEmail = String(formData.email || "").trim();
+            if (!isEdit && !cleanEmail) {
+                err = "Email is required to send login credentials.";
+            } else if (cleanEmail && !EMAIL_REGEX.test(cleanEmail)) {
+                err = "Please enter a valid email address.";
+            }
+        }
         if (field === "academy_id" && !formData.academy_id) err = "Please select an academy.";
         if (field === "branch_id" && !formData.branch_id) err = "Please select a branch.";
         if (field === "role_id" && !formData.role_id) err = "Please select a role.";
@@ -251,6 +264,12 @@ export default function StaffForm({ id = null }) {
     const validateAll = () => {
         const errors = {};
         if (!formData.first_name.trim()) errors.first_name = "First name is required.";
+        const cleanEmail = String(formData.email || "").trim();
+        if (!isEdit && !cleanEmail) {
+            errors.email = "Email is required to send login credentials.";
+        } else if (cleanEmail && !EMAIL_REGEX.test(cleanEmail)) {
+            errors.email = "Please enter a valid email address.";
+        }
         if (!formData.academy_id) errors.academy_id = "Please select an academy.";
         if (!formData.branch_id) errors.branch_id = "Please select a branch.";
         if (!formData.role_id) errors.role_id = "Please select a role.";
@@ -303,6 +322,7 @@ export default function StaffForm({ id = null }) {
             const payload = {
                 ...formData,
                 user_id: formData.user_id || null,
+                email: formData.email ? formData.email.trim().toLowerCase() : null,
                 speciality: formData.speciality.trim(),
                 experience: Number(formData.experience),
                 previous_academy_duration: formData.previous_academy_duration === "" ? null : Number(formData.previous_academy_duration),
@@ -342,6 +362,7 @@ export default function StaffForm({ id = null }) {
                 // Show the auto-generated appointment number rather than
                 // navigating away immediately, so it isn't missed.
                 setCreatedAppointmentNo(data.data?.appointment_no || null);
+                setCreatedEmailStatus(data.email_notification || null);
             }
 
         } catch (error) {
@@ -354,12 +375,14 @@ export default function StaffForm({ id = null }) {
 
     const handlePopupClose = () => {
         setCreatedAppointmentNo(null);
+        setCreatedEmailStatus(null);
         router.push("/next_panel/staff");
         router.refresh();
     };
 
     const handleAddAnother = () => {
         setCreatedAppointmentNo(null);
+        setCreatedEmailStatus(null);
         setFormData(EMPTY_FORM);
     };
 
@@ -385,9 +408,18 @@ export default function StaffForm({ id = null }) {
                             <div className="modal-body text-center p-4">
                                 <h5 className="mb-3">Staff Added Successfully</h5>
                                 <p className="text-muted mb-2">Appointment Number</p>
-                                <div className="display-6 fw-bold text-primary mb-4">
+                                <div className="display-6 fw-bold text-primary mb-3">
                                     {createdAppointmentNo}
                                 </div>
+                                {createdEmailStatus?.sent ? (
+                                    <div className="alert alert-success text-start small mb-4">
+                                        A welcome email with onboarding details and the initial default password has been sent to the registered email address.
+                                    </div>
+                                ) : createdEmailStatus?.attempted ? (
+                                    <div className="alert alert-warning text-start small mb-4">
+                                        Staff account created, but email delivery failed ({createdEmailStatus.error || "SMTP check needed"}).
+                                    </div>
+                                ) : null}
                                 <div className="d-flex justify-content-center gap-2">
                                     <button
                                         type="button"
@@ -485,6 +517,31 @@ export default function StaffForm({ id = null }) {
                                     value={formData.last_name}
                                     onChange={handleChange}
                                 />
+                            </div>
+                        </div>
+
+                        <div className="row">
+                            <div className="col-md-12 mb-3">
+                                <label className="form-label" htmlFor="email">
+                                    Email Address {!isEdit && <span className="text-danger ms-1">*</span>}
+                                </label>
+                                <input
+                                    id="email"
+                                    type="email"
+                                    name="email"
+                                    className={`form-control ${fieldErrors.email ? "is-invalid border-danger" : ""}`}
+                                    value={formData.email}
+                                    onChange={handleChange}
+                                    onBlur={handleBlur("email")}
+                                    placeholder="staff.member@academy.com"
+                                    required={!isEdit}
+                                />
+                                <FormError error={fieldErrors.email} />
+                                <div className="form-text">
+                                    {!isEdit
+                                        ? "Used for portal login and sending the onboarding welcome email with their initial default password."
+                                        : "Used for staff communication and portal login synchronization."}
+                                </div>
                             </div>
                         </div>
 

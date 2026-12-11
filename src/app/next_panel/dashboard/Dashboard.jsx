@@ -243,22 +243,22 @@ export default function Dashboard() {
             </div>
 
             {/* Quick Metrics KPI Cards */}
-            <div className="row g-3 mb-3">
-                <div className="col-12 col-sm-6 col-xl-3">
+            <div className="row g-2 g-md-3 mb-3">
+                <div className="col-6 col-xl-3">
                     <div className="card h-100 border-0 shadow-sm" style={{ borderLeft: "4px solid #071E26" }}>
                         <div className="card-body p-3 p-md-4 d-flex flex-column justify-content-between">
-                            <div className="d-flex justify-content-between align-items-start gap-3">
+                            <div className="d-flex justify-content-between align-items-start gap-2 gap-md-3">
                                 <div className="min-w-0">
-                                    <span className="fw-semibold text-uppercase d-block" style={{ fontSize: "0.72rem", letterSpacing: "0.06em", color: "#5b6b70" }}>Admitted Players</span>
+                                    <span className="fw-semibold text-uppercase d-block" style={{ fontSize: "0.7rem", letterSpacing: "0.05em", color: "#5b6b70" }}>Admitted Players</span>
                                     <h3 className="fw-bold mt-2 mb-0" style={{ color: "#071E26", fontVariantNumeric: "tabular-nums" }}>
                                         {loading ? <span className="spinner-border spinner-border-sm text-muted" role="status" /> : stats.playersCount}
                                     </h3>
                                 </div>
-                                <div className="d-flex align-items-center justify-content-center rounded-3 flex-shrink-0" style={{ width: "40px", height: "40px", background: "rgba(7, 30, 38, 0.08)", color: "#071E26" }}>
-                                    <Users size={20} />
+                                <div className="d-flex align-items-center justify-content-center rounded-3 flex-shrink-0" style={{ width: "36px", height: "36px", background: "rgba(7, 30, 38, 0.08)", color: "#071E26" }}>
+                                    <Users size={18} />
                                 </div>
                             </div>
-                            <div className="mt-3 small">
+                            <div className="mt-2 mt-md-3 small">
                                 <Link href="/next_panel/admission-players" className="text-decoration-none fw-semibold d-inline-flex align-items-center gap-1" style={{ color: "#071E26" }}>
                                     Manage players <ArrowRight size={13} />
                                 </Link>
@@ -267,21 +267,21 @@ export default function Dashboard() {
                     </div>
                 </div>
 
-                <div className="col-12 col-sm-6 col-xl-3">
+                <div className="col-6 col-xl-3">
                     <div className="card h-100 border-0 shadow-sm" style={{ borderLeft: "4px solid #063D43" }}>
                         <div className="card-body p-3 p-md-4 d-flex flex-column justify-content-between">
-                            <div className="d-flex justify-content-between align-items-start gap-3">
+                            <div className="d-flex justify-content-between align-items-start gap-2 gap-md-3">
                                 <div className="min-w-0">
-                                    <span className="fw-semibold text-uppercase d-block" style={{ fontSize: "0.72rem", letterSpacing: "0.06em", color: "#5b6b70" }}>Training Batches</span>
+                                    <span className="fw-semibold text-uppercase d-block" style={{ fontSize: "0.7rem", letterSpacing: "0.05em", color: "#5b6b70" }}>Training Batches</span>
                                     <h3 className="fw-bold mt-2 mb-0" style={{ color: "#063D43", fontVariantNumeric: "tabular-nums" }}>
                                         {loading ? <span className="spinner-border spinner-border-sm text-muted" role="status" /> : stats.batchesCount}
                                     </h3>
                                 </div>
-                                <div className="d-flex align-items-center justify-content-center rounded-3 flex-shrink-0" style={{ width: "40px", height: "40px", background: "rgba(6, 61, 67, 0.1)", color: "#063D43" }}>
-                                    <Layers size={20} />
+                                <div className="d-flex align-items-center justify-content-center rounded-3 flex-shrink-0" style={{ width: "36px", height: "36px", background: "rgba(6, 61, 67, 0.1)", color: "#063D43" }}>
+                                    <Layers size={18} />
                                 </div>
                             </div>
-                            <div className="mt-3 small">
+                            <div className="mt-2 mt-md-3 small">
                                 <Link href="/next_panel/batches" className="text-decoration-none fw-semibold d-inline-flex align-items-center gap-1" style={{ color: "#063D43" }}>
                                     View batches <ArrowRight size={13} />
                                 </Link>
@@ -290,21 +290,21 @@ export default function Dashboard() {
                     </div>
                 </div>
 
-                <div className="col-12 col-sm-6 col-xl-3">
+                <div className="col-6 col-xl-3">
                     <div className="card h-100 border-0 shadow-sm" style={{ borderLeft: "4px solid #00A88F" }}>
                         <div className="card-body p-3 p-md-4 d-flex flex-column justify-content-between">
-                            <div className="d-flex justify-content-between align-items-start gap-3">
+                            <div className="d-flex justify-content-between align-items-start gap-2 gap-md-3">
                                 <div className="min-w-0">
-                                    <span className="fw-semibold text-uppercase d-block" style={{ fontSize: "0.72rem", letterSpacing: "0.06em", color: "#5b6b70" }}>{currentYear} Fees Collected</span>
+                                    <span className="fw-semibold text-uppercase d-block" style={{ fontSize: "0.7rem", letterSpacing: "0.05em", color: "#5b6b70" }}>{currentYear} Fees Collected</span>
                                     <h3 className="fw-bold mt-2 mb-0" style={{ color: "#00A88F", fontVariantNumeric: "tabular-nums" }}>
                                         {loading ? <span className="spinner-border spinner-border-sm text-muted" role="status" /> : `₹${Number(stats.matrixStats?.totalYearPaid || 0).toLocaleString("en-IN")}`}
                                     </h3>
                                 </div>
-                                <div className="d-flex align-items-center justify-content-center rounded-3 flex-shrink-0" style={{ width: "40px", height: "40px", background: "rgba(0, 168, 143, 0.12)", color: "#00A88F" }}>
-                                    <CheckCircle2 size={20} />
+                                <div className="d-flex align-items-center justify-content-center rounded-3 flex-shrink-0" style={{ width: "36px", height: "36px", background: "rgba(0, 168, 143, 0.12)", color: "#00A88F" }}>
+                                    <CheckCircle2 size={18} />
                                 </div>
                             </div>
-                            <div className="mt-3 small">
+                            <div className="mt-2 mt-md-3 small">
                                 <Link href="/next_panel/player-payments" className="text-decoration-none fw-semibold d-inline-flex align-items-center gap-1" style={{ color: "#00A88F" }}>
                                     View receipts <ArrowRight size={13} />
                                 </Link>
@@ -313,21 +313,21 @@ export default function Dashboard() {
                     </div>
                 </div>
 
-                <div className="col-12 col-sm-6 col-xl-3">
+                <div className="col-6 col-xl-3">
                     <div className="card h-100 border-0 shadow-sm" style={{ borderLeft: "4px solid #E51E3A" }}>
                         <div className="card-body p-3 p-md-4 d-flex flex-column justify-content-between">
-                            <div className="d-flex justify-content-between align-items-start gap-3">
+                            <div className="d-flex justify-content-between align-items-start gap-2 gap-md-3">
                                 <div className="min-w-0">
-                                    <span className="fw-semibold text-uppercase d-block" style={{ fontSize: "0.72rem", letterSpacing: "0.06em", color: "#5b6b70" }}>{currentYear} Outstanding Due</span>
+                                    <span className="fw-semibold text-uppercase d-block" style={{ fontSize: "0.7rem", letterSpacing: "0.05em", color: "#5b6b70" }}>{currentYear} Outstanding Due</span>
                                     <h3 className="fw-bold mt-2 mb-0" style={{ color: "#E51E3A", fontVariantNumeric: "tabular-nums" }}>
                                         {loading ? <span className="spinner-border spinner-border-sm text-muted" role="status" /> : `₹${Number(stats.matrixStats?.totalYearDue || 0).toLocaleString("en-IN")}`}
                                     </h3>
                                 </div>
-                                <div className="d-flex align-items-center justify-content-center rounded-3 flex-shrink-0" style={{ width: "40px", height: "40px", background: "rgba(229, 30, 58, 0.1)", color: "#E51E3A" }}>
-                                    <Clock size={20} />
+                                <div className="d-flex align-items-center justify-content-center rounded-3 flex-shrink-0" style={{ width: "36px", height: "36px", background: "rgba(229, 30, 58, 0.1)", color: "#E51E3A" }}>
+                                    <Clock size={18} />
                                 </div>
                             </div>
-                            <div className="mt-3 small">
+                            <div className="mt-2 mt-md-3 small">
                                 <Link href="/next_panel/player-fees-matrix" className="text-decoration-none fw-semibold d-inline-flex align-items-center gap-1" style={{ color: "#E51E3A" }}>
                                     Open fees matrix <ArrowRight size={13} />
                                 </Link>

@@ -39,6 +39,7 @@ import {
 } from "lucide-react";
 import styles from "./Sidebar.module.css";
 import Header from "./Header";
+import MobileBottomNav from "./MobileBottomNav";
 import { useUser } from "./UserContext";
 import { getUserRole, ROLES } from "../../components/lib/rbac-rules";
 import PageLoader, { PageProgressBar, PageLoadingContext } from "./PageLoader";
@@ -1056,6 +1057,13 @@ export default function Sidebar({ children }) {
                     </PageLoadingContext.Provider>
                 </div>
             </main>
+
+            <MobileBottomNav
+                user={user}
+                isDrawerOpen={isMobileOpen}
+                onToggleDrawer={() => setIsMobileOpen((open) => !open)}
+                onNavigate={handleNavigate}
+            />
         </div>
     );
 }

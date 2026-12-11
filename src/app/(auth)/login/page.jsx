@@ -116,11 +116,21 @@ function LoginContent() {
         localStorage.removeItem("remembered_login");
       }
 
-      const redirectPath = searchParams.get("redirect");
+      const rawRedirect = searchParams.get("redirect");
+      const redirectPath =
+        rawRedirect &&
+        rawRedirect.startsWith("/") &&
+        !rawRedirect.startsWith("//") &&
+        !rawRedirect.startsWith("/login")
+          ? rawRedirect
+          : null;
       const userTypeStr = String(rawUser?.user_type || rawUser?.role || "").trim().toLowerCase();
       const isPlayer = userTypeStr.includes("player") || userTypeStr === "7";
       const targetDashboard = isPlayer ? "/next_panel/player-dashboard" : "/next_panel/dashboard";
-      window.location.href = redirectPath || targetDashboard;
+      window.location.href =
+        isPlayer && (!redirectPath || redirectPath === "/next_panel/dashboard")
+          ? targetDashboard
+          : redirectPath || targetDashboard;
     } catch (requestError) {
       setAcademyError(requestError.message);
     } finally {

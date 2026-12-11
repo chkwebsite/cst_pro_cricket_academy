@@ -138,7 +138,7 @@ export async function GET(request) {
                 r.role_name,
                 a.academy_name,
                 b.branch_name,
-                u.email,
+                COALESCE(NULLIF(TRIM(s.email), ''), NULLIF(TRIM(u.email), '')) AS email,
                 u.phone
             FROM cst_staff_salary sal
             JOIN cst_staff s ON s.id = sal.staff_id

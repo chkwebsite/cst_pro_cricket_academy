@@ -113,13 +113,14 @@ export async function createStaffAndUserForUmpire(
     const recordStatus = status === 0 ? 0 : 1;
 
     // 1. Insert into cst_staff first
+    const cleanEmail = email && String(email).trim() ? String(email).trim().toLowerCase() : null;
     const [staffInsert] = await connection.query(
         `INSERT INTO cst_staff (
             user_id, appointment_no, role_id, academy_id, branch_id,
-            first_name, last_name, gender, speciality, experience,
+            first_name, last_name, email, gender, speciality, experience,
             qualification, last_salary, current_salary,
             dob, date_of_joining, date_of_appointment, status, is_deleted
-        ) VALUES (NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0.00, 0.00, ?, ?, ?, ?, 0)`,
+        ) VALUES (NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0.00, 0.00, ?, ?, ?, ?, 0)`,
         [
             appointmentNo,
             roleId,
@@ -127,6 +128,7 @@ export async function createStaffAndUserForUmpire(
             branchId || null,
             firstName,
             lastName,
+            cleanEmail,
             staffGender,
             staffSpeciality,
             staffExperience,
@@ -140,7 +142,6 @@ export async function createStaffAndUserForUmpire(
     const staffId = staffInsert.insertId;
 
     // 2. Insert into cst_users
-    const cleanEmail = email && String(email).trim() ? String(email).trim() : null;
     const rawPassword = password && String(password).trim() ? String(password).trim() : "123456";
     const passwordHash = await bcrypt.hash(rawPassword, 10);
 
@@ -194,12 +195,14 @@ export async function syncStaffForExistingUmpireUser(
         academyId,
         branchId = null,
         umpireName,
+        email = null,
         qualification = null,
         experienceYears = 0,
         status = 1,
     }
 ) {
     const { firstName, lastName } = splitUmpireName(umpireName);
+    const cleanEmail = email && String(email).trim() ? String(email).trim().toLowerCase() : null;
     const cleanQual = qualification && String(qualification).trim()
         ? String(qualification).trim().slice(0, 255)
         : null;
@@ -216,6 +219,7 @@ export async function syncStaffForExistingUmpireUser(
         await connection.query(
             `UPDATE cst_staff
              SET academy_id = ?, branch_id = ?, first_name = ?, last_name = ?,
+                 email = COALESCE(?, email),
                  speciality = ?, experience = ?, qualification = ?, status = ?
              WHERE id = ?`,
             [
@@ -223,6 +227,7 @@ export async function syncStaffForExistingUmpireUser(
                 branchId || null,
                 firstName,
                 lastName,
+                cleanEmail,
                 staffSpeciality,
                 staffExperience,
                 cleanQual,
@@ -235,9 +240,10 @@ export async function syncStaffForExistingUmpireUser(
 
     const roleId = await resolveUmpireRoleId(connection);
     const [userRows] = await connection.query(
-        "SELECT appointment_no FROM cst_users WHERE id = ? LIMIT 1",
+        "SELECT appointment_no, email FROM cst_users WHERE id = ? LIMIT 1",
         [userId]
     );
+    const effectiveEmail = cleanEmail || (userRows[0]?.email ? String(userRows[0].email).trim().toLowerCase() : null);
     let appointmentNo = userRows[0]?.appointment_no || null;
     if (appointmentNo) {
         const [taken] = await connection.query(
@@ -254,10 +260,10 @@ export async function syncStaffForExistingUmpireUser(
     const [insStaff] = await connection.query(
         `INSERT INTO cst_staff (
             user_id, appointment_no, role_id, academy_id, branch_id,
-            first_name, last_name, gender, speciality, experience,
+            first_name, last_name, email, gender, speciality, experience,
             qualification, last_salary, current_salary,
             dob, date_of_joining, date_of_appointment, status, is_deleted
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, 'other', ?, ?, ?, 0.00, 0.00, '1990-01-01', ?, ?, ?, 0)`,
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'other', ?, ?, ?, 0.00, 0.00, '1990-01-01', ?, ?, ?, 0)`,
         [
             userId,
             appointmentNo,
@@ -266,6 +272,7 @@ export async function syncStaffForExistingUmpireUser(
             branchId || null,
             firstName,
             lastName,
+            effectiveEmail,
             staffSpeciality,
             staffExperience,
             cleanQual,

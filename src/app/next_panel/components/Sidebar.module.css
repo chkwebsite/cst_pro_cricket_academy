@@ -574,8 +574,21 @@
     .menuButton { min-height: 44px; }
 }
 
+@media (max-width: 767.98px) {
+    .content {
+        padding: 72px 10px calc(86px + env(safe-area-inset-bottom)) !important;
+        background: #F7F6F2;
+    }
+
+    .sidebar {
+        padding-bottom: calc(16px + env(safe-area-inset-bottom));
+    }
+}
+
 @media (max-width: 575.98px) {
-    .content { padding: 78px 6px 24px; }
+    .content {
+        padding: 68px 8px calc(86px + env(safe-area-inset-bottom)) !important;
+    }
 }
 
 @media (prefers-reduced-motion: reduce) {

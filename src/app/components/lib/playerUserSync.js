@@ -96,6 +96,9 @@ export async function syncPlayerUserAndRole({
     const cleanPhone = phone ? String(phone).trim() : null;
     const userStatus = status !== undefined && status !== null ? Number(status) : 1;
 
+    let createdNewUser = false;
+    let initialDefaultPassword = null;
+
     if (!finalUserId) {
         // Create new user in cst_users (default password is standard 123456)
         const defaultPassword = "123456";
@@ -121,6 +124,8 @@ export async function syncPlayerUserAndRole({
         );
 
         finalUserId = insertRes.insertId;
+        createdNewUser = true;
+        initialDefaultPassword = defaultPassword;
     } else {
         // Update existing user
         await connection.query(
@@ -180,5 +185,7 @@ export async function syncPlayerUserAndRole({
         roleName,
         roleId,
         academyId,
+        createdNewUser,
+        defaultPassword: initialDefaultPassword,
     };
 }

@@ -335,16 +335,17 @@ export async function POST(request) {
         const [staffRes] = await connection.query(
             `INSERT INTO cst_staff (
                 user_id, appointment_no, role_id, academy_id, branch_id,
-                first_name, last_name, gender, speciality, experience,
+                first_name, last_name, email, gender, speciality, experience,
                 last_salary, current_salary, dob, date_of_joining, date_of_appointment,
                 status, is_deleted
-            ) VALUES (NULL, ?, ?, ?, NULL, ?, ?, ?, ?, ?, 0.00, 0.00, ?, ?, ?, 1, 0)`,
+            ) VALUES (NULL, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, 0.00, 0.00, ?, ?, ?, 1, 0)`,
             [
                 appointmentNo,
                 roleId,
                 academyId,
                 safeFirstName,
                 safeLastName,
+                email ? String(email).trim().toLowerCase() : null,
                 staffGender,
                 staffSpeciality.slice(0, 255),
                 staffExperience,

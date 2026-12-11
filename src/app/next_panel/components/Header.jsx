@@ -1,11 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
 import {
     AlertTriangle,
+    ArrowLeft,
     ArrowRight,
     Bell,
     ChevronDown,
@@ -24,12 +25,90 @@ import { useUser } from "./UserContext";
 import { normalizeUploadUrl } from "@/app/components/lib/upload-path";
 import styles from "./Header.module.css";
 
+const MOBILE_PAGE_TITLES = {
+    dashboard: "Dashboard",
+    "player-dashboard": "Player Portal",
+    academies: "Academies",
+    branches: "Branches",
+    "age-groups": "Age Groups",
+    programs: "Programs",
+    batches: "Training Batches",
+    "batch-coaches": "Batch Coaches",
+    "batch-players": "Batch Players",
+    "user-programs": "User Programs",
+    "individual-training": "1:1 Training",
+    "admission-players": "Admissions",
+    staff: "Staff Directory",
+    "staff-salary": "Staff Salary",
+    "staff-salary-payments": "Salary Payroll",
+    "staff-salary-transactions": "Salary Ledger",
+    coaches: "Coaches",
+    umpires: "Umpires",
+    users: "Users & Access",
+    attendance: "Attendance",
+    "player-attendance": "Player Attendance",
+    "player-program-fees": "Fee Collection",
+    "player-fees-matrix": "12M Fee Matrix",
+    "player-payments": "Fee Receipts",
+    "fee-status": "Match & Tourney Fees",
+    grounds: "Grounds",
+    "ground-availability": "Availability",
+    "ground-bookings": "Ground Bookings",
+    "ground-booking-requests": "Booking Requests",
+    "ground-payments": "Ground Payments",
+    matches: "Matches",
+    tournaments: "Tournaments",
+    teams: "Teams",
+    orders: "Orders",
+    "my-orders": "My Orders",
+    account: "My Account",
+    "academy-subscriptions": "Subscriptions",
+};
+
+function formatSegmentTitle(seg) {
+    return String(seg || "")
+        .split("-")
+        .filter(Boolean)
+        .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+        .join(" ");
+}
+
+function getMobileHeaderInfo(pathname) {
+    const clean = String(pathname || "").replace(/\/+$/, "");
+    const parts = clean.split("/").filter(Boolean); // ["next_panel", "staff", "new"]
+    const section = parts[1] || "dashboard";
+    const sub = parts[2] || "";
+    const action = parts[3] || "";
+
+    const baseTitle = MOBILE_PAGE_TITLES[section] || formatSegmentTitle(section);
+    let title = baseTitle;
+    let showBack = false;
+    let backHref = "/next_panel/dashboard";
+
+    if (parts.length >= 3) {
+        showBack = true;
+        backHref = `/next_panel/${section}`;
+        if (sub === "new") {
+            title = `New ${baseTitle.replace(/s$/, "")}`;
+        } else if (action === "edit") {
+            title = `Edit ${baseTitle.replace(/s$/, "")}`;
+        } else if (sub === "center") {
+            title = "Match Center";
+        } else {
+            title = `${baseTitle} Details`;
+        }
+    }
+
+    return { title, showBack, backHref };
+}
+
 function getDisplayName(user) {
     return [user?.first_name, user?.last_name].filter(Boolean).join(" ") || "User";
 }
 
 export default function Header({ onToggleSidebar, isMobileOpen = false }) {
     const router = useRouter();
+    const pathname = usePathname();
     const menuRef = useRef(null);
     const notifRef = useRef(null);
     const { user } = useUser();
@@ -125,22 +204,35 @@ export default function Header({ onToggleSidebar, isMobileOpen = false }) {
     const portalTagTitle = isSuperAdmin
         ? "Super Admin Portal"
         : (user?.branch_name ? `${user.branch_name} • Management Panel` : "Management Panel");
+    const mobileHeader = getMobileHeaderInfo(pathname);
 
     return (
         <header className={styles.header}>
             <div className={styles.leftSection}>
-                {/* Mobile / Tablet Hamburger Toggle Button */}
-                <button
-                    type="button"
-                    className={styles.hamburgerBtn}
-                    onClick={onToggleSidebar}
-                    aria-label={isMobileOpen ? "Close navigation" : "Open navigation"}
-                    aria-expanded={isMobileOpen}
-                >
-                    {isMobileOpen ? <X size={22} /> : <Menu size={22} />}
-                </button>
+                {/* Mobile Nested Back Button (< 768px on sub-routes) */}
+                {mobileHeader.showBack ? (
+                    <button
+                        type="button"
+                        className={styles.mobileBackBtn}
+                        onClick={() => router.push(mobileHeader.backHref)}
+                        aria-label="Go back"
+                        title="Back"
+                    >
+                        <ArrowLeft size={20} />
+                    </button>
+                ) : (
+                    <button
+                        type="button"
+                        className={styles.hamburgerBtn}
+                        onClick={onToggleSidebar}
+                        aria-label={isMobileOpen ? "Close navigation" : "Open navigation"}
+                        aria-expanded={isMobileOpen}
+                    >
+                        {isMobileOpen ? <X size={22} /> : <Menu size={22} />}
+                    </button>
+                )}
 
-                {/* Logo visible on Mobile / Tablet or header branding */}
+                {/* Logo visible on Tablet (768px-991px) */}
                 <Link href="/next_panel/dashboard" className={styles.headerBrand} title={academyTitle}>
                     <img
                         src="/images/website/CSTCricketAcademyLogo.png"
@@ -148,6 +240,12 @@ export default function Header({ onToggleSidebar, isMobileOpen = false }) {
                         className={styles.headerLogo}
                     />
                 </Link>
+
+                {/* Native App Title on Phones (< 768px) */}
+                <div className={styles.mobileAppTitleWrap}>
+                    <span className={styles.mobileAppTitle}>{mobileHeader.title}</span>
+                    <span className={styles.mobileAppSubtitle}>{academyTitle}</span>
+                </div>
 
                 <div className={styles.headerTagline}>
                     <span className={styles.academyName}>{academyTitle}</span>

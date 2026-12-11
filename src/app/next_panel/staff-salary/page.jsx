@@ -731,7 +731,10 @@ export default function StaffSalaryStructurePage() {
                                             </td>
                                             <td>
                                                 <div className="fw-bold text-dark">{item.first_name} {item.last_name}</div>
-                                                <div className="text-muted small">#{item.appointment_no}</div>
+                                                <div className="text-muted small">
+                                                    #{item.appointment_no}
+                                                    {item.email ? ` • ${item.email}` : ""}
+                                                </div>
                                             </td>
                                             <td>
                                                 <span className="badge bg-light text-dark border me-1">

@@ -84,15 +84,17 @@ export async function POST(request) {
             FROM cst_users u
             LEFT JOIN cst_academy a ON a.id = u.academy_id
             LEFT JOIN cst_branch b ON b.id = u.branch_id
+            LEFT JOIN cst_staff st_login ON st_login.user_id = u.id AND st_login.is_deleted = 0
             WHERE
                 (
                     LOWER(u.email) = LOWER(?)
+                    OR LOWER(TRIM(st_login.email)) = LOWER(?)
                     OR u.appointment_no = ?
                     OR u.phone = ?
                 )
             LIMIT 1
             `,
-            [login, login, login]
+            [login, login, login, login]
         );
 
         if (users.length === 0) {
@@ -581,34 +583,21 @@ export async function POST(request) {
         userData.is_access_allowed = isSuperAdmin ? true : (subInfo ? subInfo.is_access_allowed : true);
 
         const roleAllowed = ROLE_ALLOWED_ROUTES[userRole] || [];
+        const hasCanonicalRoleRoutes = isSuperAdmin || roleAllowed.length > 0;
+        // Keep JWT cookie well below the 4KB browser limit by omitting redundant route lists
+        // when the role's routes are already enforced via ROLE_ALLOWED_ROUTES and proxy.js.
         const tokenPermissions = isSuperAdmin
             ? ["*"]
-            : Array.from(new Set([
-                ...uniquePermissions.map((item) => item.menu_url).filter(Boolean),
-                ...roleAllowed,
-                ...(isPlayer ? [
-                    "/next_panel/player-dashboard",
-                    "/next_panel/attendance",
-                    "/next_panel/fee-status",
-                    "/next_panel/player-program-fees",
-                    "/next_panel/ground-availability",
-                    "/next_panel/ground-bookings",
-                    "/next_panel/orders",
-                    "/next_panel/my-orders"
-                ] : []),
-                ...(isUmpire ? [
-                    "/next_panel/dashboard",
-                    "/next_panel/matches",
-                    "/next_panel/match-management",
-                    "/next_panel/match-scorecard",
-                    "/next_panel/match-players",
-                    "/next_panel/match-innings",
-                    "/next_panel/match-bowling-scorecard",
-                    "/next_panel/ground-bookings",
-                    "/next_panel/ground-availability",
-                    "/next_panel/umpires"
-                ] : []),
-            ]));
+            : hasCanonicalRoleRoutes
+            ? undefined
+            : Array.from(
+                  new Set(
+                      uniquePermissions
+                          .map((item) => item.menu_url)
+                          .filter(Boolean)
+                          .map((url) => String(url).trim().replace(/^\/?next_panel\//i, ""))
+                  )
+              );
 
         const token = jwt.sign(
             {
@@ -623,7 +612,7 @@ export async function POST(request) {
                 user_type: user.user_type,
                 role: userRole,
                 umpire_id: userData.umpire_id || null,
-                permissions: tokenPermissions,
+                ...(tokenPermissions ? { permissions: tokenPermissions } : {}),
             },
             JWT_SECRET,
             {

@@ -99,7 +99,9 @@ export async function getServerSession(request = null) {
                                         livePermissions = Array.from(new Set([...dbUrls, ...standardUrls]));
                                     } catch (pErr) {
                                         console.warn("getServerSession: permission DB lookup failed, falling back to token payload:", pErr?.message);
-                                        livePermissions = Array.isArray(decoded.permissions) ? decoded.permissions : (ROLE_ALLOWED_ROUTES[role] || []);
+                                        livePermissions = (Array.isArray(decoded.permissions) && decoded.permissions.length > 0)
+                                            ? decoded.permissions
+                                            : (ROLE_ALLOWED_ROUTES[role] || []);
                                     }
                                 }
 
@@ -162,7 +164,11 @@ export async function getServerSession(request = null) {
                                         grace_end_date: subInfo ? subInfo.grace_end_date : null,
                                         is_access_allowed: subInfo ? subInfo.is_access_allowed : true,
                                     },
-                                    permissions: livePermissions.length > 0 ? livePermissions : (Array.isArray(decoded.permissions) ? decoded.permissions : []),
+                                    permissions: livePermissions.length > 0
+                                        ? livePermissions
+                                        : ((Array.isArray(decoded.permissions) && decoded.permissions.length > 0)
+                                            ? decoded.permissions
+                                            : (ROLE_ALLOWED_ROUTES[role] || [])),
                                 };
                             }
                         }
@@ -171,6 +177,11 @@ export async function getServerSession(request = null) {
                     }
 
                     // Fallback to verified JWT payload
+                    const fallbackRole = decoded.role || getUserRole(decoded);
+                    const fallbackPermissions =
+                        Array.isArray(decoded.permissions) && decoded.permissions.length > 0
+                            ? decoded.permissions
+                            : (ROLE_ALLOWED_ROUTES[fallbackRole] || []);
                     return {
                         user: {
                             id: decoded.id,
@@ -184,9 +195,10 @@ export async function getServerSession(request = null) {
                             name: decoded.appointment_no || decoded.email || "Academy User",
                             email: decoded.email,
                             user_type: decoded.user_type || "Academy User",
+                            role: fallbackRole,
                             is_public: false,
                         },
-                        permissions: Array.isArray(decoded.permissions) ? decoded.permissions : [],
+                        permissions: fallbackPermissions,
                     };
                 }
             } catch (jwtErr) {

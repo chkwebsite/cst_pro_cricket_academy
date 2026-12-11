@@ -1,6 +1,6 @@
 "use client";
 
-import { Edit, Search, SearchSlash, Trash2, Briefcase } from "lucide-react";
+import { Download, Edit, Eye, Mail, Search, SearchSlash, Trash2, Briefcase, X } from "lucide-react";
 import Link from "next/link";
 import { useState, useEffect } from "react";
 import { useUser } from "../components/UserContext";
@@ -19,6 +19,8 @@ export default function StaffPage() {
     const [roleId, setRoleId] = useState("");
     const [status, setStatus] = useState("");
     const [page, setPage] = useState(1);
+    const [viewStaff, setViewStaff] = useState(null);
+    const [viewLoading, setViewLoading] = useState(false);
     const PAGE_SIZE = 10;
     const {user} = useUser();
     const hasSessionUser = Boolean(user);
@@ -109,6 +111,7 @@ export default function StaffPage() {
 
     const handleSearch = (e) => {
         e.preventDefault();
+        setPage(1);
         loadStaff();
     };
 
@@ -118,7 +121,76 @@ export default function StaffPage() {
         setBranchId("");
         setRoleId("");
         setStatus("");
+        setPage(1);
         setTimeout(loadStaff, 0);
+    };
+
+    const handleViewStaff = async (item) => {
+        setViewStaff(item);
+        setViewLoading(true);
+        try {
+            const res = await fetch(`/api/staff/${item.id}`, { cache: "no-store" });
+            const json = await res.json();
+            if (res.ok && json.success && json.data) {
+                setViewStaff(json.data);
+            }
+        } catch {
+            // keep list row preview on transient error
+        } finally {
+            setViewLoading(false);
+        }
+    };
+
+    const handleExportCsv = () => {
+        if (!staff || staff.length === 0) return;
+        const headers = [
+            "Appointment No",
+            "First Name",
+            "Last Name",
+            "Email",
+            "Role",
+            "Academy",
+            "Branch",
+            "Speciality",
+            "Experience (Years)",
+            "Current Salary",
+            "Date of Joining",
+            "Status",
+        ];
+        const escapeCsv = (val) => {
+            const s = val === null || val === undefined ? "" : String(val);
+            return `"${s.replace(/"/g, '""')}"`;
+        };
+        const lines = [
+            headers.map(escapeCsv).join(","),
+            ...staff.map((s) =>
+                [
+                    s.appointment_no,
+                    s.first_name,
+                    s.last_name || "",
+                    s.email || "",
+                    s.role_name || "",
+                    s.academy_name || "",
+                    s.branch_name || "",
+                    s.speciality || "",
+                    s.experience ?? "",
+                    s.current_salary ?? "",
+                    s.date_of_joining ? String(s.date_of_joining).slice(0, 10) : "",
+                    Number(s.status) === 1 ? "Active" : "Inactive",
+                ]
+                    .map(escapeCsv)
+                    .join(",")
+            ),
+        ];
+        const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `cst_staff_${new Date().toISOString().slice(0, 10)}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
     };
 
     const handleDelete = async (id, name) => {
@@ -138,7 +210,6 @@ export default function StaffPage() {
         const num = Number(value ?? 0);
         return num.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 });
     };
-    console.log("staff", staff);
     const totalPages = Math.ceil(staff.length / PAGE_SIZE) || 1;
     const pagedStaff = staff.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
@@ -147,25 +218,35 @@ export default function StaffPage() {
             <div className="row g-3">
                 <div className="col-sm-12">
                     <div className="bg-white rounded-4 shadow-sm p-4 mb-4">
-                        <div className="d-flex justify-content-between align-items-center gap-3">
+                        <div className="d-flex flex-wrap justify-content-between align-items-center gap-3">
                             <div className="">
                                 <h3 className="mb-0"><Briefcase /> Staff</h3>
                                 <p className="text-muted mb-0">Manage staff appointments across branches.</p>
                             </div>
-                            <Link href="/next_panel/staff/new" className="btn btn-primary px-4">
-                                <Briefcase size={18} /> Add Staff
-                            </Link>
+                            <div className="d-flex flex-wrap gap-2">
+                                <button
+                                    type="button"
+                                    className="btn btn-outline-secondary d-inline-flex align-items-center gap-2"
+                                    onClick={handleExportCsv}
+                                    disabled={staff.length === 0}
+                                >
+                                    <Download size={16} /> Export CSV
+                                </button>
+                                <Link href="/next_panel/staff/new" className="btn btn-primary px-4 d-inline-flex align-items-center gap-2">
+                                    <Briefcase size={18} /> Add Staff
+                                </Link>
+                            </div>
                         </div>
                     </div>
                 </div>
                 <div className="col-sm-12">
                     <div className="d-flex flex-wrap justify-content-between align-items-center gap-3">
-                        <div className="input-group" style={{ maxWidth: '320px' }}>
+                        <div className="input-group" style={{ maxWidth: '340px' }}>
                             <span className="input-group-text bg-white"> <Search /></span>
                             <input
                                 type="text"
                                 className="form-control"
-                                placeholder="Name, appointment no, speciality..."
+                                placeholder="Name, email, appointment no, speciality..."
                                 value={search}
                                 onChange={(e) => setSearch(e.target.value)}
                             />
@@ -220,6 +301,7 @@ export default function StaffPage() {
                                             <th>Actions</th>
                                             <th>Appointment No</th>
                                             <th>Name</th>
+                                            <th>Email</th>
                                             <th>Role</th>
                                             <th>Branch</th>
                                             <th>Speciality</th>
@@ -233,18 +315,29 @@ export default function StaffPage() {
                                                 <th>{(page - 1) * PAGE_SIZE + idx + 1}</th>
                                                 <td>
                                                     <div className="d-flex justify-content-start gap-2">
+                                                        <button
+                                                            type="button"
+                                                            className="btn btn-outline-info btn-sm"
+                                                            onClick={() => handleViewStaff(item)}
+                                                            aria-label="View staff details"
+                                                            title="View Staff Details"
+                                                        >
+                                                            <Eye size={16} />
+                                                        </button>
                                                         <Link
                                                             href={`/next_panel/staff/${item.id}/edit`}
-                                                            className="btn btn-outline-secondary"
+                                                            className="btn btn-outline-secondary btn-sm"
                                                             aria-label="Edit staff"
+                                                            title="Edit Staff"
                                                         >
                                                             <Edit size={16} />
                                                         </Link>
                                                         <button
                                                             type="button"
-                                                            className="btn btn-outline-danger"
+                                                            className="btn btn-outline-danger btn-sm"
                                                             onClick={() => handleDelete(item.id, `${item.first_name} ${item.last_name || ""}`.trim())}
                                                             aria-label="Delete staff"
+                                                            title="Delete Staff"
                                                         >
                                                             <Trash2 size={16} />
                                                         </button>
@@ -252,6 +345,14 @@ export default function StaffPage() {
                                                 </td>
                                                 <td>{item.appointment_no}</td>
                                                 <td>{item.first_name} {item.last_name || ""}</td>
+                                                <td>
+                                                    {item.email ? (
+                                                        <span className="d-inline-flex align-items-center gap-1">
+                                                            <Mail size={13} className="text-muted flex-shrink-0" />
+                                                            <span>{item.email}</span>
+                                                        </span>
+                                                    ) : "—"}
+                                                </td>
                                                 <td>{item.role_name || "—"}</td>
                                                 <td>{item.academy_name}-{item.branch_name || "—"}</td>
                                                 <td>{item.speciality || "—"}</td>
@@ -280,6 +381,73 @@ export default function StaffPage() {
                     )}
                 </div>
             </div>
+
+            {viewStaff && (
+                <div className="modal show d-block" style={{ backgroundColor: "rgba(7,30,38,0.5)" }} role="dialog">
+                    <div className="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+                        <div className="modal-content">
+                            <div className="modal-header">
+                                <h5 className="modal-title d-flex align-items-center gap-2">
+                                    <Briefcase size={18} />
+                                    <span>{`${viewStaff.first_name || ""} ${viewStaff.last_name || ""}`.trim() || "Staff Details"}</span>
+                                </h5>
+                                <button
+                                    type="button"
+                                    className="btn-close"
+                                    aria-label="Close"
+                                    onClick={() => setViewStaff(null)}
+                                />
+                            </div>
+                            <div className="modal-body">
+                                {viewLoading ? (
+                                    <div className="text-center py-4 text-muted">Loading staff profile...</div>
+                                ) : (
+                                    <div className="row g-3">
+                                        {[
+                                            ["Appointment No", viewStaff.appointment_no],
+                                            ["Full Name", `${viewStaff.first_name || ""} ${viewStaff.last_name || ""}`.trim()],
+                                            ["Email", viewStaff.email || "—"],
+                                            ["Phone", viewStaff.phone || "—"],
+                                            ["Role", viewStaff.role_name || "—"],
+                                            ["Academy", viewStaff.academy_name || "—"],
+                                            ["Branch", viewStaff.branch_name || "—"],
+                                            ["Gender", viewStaff.gender ? String(viewStaff.gender).toUpperCase() : "—"],
+                                            ["Date of Birth", viewStaff.dob ? String(viewStaff.dob).slice(0, 10) : "—"],
+                                            ["Speciality", viewStaff.speciality || "—"],
+                                            ["Experience", viewStaff.experience !== undefined && viewStaff.experience !== null ? `${viewStaff.experience} yr(s)` : "—"],
+                                            ["Qualification", viewStaff.qualification || "—"],
+                                            ["Previous Academy", viewStaff.previous_academy || "—"],
+                                            ["Last Salary", formatSalary(viewStaff.last_salary)],
+                                            ["Current Salary", formatSalary(viewStaff.current_salary)],
+                                            ["Date of Joining", viewStaff.date_of_joining ? String(viewStaff.date_of_joining).slice(0, 10) : "—"],
+                                            ["Status", Number(viewStaff.status) === 1 ? "Active" : "Inactive"],
+                                        ].map(([label, value]) => (
+                                            <div key={label} className="col-12 col-sm-6">
+                                                <div className="p-2 px-3 rounded-3 border bg-light d-flex justify-content-between align-items-center gap-2">
+                                                    <span className="small fw-semibold text-muted">{label}</span>
+                                                    <span className="small fw-bold text-dark text-end text-break">{value || "—"}</span>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+                            <div className="modal-footer">
+                                <Link
+                                    href={`/next_panel/staff/${viewStaff.id}/edit`}
+                                    className="btn btn-primary"
+                                    onClick={() => setViewStaff(null)}
+                                >
+                                    <Edit size={15} className="me-1" /> Edit Staff
+                                </Link>
+                                <button type="button" className="btn btn-outline-secondary" onClick={() => setViewStaff(null)}>
+                                    Close
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }

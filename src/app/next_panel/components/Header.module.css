@@ -55,6 +55,11 @@
     text-decoration: none;
 }
 
+.mobileBackBtn,
+.mobileAppTitleWrap {
+    display: none;
+}
+
 .headerLogo {
     height: 38px;
     width: auto;
@@ -699,13 +704,102 @@
 
 @media (max-width: 767.98px) {
     .notifButton {
-        width: 34px;
-        height: 34px;
+        width: 36px;
+        height: 36px;
         border-radius: 10px;
+        background: rgba(255, 255, 255, 0.12);
+        border-color: rgba(255, 255, 255, 0.18);
+        color: #ffffff;
+    }
+
+    .notifButton:hover,
+    .notifButton:focus-visible {
+        background: rgba(255, 255, 255, 0.22);
+        border-color: rgba(255, 255, 255, 0.35);
     }
 
     .notifDropdown {
-        right: -52px;
+        right: -46px;
         width: min(330px, calc(100vw - 16px));
+    }
+
+    /* Native App Bar styling (< 768px) */
+    .header {
+        height: 60px;
+        padding: 0 12px;
+        gap: 8px;
+        background: linear-gradient(135deg, #071E26 0%, #063D43 100%) !important;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        box-shadow: 0 4px 16px rgba(7, 30, 38, 0.22);
+        color: #ffffff;
+    }
+
+    .headerBrand {
+        display: none !important;
+    }
+
+    .hamburgerBtn,
+    .mobileBackBtn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 38px;
+        height: 38px;
+        flex-shrink: 0;
+        border-radius: 10px;
+        background: rgba(255, 255, 255, 0.12);
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        color: #ffffff;
+        cursor: pointer;
+    }
+
+    .mobileAppTitleWrap {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        gap: 1px;
+    }
+
+    .mobileAppTitle {
+        font-size: 0.98rem;
+        font-weight: 700;
+        color: #ffffff;
+        line-height: 1.15;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .mobileAppSubtitle {
+        font-size: 0.68rem;
+        font-weight: 600;
+        color: rgba(141, 240, 223, 0.92);
+        line-height: 1.1;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .websiteBtn {
+        background: rgba(255, 255, 255, 0.12);
+        border-color: rgba(255, 255, 255, 0.18);
+        color: #ffffff;
+        width: 36px;
+        height: 36px;
+        padding: 0;
+        border-radius: 10px;
+    }
+
+    .userButton {
+        background: rgba(255, 255, 255, 0.12);
+        border-color: rgba(255, 255, 255, 0.18);
+        color: #ffffff;
+        padding: 3px 6px;
+        border-radius: 999px;
+    }
+
+    .avatarFallback,
+    .chevron {
+        color: #ffffff;
     }
 }

@@ -3,6 +3,9 @@ import bcrypt from "bcryptjs";
 import pool from "@/app/components/lib/db";
 import { getAuthenticatedUser } from "@/app/components/lib/tenant-isolation.js";
 import { notifyStaffRegistration } from "@/app/components/lib/email";
+import { ensureStaffEmailSchema } from "@/app/components/lib/staff-schema";
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 async function generateAppointmentNo(connection) {
     const year = new Date().getFullYear();
@@ -32,8 +35,10 @@ async function generateAppointmentNo(connection) {
 export async function GET(request) {
     const connection = await pool.getConnection();
     try {
+        await ensureStaffEmailSchema(connection);
         const { searchParams } = new URL(request.url);
         const search = (searchParams.get("search") || "").trim();
+        const emailFilter = (searchParams.get("email") || "").trim();
         const academyId = searchParams.get("academy_id");
         const branchId = searchParams.get("branch_id");
         const roleId = searchParams.get("role_id");
@@ -48,9 +53,13 @@ export async function GET(request) {
         const params = [];
 
         if (search) {
-            where.push(`(s.appointment_no LIKE ? OR s.first_name LIKE ? OR s.last_name LIKE ? OR s.speciality LIKE ?)`);
+            where.push(`(s.appointment_no LIKE ? OR s.first_name LIKE ? OR s.last_name LIKE ? OR s.email LIKE ? OR u.email LIKE ? OR s.speciality LIKE ?)`);
             const q = `%${search}%`;
-            params.push(q, q, q, q);
+            params.push(q, q, q, q, q, q);
+        }
+        if (emailFilter) {
+            where.push(`(LOWER(TRIM(s.email)) LIKE LOWER(?) OR LOWER(TRIM(u.email)) LIKE LOWER(?))`);
+            params.push(`%${emailFilter}%`, `%${emailFilter}%`);
         }
         const { user: authUser, errorResponse } = await getAuthenticatedUser(request);
         if (errorResponse) return errorResponse;
@@ -103,7 +112,10 @@ export async function GET(request) {
         const whereSql = `WHERE ${where.join(" AND ")}`;
 
         const [countRows] = await connection.query(
-            `SELECT COUNT(*) AS total FROM cst_staff s ${whereSql}`,
+            `SELECT COUNT(*) AS total
+             FROM cst_staff s
+             LEFT JOIN cst_users u ON u.id = s.user_id AND u.is_deleted = 0
+             ${whereSql}`,
             params
         );
 
@@ -111,9 +123,13 @@ export async function GET(request) {
             `SELECT
                 s.id, s.appointment_no, s.user_id, s.role_id, r.role_name,
                 s.academy_id, ac.academy_name, s.branch_id, b.branch_name,
-                s.first_name, s.last_name, s.speciality, s.experience,
+                s.first_name, s.last_name,
+                COALESCE(NULLIF(TRIM(s.email), ''), NULLIF(TRIM(u.email), '')) AS email,
+                u.phone AS phone,
+                s.speciality, s.experience,
                 s.current_salary, s.date_of_joining, s.status, s.created_at
              FROM cst_staff s
+             LEFT JOIN cst_users u ON u.id = s.user_id AND u.is_deleted = 0
              LEFT JOIN cst_roles r ON s.role_id = r.id
              LEFT JOIN cst_academy ac ON s.academy_id = ac.id
              LEFT JOIN cst_branch b ON s.branch_id = b.id
@@ -153,6 +169,7 @@ export async function POST(request) {
 
     const connection = await pool.getConnection();
     try {
+        await ensureStaffEmailSchema(connection);
         const body = await request.json();
         let {
             user_id,
@@ -161,6 +178,7 @@ export async function POST(request) {
             branch_id,
             first_name,
             last_name,
+            email,
             father_name,
             mother_name,
             gender,
@@ -178,6 +196,8 @@ export async function POST(request) {
             status,
         } = body;
 
+        const cleanEmail = email && String(email).trim() ? String(email).trim().toLowerCase() : null;
+
         // Force/enforce tenant isolation
         if (authUser.isBranchAdmin) {
             academy_id = authUser.academy_id;
@@ -189,6 +209,9 @@ export async function POST(request) {
         // ---------------- VALIDATION ----------------
         if (!first_name || !String(first_name).trim()) {
             return NextResponse.json({ success: false, message: "First name is required", errors: { first_name: "First name is required." } }, { status: 400 });
+        }
+        if (cleanEmail && !EMAIL_REGEX.test(cleanEmail)) {
+            return NextResponse.json({ success: false, message: "Please enter a valid email address", errors: { email: "Please enter a valid email address." } }, { status: 400 });
         }
         if (!academy_id) {
             return NextResponse.json({ success: false, message: "Academy is required", errors: { academy_id: "Please select an academy." } }, { status: 400 });
@@ -241,10 +264,47 @@ export async function POST(request) {
             );
         }
 
-        const [roleRows] = await connection.query(`SELECT id FROM cst_roles WHERE id = ? LIMIT 1`, [role_id]);
+        const [roleRows] = await connection.query(`SELECT id, role_name FROM cst_roles WHERE id = ? LIMIT 1`, [role_id]);
         if (roleRows.length === 0) {
             await connection.rollback();
             return NextResponse.json({ success: false, message: "Selected role does not exist" }, { status: 400 });
+        }
+        const resolvedRoleName = String(roleRows[0].role_name || "").trim() || (Number(role_id) === 5 ? "Coach" : "Staff");
+
+        if (cleanEmail) {
+            const [dupStaff] = await connection.query(
+                `SELECT id FROM cst_staff WHERE LOWER(TRIM(email)) = LOWER(?) AND is_deleted = 0 LIMIT 1`,
+                [cleanEmail]
+            );
+            if (dupStaff.length > 0) {
+                await connection.rollback();
+                return NextResponse.json(
+                    {
+                        success: false,
+                        message: "A staff member with this email already exists",
+                        errors: { email: "This email address is already registered to another staff member." },
+                    },
+                    { status: 409 }
+                );
+            }
+
+            if (!user_id) {
+                const [dupUser] = await connection.query(
+                    `SELECT id FROM cst_users WHERE LOWER(TRIM(email)) = LOWER(?) AND is_deleted = 0 LIMIT 1`,
+                    [cleanEmail]
+                );
+                if (dupUser.length > 0) {
+                    await connection.rollback();
+                    return NextResponse.json(
+                        {
+                            success: false,
+                            message: "This email address is already registered to an existing user",
+                            errors: { email: "This email address is already in use by another account." },
+                        },
+                        { status: 409 }
+                    );
+                }
+            }
         }
 
         if (user_id) {
@@ -258,6 +318,7 @@ export async function POST(request) {
             }
         }
         const appointment_no = await generateAppointmentNo(connection);
+        const staffStatus = status !== undefined && status !== null && status !== "" ? Number(status) : 1;
 
         const toNumberOrNull = (v) => (v === undefined || v === null || v === "" ? null : Number(v));
         const toNumberOrZero = (v) => (v === undefined || v === null || v === "" ? 0 : Number(v));
@@ -265,19 +326,20 @@ export async function POST(request) {
         const [result] = await connection.query(
             `INSERT INTO cst_staff (
                 user_id, appointment_no, role_id, academy_id, branch_id,
-                first_name, last_name, father_name, mother_name, gender,
+                first_name, last_name, email, father_name, mother_name, gender,
                 speciality, experience, previous_academy, previous_academy_duration,
                 qualification, achievement, last_salary, current_salary,
                 dob, date_of_joining, date_of_appointment, status
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             [
                 user_id || null,
                 appointment_no,
                 role_id,
                 academy_id,
                 branch_id,
-                first_name,
-                last_name || null,
+                String(first_name).trim(),
+                last_name ? String(last_name).trim() : null,
+                cleanEmail,
                 father_name || null,
                 mother_name || null,
                 gender,
@@ -292,59 +354,71 @@ export async function POST(request) {
                 dob,
                 date_of_joining,
                 date_of_appointment,
-                status !== undefined && status !== null && status !== "" ? Number(status) : 1,
+                staffStatus,
             ]
         );
 
-        await connection.query(`
-                INSERT INTO cst_user_branches(
-                branch_id,
-                appointment_no
-                )VALUES(?,?)
-                `, [Number(branch_id), appointment_no]);
+        await connection.query(
+            `INSERT INTO cst_user_branches (branch_id, appointment_no, status) VALUES (?, ?, ?)`,
+            [Number(branch_id), appointment_no, staffStatus]
+        );
+
+        // Auto-provision portal user account & default password for ALL newly created staff when not already linked
+        let linkedUserId = user_id ? Number(user_id) : null;
+        let createdDefaultPassword = null;
+
+        if (!linkedUserId) {
+            const [existingUsers] = await connection.query(
+                `SELECT id FROM cst_users WHERE appointment_no = ? LIMIT 1`,
+                [appointment_no]
+            );
+
+            if (existingUsers.length > 0) {
+                linkedUserId = existingUsers[0].id;
+            } else {
+                const defaultPassword = Number(role_id) === 5 ? "Coach@123" : "Staff@123";
+                const defaultPasswordHash = await bcrypt.hash(defaultPassword, 10);
+                const [newUserResult] = await connection.query(
+                    `INSERT INTO cst_users (
+                        appointment_no, academy_id, branch_id, first_name, last_name,
+                        email, password, user_type, status, is_deleted
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`,
+                    [
+                        appointment_no,
+                        academy_id,
+                        branch_id,
+                        String(first_name).trim(),
+                        last_name ? String(last_name).trim() : null,
+                        cleanEmail,
+                        defaultPasswordHash,
+                        Number(role_id) === 5 ? "Coach" : resolvedRoleName,
+                        staffStatus,
+                    ]
+                );
+                linkedUserId = newUserResult.insertId;
+                createdDefaultPassword = defaultPassword;
+
+                await connection.query(
+                    `UPDATE cst_staff SET user_id = ? WHERE id = ?`,
+                    [linkedUserId, result.insertId]
+                );
+            }
+        }
+
+        if (linkedUserId) {
+            await connection.query(
+                `UPDATE cst_user_branches SET user_id = ? WHERE appointment_no = ?`,
+                [linkedUserId, appointment_no]
+            );
+            await connection.query(
+                `INSERT IGNORE INTO cst_user_roles (user_id, role_id) VALUES (?, ?)`,
+                [linkedUserId, Number(role_id)]
+            );
+        }
 
         // When role_id is 5 (Coach), automatically create/link a coach record in cst_coaches
         if (Number(role_id) === 5) {
-            let coachUserId = user_id || null;
-
-            if (!coachUserId) {
-                const [existingUsers] = await connection.query(
-                    `SELECT id FROM cst_users WHERE appointment_no = ? LIMIT 1`,
-                    [appointment_no]
-                );
-
-                if (existingUsers.length > 0) {
-                    coachUserId = existingUsers[0].id;
-                } else {
-                    const defaultPasswordHash = await bcrypt.hash("Coach@123", 10);
-                    const [newUserResult] = await connection.query(
-                        `INSERT INTO cst_users (
-                            appointment_no, academy_id, branch_id, first_name, last_name, password, user_type, status
-                        ) VALUES (?, ?, ?, ?, ?, ?, 'Coach', 1)`,
-                        [
-                            appointment_no,
-                            academy_id,
-                            branch_id,
-                            first_name,
-                            last_name || null,
-                            defaultPasswordHash,
-                        ]
-                    );
-                    coachUserId = newUserResult.insertId;
-
-                    await connection.query(
-                        `UPDATE cst_staff SET user_id = ? WHERE id = ?`,
-                        [coachUserId, result.insertId]
-                    );
-                }
-            }
-
-            if (coachUserId) {
-                await connection.query(
-                    `UPDATE cst_user_branches SET user_id = ? WHERE appointment_no = ?`,
-                    [coachUserId, appointment_no]
-                );
-            }
+            const coachUserId = linkedUserId;
 
             // Normalize specialization set
             const validSpecs = [
@@ -418,9 +492,9 @@ export async function POST(request) {
         await connection.commit();
 
         const emailNotification = await notifyStaffRegistration({
-            userId: user_id ? Number(user_id) : null,
+            userId: linkedUserId,
             appointmentNo: appointment_no,
-            fallbackEmail: body.email || null,
+            fallbackEmail: cleanEmail,
             name: [first_name, last_name].filter(Boolean).join(" ").trim(),
             roleId: role_id ? Number(role_id) : null,
             academyId: academy_id ? Number(academy_id) : null,
@@ -429,14 +503,22 @@ export async function POST(request) {
             qualification: qualification ? String(qualification).trim() : null,
             experience,
             joiningDate: date_of_joining || null,
-            status: status !== undefined ? Number(status) : 1,
+            status: staffStatus,
+            defaultPassword: createdDefaultPassword,
         });
 
         return NextResponse.json(
             {
                 success: true,
                 message: "Staff created successfully",
-                data: { id: result.insertId, appointment_no, first_name, last_name: last_name || null },
+                data: {
+                    id: result.insertId,
+                    user_id: linkedUserId,
+                    appointment_no,
+                    first_name: String(first_name).trim(),
+                    last_name: last_name ? String(last_name).trim() : null,
+                    email: cleanEmail,
+                },
                 email_notification: emailNotification,
             },
             { status: 201 }
@@ -445,6 +527,17 @@ export async function POST(request) {
         await connection.rollback();
 
         if (error.code === "ER_DUP_ENTRY") {
+            const msg = String(error.message || "").toLowerCase();
+            if (msg.includes("email")) {
+                return NextResponse.json(
+                    {
+                        success: false,
+                        message: "This email address is already registered",
+                        errors: { email: "This email address is already in use." },
+                    },
+                    { status: 409 }
+                );
+            }
             return NextResponse.json(
                 { success: false, message: "This user is already linked to another staff record" },
                 { status: 409 }

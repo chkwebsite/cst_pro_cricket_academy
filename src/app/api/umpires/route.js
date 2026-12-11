@@ -430,6 +430,7 @@ export async function POST(request) {
                 academyId: academy_id,
                 branchId: branch_id || null,
                 umpireName: umpire_name.trim(),
+                email: cleanEmail,
                 qualification,
                 experienceYears: experience_years,
                 status,

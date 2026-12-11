@@ -1006,12 +1006,14 @@ export async function PUT(request, { params }) {
                     await connection.query(
                         `
                         UPDATE cst_staff
-                        SET user_id = ?
+                        SET user_id = ?,
+                            email = COALESCE(NULLIF(TRIM(email), ''), ?)
                         WHERE appointment_no = ?
                         AND is_deleted = 0
                         `,
                         [
                             userId,
+                            email ? String(email).trim().toLowerCase() : null,
                             appointment_no
                         ]
                     );
