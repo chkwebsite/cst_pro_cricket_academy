@@ -958,8 +958,8 @@ export default function MatchForm({ id = null, returnTo = "/next_panel/matches",
             {showBookingModal && (
                 <>
                     <div className="modal d-block" role="dialog" aria-modal="true" aria-labelledby="match-booking-title">
-                        <div className="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-xl">
-                            <div className="modal-content">
+                        <div className="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-xl ground-booking-modal-dialog">
+                            <div className="modal-content ground-booking-modal">
                                 <div className="modal-header">
                                     <h5 className="modal-title" id="match-booking-title">Create Ground Booking</h5>
                                     <button
@@ -969,7 +969,7 @@ export default function MatchForm({ id = null, returnTo = "/next_panel/matches",
                                         onClick={() => setShowBookingModal(false)}
                                     />
                                 </div>
-                                <div className="modal-body">
+                                <div className="modal-body ground-booking-modal-body">
                                     <Suspense fallback={<div className="text-center py-4">Loading booking form...</div>}>
                                         <GroundBookingForm
                                             embedded

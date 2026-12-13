@@ -2,6 +2,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { FormError, RequiredLabel } from "@/app/components/form";
 import OutsidePlayerForm from "../outside-players/OutsidePlayerForm";
 import ExternalTeamPlayerForm from "../external-team-players/ExternalTeamPlayerForm";
@@ -979,18 +980,18 @@ export default function MatchPlayerForm({ id = null, returnTo = "/next_panel/mat
                 </form>
             </div>
         </div>
-        {showOutsidePlayerModal && (
+        {showOutsidePlayerModal && createPortal(
             <>
                 <div className="modal d-block" role="dialog" aria-modal="true" aria-labelledby="match-player-outside-title">
-                    <div className="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-xl">
-                        <div className="modal-content">
+                    <div className={`modal-dialog modal-dialog-centered modal-dialog-scrollable modal-xl${formData.player_source === "external_team_player_id" ? " external-team-player-dialog" : ""}`}>
+                        <div className={`modal-content${formData.player_source === "external_team_player_id" ? " external-team-player-modal" : ""}`}>
                             <div className="modal-header">
                                 <h5 className="modal-title" id="match-player-outside-title">
                                     {formData.player_source === "external_team_player_id" ? "Add External Team Player" : "Add Outside Player"}
                                 </h5>
                                 <button type="button" className="btn-close" aria-label="Close" onClick={() => setShowOutsidePlayerModal(false)} />
                             </div>
-                            <div className="modal-body">
+                            <div className={formData.player_source === "external_team_player_id" ? "modal-body external-team-player-modal-body" : "modal-body"}>
                                 {formData.player_source === "external_team_player_id" ? (
                                     <ExternalTeamPlayerForm
                                         embedded
@@ -1035,7 +1036,8 @@ export default function MatchPlayerForm({ id = null, returnTo = "/next_panel/mat
                     </div>
                 </div>
                 <div className="modal-backdrop show" onClick={() => setShowOutsidePlayerModal(false)} />
-            </>
+            </>,
+            document.body
         )}
         </>
     );

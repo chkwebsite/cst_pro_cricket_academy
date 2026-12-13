@@ -948,8 +948,8 @@ export default function TournamentMatchForm({ id = null, returnTo = "/next_panel
             {showBookingModal && (
                 <>
                     <div className="modal d-block" role="dialog" aria-modal="true" aria-labelledby="tournament-match-booking-title">
-                        <div className="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-xl">
-                            <div className="modal-content">
+                        <div className="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-xl ground-booking-modal-dialog">
+                            <div className="modal-content ground-booking-modal">
                                 <div className="modal-header">
                                     <h5 className="modal-title" id="tournament-match-booking-title">Create Ground Booking</h5>
                                     <button
@@ -959,7 +959,7 @@ export default function TournamentMatchForm({ id = null, returnTo = "/next_panel
                                         onClick={() => setShowBookingModal(false)}
                                     />
                                 </div>
-                                <div className="modal-body">
+                                <div className="modal-body ground-booking-modal-body">
                                     <Suspense fallback={<div className="text-center py-4">Loading booking form...</div>}>
                                         <GroundBookingForm
                                             embedded

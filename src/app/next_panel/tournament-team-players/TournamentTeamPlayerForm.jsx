@@ -923,8 +923,8 @@ export default function TournamentTeamPlayerForm({ id = null, returnTo = "/next_
         {showPlayerModal && (
             <>
                 <div className="modal d-block" role="dialog" aria-modal="true" aria-labelledby="tournament-player-modal-title">
-                    <div className="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-xl">
-                        <div className="modal-content">
+                    <div className={`modal-dialog modal-dialog-centered modal-dialog-scrollable modal-xl${isOutsidePlayer ? "" : " external-team-player-dialog"}`}>
+                        <div className={`modal-content${isOutsidePlayer ? "" : " external-team-player-modal"}`}>
                             <div className="modal-header">
                                 <h5 className="modal-title" id="tournament-player-modal-title">
                                     {isOutsidePlayer ? "Add Outside Player" : "Add External Team Player"}
@@ -936,7 +936,7 @@ export default function TournamentTeamPlayerForm({ id = null, returnTo = "/next_
                                     onClick={() => setShowPlayerModal(false)}
                                 />
                             </div>
-                            <div className="modal-body">
+                            <div className={isOutsidePlayer ? "modal-body" : "modal-body external-team-player-modal-body"}>
                                 {isOutsidePlayer ? (
                                     <OutsidePlayerForm
                                         embedded

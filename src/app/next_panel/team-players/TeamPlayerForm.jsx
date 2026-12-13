@@ -735,8 +735,8 @@ export default function TeamPlayerForm({ id = null, returnTo = "/next_panel/team
                         if (e.target === e.currentTarget) setShowOutsidePlayerModal(false);
                     }}
                 >
-                    <div className="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-xl">
-                        <div className="modal-content shadow">
+                    <div className="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-xl external-team-player-dialog">
+                        <div className="modal-content shadow external-team-player-modal">
                             <div className="modal-header">
                                 <h5 className="modal-title" id="team-player-outside-title">
                                     Add New Outside Player
@@ -748,7 +748,7 @@ export default function TeamPlayerForm({ id = null, returnTo = "/next_panel/team
                                     onClick={() => setShowOutsidePlayerModal(false)}
                                 />
                             </div>
-                            <div className="modal-body p-4">
+                            <div className="modal-body external-team-player-modal-body">
                                 <OutsidePlayerForm
                                     embedded
                                     onCancel={() => setShowOutsidePlayerModal(false)}

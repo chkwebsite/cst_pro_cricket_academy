@@ -701,37 +701,38 @@ export default function GroundBookingForm({
     }
 
     return (
-        <div className={embedded ? "" : "card shadow-sm"}>
+        <div className={embedded ? "ground-booking-form-shell" : "card shadow-sm"}>
             {!embedded && (
                 <div className="card-header">
                     <h5 className="mb-0">{isEdit ? "Edit Booking" : "New Booking"}</h5>
                 </div>
             )}
 
-            <div className={embedded ? "" : "card-body"}>
-                {error && <div className="alert alert-danger">{error}</div>}
+            <div className={embedded ? "ground-booking-form-panel" : "card-body"}>
+                <form onSubmit={handleSubmit} className={embedded ? "ground-booking-form" : undefined}>
+                    <div className={embedded ? "ground-booking-form-fields" : undefined}>
+                        {error && <div className="alert alert-danger">{error}</div>}
 
-                {requestNumber && !isEdit && (
-                    <div className="alert alert-info d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4 py-2 px-3 rounded-3">
-                        <div className="d-flex align-items-center gap-2">
-                            <CalendarCheck size={18} className="text-info flex-shrink-0" />
-                            <span>
-                                Converting Ground Booking Request <strong>#{requestNumber}</strong> into Confirmed Booking.
-                            </span>
-                        </div>
-                        {requestId && (
-                            <Link
-                                href={`/next_panel/ground-booking-requests/${requestId}`}
-                                target="_blank"
-                                className="btn btn-sm btn-outline-info py-1 px-2"
-                            >
-                                View Original Request
-                            </Link>
+                        {requestNumber && !isEdit && (
+                            <div className="alert alert-info d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4 py-2 px-3 rounded-3">
+                                <div className="d-flex align-items-center gap-2">
+                                    <CalendarCheck size={18} className="text-info flex-shrink-0" />
+                                    <span>
+                                        Converting Ground Booking Request <strong>#{requestNumber}</strong> into Confirmed Booking.
+                                    </span>
+                                </div>
+                                {requestId && (
+                                    <Link
+                                        href={`/next_panel/ground-booking-requests/${requestId}`}
+                                        target="_blank"
+                                        className="btn btn-sm btn-outline-info py-1 px-2"
+                                    >
+                                        View Original Request
+                                    </Link>
+                                )}
+                            </div>
                         )}
-                    </div>
-                )}
 
-                <form onSubmit={handleSubmit}>
                     {/* Ground / slot / date */}
                     <div className="row">
                         <div className="col-md-4 mb-3">
@@ -1065,6 +1066,9 @@ export default function GroundBookingForm({
                         />
                     </div>
 
+                    </div>
+
+                    <div className={embedded ? "ground-booking-form-footer" : undefined}>
                     <div className="d-flex gap-2">
                         <button type="submit" className="btn btn-primary" disabled={loading}>
                             {loading ? "Saving..." : isEdit ? "Update Booking" : "Create Booking"}
@@ -1076,6 +1080,7 @@ export default function GroundBookingForm({
                         >
                             {embedded ? "Close" : "Cancel"}
                         </button>
+                    </div>
                     </div>
                 </form>
 

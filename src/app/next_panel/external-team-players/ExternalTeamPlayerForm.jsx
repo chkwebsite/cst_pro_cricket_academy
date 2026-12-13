@@ -319,14 +319,18 @@ export default function ExternalTeamPlayerForm({
         : normalizeUploadUrl(photoPreview, "external-players");
 
     return (
-        <form onSubmit={handleSubmit}>
-            {(error || orgError || tournamentError || teamError) && (
-                <div className="alert alert-danger" role="alert">
-                    {error || orgError || tournamentError || teamError}
-                </div>
-            )}
+        <form
+            onSubmit={handleSubmit}
+            className={embedded ? "external-team-player-form" : undefined}
+        >
+            <div className={embedded ? "external-team-player-form-body" : undefined}>
+                {(error || orgError || tournamentError || teamError) && (
+                    <div className="alert alert-danger" role="alert">
+                        {error || orgError || tournamentError || teamError}
+                    </div>
+                )}
 
-            <div className="row g-3">
+                <div className="row g-3">
                 <div className="col-12">
                     <div className="row g-3 p-3 bg-light rounded-3 border">
                         {isSuperAdmin ? (
@@ -553,7 +557,11 @@ export default function ExternalTeamPlayerForm({
                     </select>
                 </div>
 
-                <div className="col-12 d-flex flex-wrap gap-2 pt-2">
+                </div>
+            </div>
+
+            <div className={embedded ? "external-team-player-form-footer" : "row g-3"}>
+                <div className={embedded ? "d-flex gap-2" : "col-12 d-flex flex-wrap gap-2 pt-2"}>
                     <button type="submit" className="btn btn-primary px-4" disabled={loading}>
                         {loading ? "Saving..." : isEdit ? "Update Player" : "Add Player"}
                     </button>
