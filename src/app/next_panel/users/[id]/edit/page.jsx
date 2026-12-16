@@ -11,7 +11,7 @@ export default async function UserEdit({ params }) {
                     <div className="bg-white rounded-4 shadow-sm p-4 mb-4">
                         <div className="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3">
                             <div>
-                                <Link href="/next_panel/users" className="btn btn-sm btn-outline-secondary mb-3">
+                                <Link href="/next_panel/users" className="btn btn-sm btn-outline-secondary mb-3" data-back-to-button="">
                                     <ArrowLeft size={16} className="me-2" /> Back to Users
                                 </Link>
                                 <h1 className="h4 mb-0">Edit User</h1>

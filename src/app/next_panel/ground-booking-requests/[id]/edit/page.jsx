@@ -56,7 +56,7 @@ export default function EditGroundBookingRequestPage({ params }) {
                     <Link
                         href="/next_panel/ground-booking-requests"
                         className="btn btn-outline-danger btn-sm"
-                    >
+                     data-back-to-button="">
                         Back to Requests
                     </Link>
                 </div>

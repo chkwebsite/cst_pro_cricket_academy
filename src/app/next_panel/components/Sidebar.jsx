@@ -1039,7 +1039,7 @@ export default function Sidebar({ children }) {
             {/* Main Page Content */}
             <main className={styles.content}>
                 <PageProgressBar active={isPageLoading} />
-                <div className={styles.contentInner}>
+                <div className={styles.contentInner} data-responsive-filter-content>
                     <PageLoadingContext.Provider
                         value={{
                             isPageLoading,

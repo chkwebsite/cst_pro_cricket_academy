@@ -243,7 +243,7 @@ function PlayerPaymentsContent() {
                             <Link
                                 href="/next_panel/player-fees-matrix"
                                 className="btn btn-sm btn-outline-info d-flex align-items-center gap-1"
-                            >
+                             data-back-to-button="">
                                 <ArrowLeft size={14} /> Back to Matrix
                             </Link>
                             <Link href="/next_panel/player-payments" className="btn btn-sm btn-outline-secondary">

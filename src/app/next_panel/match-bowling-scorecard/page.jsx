@@ -185,7 +185,7 @@ export default function MatchBowlingScorecardPage({ embeddedInMatchManagement = 
                                     <Link
                                         href="/next_panel/match-management"
                                         className="btn btn-sm btn-outline-secondary mb-3"
-                                    >
+                                     data-back-to-button="">
                                         <ArrowLeft size={16} className="me-2" /> Back to Match Management
                                     </Link>
                                 )}

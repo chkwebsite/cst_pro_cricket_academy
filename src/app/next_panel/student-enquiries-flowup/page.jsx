@@ -125,7 +125,7 @@ export default function StudentEnquiriesFlowupPage() {
                     <div className="bg-white rounded-4 shadow-sm p-4 mb-2">
                         <div className="d-flex flex-wrap justify-content-between align-items-center gap-3">
                             <div>
-                                <Link href="/next_panel/student-enquiries" className="btn btn-sm btn-outline-secondary mb-3">
+                                <Link href="/next_panel/student-enquiries" className="btn btn-sm btn-outline-secondary mb-3" data-back-to-button="">
                                     <ArrowLeft size={16} className="me-2" /> Back to Student Enquiries
                                 </Link>
                                 <h3 className="mb-1 d-flex align-items-center gap-2">

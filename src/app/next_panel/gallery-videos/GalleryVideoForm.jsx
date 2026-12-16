@@ -293,7 +293,7 @@ export default function GalleryVideoForm({ id = null, defaultAlbumId = "" }) {
                                     formData.album_id ? `?album_id=${formData.album_id}` : ""
                                 }`}
                                 className="btn btn-outline-secondary btn-sm"
-                            >
+                             data-back-to-button="">
                                 <ArrowLeft size={16} className="me-1" /> Back to Videos
                             </Link>
                         </div>

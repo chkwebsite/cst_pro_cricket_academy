@@ -397,15 +397,15 @@ export default function PlayerPaymentForm({
                     </small>
                 </div>
                 {from === "matrix" ? (
-                    <Link href="/next_panel/player-fees-matrix" className="btn btn-outline-secondary btn-sm">
+                    <Link href="/next_panel/player-fees-matrix" className="btn btn-outline-secondary btn-sm" data-back-to-button="">
                         <ArrowLeft size={16} className="me-1" /> Back to Fees Matrix
                     </Link>
                 ) : from === "fee-status" ? (
-                    <Link href="/next_panel/fee-status" className="btn btn-outline-secondary btn-sm">
+                    <Link href="/next_panel/fee-status" className="btn btn-outline-secondary btn-sm" data-back-to-button="">
                         <ArrowLeft size={16} className="me-1" /> Back to Fee Status
                     </Link>
                 ) : (
-                    <Link href="/next_panel/player-payments" className="btn btn-outline-secondary btn-sm">
+                    <Link href="/next_panel/player-payments" className="btn btn-outline-secondary btn-sm" data-back-to-button="">
                         <ArrowLeft size={16} className="me-1" /> Back to Payments
                     </Link>
                 )}

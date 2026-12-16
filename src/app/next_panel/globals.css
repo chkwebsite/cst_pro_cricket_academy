@@ -1328,3 +1328,9 @@ a.btn:hover > svg:first-child:not(:only-child), .btn:hover > svg:last-child:not(
     transition-duration: 0.01ms !important;
   }
 }
+
+@media (max-width: 768px) {
+  [data-back-to-button] {
+    display: none !important;
+  }
+}

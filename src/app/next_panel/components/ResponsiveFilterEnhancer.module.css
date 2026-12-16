@@ -1,0 +1,140 @@
+.toggleButton {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  flex: 0 0 auto !important;
+  width: auto !important;
+  min-width: 120px;
+  min-height: 46px;
+  max-width: none !important;
+  margin: 0 0 0.75rem;
+  padding: 0.65rem 1rem;
+  border: 1px solid #d5dee4;
+  border-radius: 0.75rem;
+  background: #fff;
+  color: #233746;
+  font: inherit;
+  font-weight: 600;
+  line-height: 1.2;
+  box-shadow: 0 2px 6px rgb(22 46 61 / 6%);
+  cursor: pointer;
+}
+
+.toggleButton:focus-visible {
+  outline: 3px solid rgb(13 110 253 / 30%);
+  outline-offset: 2px;
+}
+
+.chevron {
+  margin-left: 0.25rem;
+  transition: transform 220ms ease;
+}
+
+.toggleButton[aria-expanded="true"] .chevron {
+  transform: rotate(180deg);
+}
+
+.filterPanel {
+  transition:
+    max-height 320ms ease,
+    opacity 220ms ease,
+    margin 320ms ease,
+    padding 320ms ease;
+}
+
+.filterPanel.collapsed {
+  max-height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  border-block-width: 0 !important;
+  opacity: 0;
+  pointer-events: none;
+}
+
+:global(.bg-white.rounded-4.shadow-sm.p-3).filterPanel.collapsed,
+:global(.bg-white.rounded-4.shadow-sm.p-4).filterPanel.collapsed,
+:global(.card-body).filterPanel.collapsed {
+  padding: 0 !important;
+}
+
+@media (max-width: 768px) {
+  .toggleButton {
+    display: flex;
+    flex: 1 1 100% !important;
+    width: 100% !important;
+    min-width: 0;
+    max-width: 100% !important;
+  }
+
+  .filterPanel:not(.collapsed) {
+    max-height: 4000px;
+  }
+
+  :global(.bg-white.rounded-4.shadow-sm.p-4[data-responsive-page-heading="true"]),
+  :global(.bg-white.rounded-4.shadow-sm.p-3[data-responsive-page-heading="true"]) {
+    padding: 0.5rem !important;
+  }
+
+  :global(.bg-white.rounded-4.shadow-sm.p-4[data-responsive-page-heading="true"] > .d-flex),
+  :global(.bg-white.rounded-4.shadow-sm.p-3[data-responsive-page-heading="true"] > .d-flex) {
+    flex-wrap: wrap !important;
+    align-items: flex-start !important;
+    gap: 0.4rem 0.5rem !important;
+  }
+
+  :global(.bg-white.rounded-4.shadow-sm.p-4[data-responsive-page-heading="true"] > .d-flex > div),
+  :global(.bg-white.rounded-4.shadow-sm.p-3[data-responsive-page-heading="true"] > .d-flex > div) {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  :global(.bg-white.rounded-4.shadow-sm.p-4[data-responsive-page-heading="true"] > .d-flex > div > a.btn-outline-secondary.btn-sm.mb-3),
+  :global(.bg-white.rounded-4.shadow-sm.p-3[data-responsive-page-heading="true"] > .d-flex > div > a.btn-outline-secondary.btn-sm.mb-3) {
+    display: none !important;
+  }
+
+  :global(.bg-white.rounded-4.shadow-sm.p-4[data-responsive-page-heading="true"] h1),
+  :global(.bg-white.rounded-4.shadow-sm.p-4[data-responsive-page-heading="true"] h2),
+  :global(.bg-white.rounded-4.shadow-sm.p-4[data-responsive-page-heading="true"] h3),
+  :global(.bg-white.rounded-4.shadow-sm.p-3[data-responsive-page-heading="true"] h1),
+  :global(.bg-white.rounded-4.shadow-sm.p-3[data-responsive-page-heading="true"] h2),
+  :global(.bg-white.rounded-4.shadow-sm.p-3[data-responsive-page-heading="true"] h3) {
+    margin-bottom: 0.2rem !important;
+    font-size: 1.05rem !important;
+    line-height: 1.25;
+  }
+
+  :global(.bg-white.rounded-4.shadow-sm.p-4[data-responsive-page-heading="true"] p),
+  :global(.bg-white.rounded-4.shadow-sm.p-3[data-responsive-page-heading="true"] p) {
+    display: -webkit-box;
+    overflow: hidden;
+    margin-bottom: 0 !important;
+    font-size: 0.78rem;
+    line-height: 1.3;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  :global(.bg-white.rounded-4.shadow-sm.p-4[data-responsive-page-heading="true"] > .d-flex > .btn),
+  :global(.bg-white.rounded-4.shadow-sm.p-4[data-responsive-page-heading="true"] > .d-flex > a.btn),
+  :global(.bg-white.rounded-4.shadow-sm.p-3[data-responsive-page-heading="true"] > .d-flex > .btn),
+  :global(.bg-white.rounded-4.shadow-sm.p-3[data-responsive-page-heading="true"] > .d-flex > a.btn) {
+    display: flex;
+    flex: 1 1 100%;
+    width: 100% !important;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    padding: 0.45rem 0.65rem !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toggleButton,
+  .chevron,
+  .filterPanel {
+    transition-duration: 0.01ms;
+  }
+}

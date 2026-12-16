@@ -68,7 +68,7 @@ export default function BranchDetailPage() {
                     <div className="bg-white rounded-4 shadow-sm p-4 mb-4">
                         <div className="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3">
                             <div>
-                                <Link href="/next_panel/branches" className="btn btn-sm btn-outline-secondary mb-3">
+                                <Link href="/next_panel/branches" className="btn btn-sm btn-outline-secondary mb-3" data-back-to-button="">
                                     <ArrowLeft size={16} className="me-2" /> Back to Branches
                                 </Link>
                                 <div className="d-flex align-items-center gap-2 mb-2">

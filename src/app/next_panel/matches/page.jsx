@@ -232,11 +232,11 @@ export default function MatchesPage({
                             <div>
                                 {!embeddedInMatchManagement && (
                                     !isUmpire ? (
-                                        <Link href="match-management" className="btn btn-sm btn-outline-secondary mb-3">
+                                        <Link href="match-management" className="btn btn-sm btn-outline-secondary mb-3" data-back-to-button="">
                                             <ArrowLeft size={16} className="me-2"/> Back to match management
                                         </Link>
                                     ) : (
-                                        <Link href="/next_panel/dashboard" className="btn btn-sm btn-outline-secondary mb-3">
+                                        <Link href="/next_panel/dashboard" className="btn btn-sm btn-outline-secondary mb-3" data-back-to-button="">
                                             <ArrowLeft size={16} className="me-2"/> Back to Dashboard
                                         </Link>
                                     )

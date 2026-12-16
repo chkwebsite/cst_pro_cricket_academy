@@ -359,7 +359,7 @@ export default function GalleryAlbumForm({ id = null, defaultCategoryId = "" }) 
                             <Link
                                 href="/next_panel/gallery-albums"
                                 className="btn btn-outline-secondary btn-sm"
-                            >
+                             data-back-to-button="">
                                 <ArrowLeft size={16} className="me-1" /> Back to Albums
                             </Link>
                         </div>

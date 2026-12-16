@@ -99,6 +99,7 @@ export default function MatchManagementTabs() {
                     <span className="badge rounded-pill text-primary bg-primary-subtle border border-primary-subtle px-3 py-2">
                         Step {String(activeIndex + 1).padStart(2, "0")} / {String(tabs.length).padStart(2, "0")}
                     </span>
+                    <WorkspaceMobileTabs tabs={tabs} activeTabId={active.id} onSelect={setActiveTab} />
                 </header>
 
                 <nav className={`px-3 px-lg-4 py-3 border-bottom ${styles.stepNav} ${styles.desktopStepNav}`} role="tablist" aria-label="Match management steps">
@@ -148,7 +149,6 @@ export default function MatchManagementTabs() {
                 </div>
             </div>
         </section>
-        <WorkspaceMobileTabs tabs={tabs} activeTabId={active.id} onSelect={setActiveTab} />
         </>
     );
 }

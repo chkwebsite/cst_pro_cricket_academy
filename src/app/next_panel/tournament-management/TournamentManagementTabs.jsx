@@ -101,6 +101,7 @@ export default function TournamentManagementTabs() {
                     <span className="badge rounded-pill text-primary bg-primary-subtle border border-primary-subtle px-3 py-2">
                         Step {String(activeIndex + 1).padStart(2, "0")} / {String(tabs.length).padStart(2, "0")}
                     </span>
+                    <WorkspaceMobileTabs tabs={tabs} activeTabId={activeTab} onSelect={setActiveTab} />
                 </header>
 
                 <nav className={`px-3 px-lg-4 py-3 border-bottom ${styles.stepNav} ${styles.desktopStepNav}`} role="tablist" aria-label="Tournament management steps">
@@ -154,7 +155,6 @@ export default function TournamentManagementTabs() {
                 </div>
             </div>
         </section>
-        <WorkspaceMobileTabs tabs={tabs} activeTabId={activeTab} onSelect={setActiveTab} />
         </>
     );
 }

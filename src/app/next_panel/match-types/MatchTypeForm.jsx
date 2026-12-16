@@ -103,7 +103,7 @@ export default function MatchTypeForm({ initial, matchTypeId }) {
     return (
         <div className="container-fluid">
             <div className="bg-white rounded-4 shadow-sm p-4" style={{ maxWidth: 720 }}>
-                <Link href={LIST_URL} className="btn btn-sm btn-outline-secondary mb-3">
+                <Link href={LIST_URL} className="btn btn-sm btn-outline-secondary mb-3" data-back-to-button="">
                     <ArrowLeft size={16} className="me-2" /> Back to match types
                 </Link>
                 <h1 className="h4 mb-4">{isEdit ? "Edit match type" : "Add match type"}</h1>

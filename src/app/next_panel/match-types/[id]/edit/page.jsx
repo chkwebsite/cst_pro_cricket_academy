@@ -29,7 +29,7 @@ export default function EditMatchTypePage() {
         return (
             <div className="container-fluid">
                 <div className="alert alert-danger">{error}</div>
-                <Link href="/next_panel/match-types" className="btn btn-outline-secondary">Back to match types</Link>
+                <Link href="/next_panel/match-types" className="btn btn-outline-secondary" data-back-to-button="">Back to match types</Link>
             </div>
         );
     }

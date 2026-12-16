@@ -300,7 +300,7 @@ export default function GalleryCategoryForm({ id = null }) {
                             <Link
                                 href="/next_panel/gallery-categories"
                                 className="btn btn-outline-secondary btn-sm"
-                            >
+                             data-back-to-button="">
                                 <ArrowLeft size={16} className="me-1" /> Back to Categories
                             </Link>
                         </div>

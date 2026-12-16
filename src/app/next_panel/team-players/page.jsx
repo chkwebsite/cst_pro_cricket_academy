@@ -188,7 +188,7 @@ export default function TeamPlayersPage({
                         <div className="d-flex justify-content-between align-items-center gap-3">
                             <div>
                                 {!embeddedInMatchManagement && (
-                                    <Link href="match-management" className="btn btn-sm btn-outline-secondary mb-3">
+                                    <Link href="match-management" className="btn btn-sm btn-outline-secondary mb-3" data-back-to-button="">
                                         <ArrowLeft size={16} className="me-2"/> Back to match management
                                     </Link>
                                 )}

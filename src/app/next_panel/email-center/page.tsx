@@ -356,7 +356,7 @@ export default function EmailCenterPage() {
                 <Link
                   href="/next_panel/dashboard"
                   className="btn btn-sm btn-outline-secondary mb-2"
-                >
+                 data-back-to-button="">
                   <ArrowLeft size={15} /> Back to Dashboard
                 </Link>
                 <h1 className="h4 mb-1 d-flex align-items-center gap-2">

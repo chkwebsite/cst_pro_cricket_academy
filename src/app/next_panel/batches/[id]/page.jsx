@@ -115,7 +115,7 @@ export default function BatchDetailPage() {
             <div className="container-fluid py-5 text-center">
                 <AlertCircle size={48} className="text-danger mb-2" />
                 <h5>Batch Not Found</h5>
-                <Link href="/next_panel/batches" className="btn btn-primary mt-2">
+                <Link href="/next_panel/batches" className="btn btn-primary mt-2" data-back-to-button="">
                     Back to Batches
                 </Link>
             </div>

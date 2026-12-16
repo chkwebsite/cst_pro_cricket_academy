@@ -256,6 +256,7 @@ export default function FinancialSummaryPage() {
                                     className="form-select"
                                     value={month}
                                     onChange={(e) => setMonth(Number(e.target.value))}
+                                    aria-label="Filter by month"
                                 >
                                     {MONTHS.map((m) => (
                                         <option key={m.value} value={m.value}>
@@ -272,6 +273,7 @@ export default function FinancialSummaryPage() {
                                     className="form-select"
                                     value={year}
                                     onChange={(e) => setYear(Number(e.target.value))}
+                                    aria-label="Filter by year"
                                 >
                                     {YEARS.map((y) => (
                                         <option key={y} value={y}>

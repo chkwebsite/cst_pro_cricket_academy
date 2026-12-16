@@ -193,7 +193,7 @@ export default function StudentEnquiryFollowupPage() {
             <div className="container-fluid">
                 <div className="alert alert-danger">
                     Enquiry not found.{" "}
-                    <Link href="/next_panel/student-enquiries" className="alert-link">
+                    <Link href="/next_panel/student-enquiries" className="alert-link" data-back-to-button="">
                         Back to Enquiries
                     </Link>
                 </div>
@@ -211,7 +211,7 @@ export default function StudentEnquiryFollowupPage() {
                 {/* Top Nav */}
                 <div className="col-12">
                     <div className="bg-white rounded-4 shadow-sm p-4 mb-2">
-                        <Link href="/next_panel/student-enquiries" className="btn btn-sm btn-outline-secondary mb-3">
+                        <Link href="/next_panel/student-enquiries" className="btn btn-sm btn-outline-secondary mb-3" data-back-to-button="">
                             <ArrowLeft size={16} className="me-2" /> Back to Student Enquiries
                         </Link>
                         <div className="d-flex flex-wrap justify-content-between align-items-center gap-3">

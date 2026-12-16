@@ -144,7 +144,7 @@ export default function IndividualTrainingDetailPage() {
             <div className="container-fluid py-5">
                 <div className="alert alert-warning text-center">
                     <h5>Training session not found</h5>
-                    <Link href="/next_panel/individual-training" className="btn btn-outline-primary btn-sm mt-2">
+                    <Link href="/next_panel/individual-training" className="btn btn-outline-primary btn-sm mt-2" data-back-to-button="">
                         Back to List
                     </Link>
                 </div>

@@ -10,7 +10,7 @@ export default function NoPermissionPage() {
                         <ShieldAlert size={42} className="text-danger mb-3" aria-hidden="true" />
                         <h1 className="h3 mb-2">No permission</h1>
                         <p className="text-muted mb-4">No permission, please contact Web Administrator.</p>
-                        <Link href="/next_panel/dashboard" className="btn btn-primary">
+                        <Link href="/next_panel/dashboard" className="btn btn-primary" data-back-to-button="">
                             Back to Dashboard
                         </Link>
                     </div>

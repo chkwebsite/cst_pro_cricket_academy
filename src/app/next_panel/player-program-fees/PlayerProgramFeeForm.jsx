@@ -338,7 +338,7 @@ export default function PlayerProgramFeeForm({ id = null }) {
                             : "Create a monthly fee invoice for an enrolled academy player"}
                     </small>
                 </div>
-                <Link href="/next_panel/player-program-fees" className="btn btn-outline-secondary btn-sm">
+                <Link href="/next_panel/player-program-fees" className="btn btn-outline-secondary btn-sm" data-back-to-button="">
                     <ArrowLeft size={16} className="me-1" /> Back to Fees
                 </Link>
             </div>

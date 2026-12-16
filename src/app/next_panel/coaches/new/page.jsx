@@ -9,7 +9,7 @@ export default function NewCoachPage() {
                 <Link
                     href="/next_panel/coaches"
                     className="btn btn-sm btn-outline-secondary mb-3 d-inline-flex align-items-center gap-1"
-                >
+                 data-back-to-button="">
                     <ArrowLeft size={16} /> Back to Coaches
                 </Link>
                 <h1 className="h4 fw-bold mb-1">Add New Coach</h1>

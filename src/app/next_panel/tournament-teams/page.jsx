@@ -168,7 +168,7 @@ export default function TournamentTeamsPage({
                         <div className="d-flex justify-content-between align-items-center gap-3">
                             <div>
                                 {!embeddedInTournamentManagement && (
-                                    <Link href="tournament-management" className="btn btn-sm btn-outline-secondary mb-3">
+                                    <Link href="tournament-management" className="btn btn-sm btn-outline-secondary mb-3" data-back-to-button="">
                                         <ArrowLeft size={16} className="me-2"/> Back to match management
                                     </Link>
                                 )}

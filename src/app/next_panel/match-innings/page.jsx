@@ -469,7 +469,7 @@ export default function MatchInningsPage({ embeddedInMatchManagement = false } =
                         href="/next_panel/match-management"
                         className="text-muted text-decoration-none d-inline-flex align-items-center gap-1"
                         style={{ fontSize: "0.825rem", fontWeight: 500 }}
-                    >
+                     data-back-to-button="">
                         <ArrowLeft size={14} /> Back to Match Management
                     </Link>
                 </div>

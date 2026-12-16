@@ -9,6 +9,7 @@ import Sidebar from "./components/Sidebar";
 import { UserProvider } from "./components/UserContext";
 import WorkspaceRouteTabs from "./components/WorkspaceRouteTabs";
 import ResponsiveTableEnhancer from "./components/ResponsiveTableEnhancer";
+import ResponsiveFilterEnhancer from "./components/ResponsiveFilterEnhancer";
 import { getServerSession } from "../components/lib/auth-session";
 
 export const metadata = {
@@ -56,6 +57,7 @@ export default async function RootLayout({ children }) {
             <WorkspaceRouteTabs>{children}</WorkspaceRouteTabs>
           </Sidebar>
           <ResponsiveTableEnhancer />
+          <ResponsiveFilterEnhancer />
         </UserProvider>
       </body>
     </html>

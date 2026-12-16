@@ -87,7 +87,7 @@ export default function PlayerProgramFeeDetailPage() {
                     <AlertCircle size={20} />
                     <div>{error || "Fee record not found."}</div>
                 </div>
-                <Link href="/next_panel/player-program-fees" className="btn btn-secondary">
+                <Link href="/next_panel/player-program-fees" className="btn btn-secondary" data-back-to-button="">
                     <ArrowLeft size={16} className="me-1" /> Back to Fees
                 </Link>
             </div>

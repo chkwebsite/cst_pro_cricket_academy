@@ -65,7 +65,7 @@ export default function PaymentReceiptPage() {
                     <AlertCircle size={20} />
                     <div>{error || "Payment record not found."}</div>
                 </div>
-                <Link href="/next_panel/player-payments" className="btn btn-secondary">
+                <Link href="/next_panel/player-payments" className="btn btn-secondary" data-back-to-button="">
                     <ArrowLeft size={16} className="me-1" /> Back to Payments
                 </Link>
             </div>
@@ -77,7 +77,7 @@ export default function PaymentReceiptPage() {
             {/* Top Bar (Hidden during printing) */}
             <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4 d-print-none">
                 <div className="d-flex align-items-center gap-2">
-                    <Link href="/next_panel/player-payments" className="btn btn-outline-secondary">
+                    <Link href="/next_panel/player-payments" className="btn btn-outline-secondary" data-back-to-button="">
                         <ArrowLeft size={16} className="me-1" /> Back to Payments
                     </Link>
                     <h4 className="mb-0 fw-bold">Receipt {payment.receipt_no}</h4>

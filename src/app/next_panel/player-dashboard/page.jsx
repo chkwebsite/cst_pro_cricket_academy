@@ -148,7 +148,7 @@ export default function PlayerDashboardPage() {
                         >
                             <RefreshCw size={14} className="me-1" /> Retry
                         </button>
-                        <Link href="/next_panel/player-dashboard" className="btn btn-outline-secondary rounded-pill px-4">
+                        <Link href="/next_panel/player-dashboard" className="btn btn-outline-secondary rounded-pill px-4" data-back-to-button="">
                             Back to Home
                         </Link>
                     </div>

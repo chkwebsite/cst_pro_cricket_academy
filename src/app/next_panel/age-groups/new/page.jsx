@@ -12,7 +12,7 @@ export default function AgeGroupNew() {
                     <div className="bg-white rounded-4 shadow-sm p-4">
                         <div className="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3">
                             <div>
-                                <Link href="/next_panel/age-groups" className="btn btn-sm btn-outline-secondary mb-3">
+                                <Link href="/next_panel/age-groups" className="btn btn-sm btn-outline-secondary mb-3" data-back-to-button="">
                                     <ArrowLeft size={16} className="me-2" /> Back to Age Groups
                                 </Link>
                                 <h1 className="h4 mb-0">Add Age Group</h1>

@@ -11,7 +11,7 @@ export default async function EditUmpirePage({ params }) {
                 <Link
                     href="/next_panel/umpires"
                     className="btn btn-sm btn-outline-secondary mb-3 d-inline-flex align-items-center gap-1"
-                >
+                 data-back-to-button="">
                     <ArrowLeft size={16} /> Back to Umpires
                 </Link>
                 <h1 className="h4 fw-bold mb-1">Edit Umpire Profile</h1>

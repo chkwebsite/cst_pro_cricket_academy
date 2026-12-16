@@ -68,7 +68,7 @@ export default function AcademySubscriptionDetailPage({ params }) {
                 <div className="alert alert-danger rounded-3 shadow-sm">
                     {error || "Subscription not found"}
                 </div>
-                <Link href="/next_panel/academy-subscriptions" className="btn btn-outline-secondary btn-sm">
+                <Link href="/next_panel/academy-subscriptions" className="btn btn-outline-secondary btn-sm" data-back-to-button="">
                     <ArrowLeft size={14} className="me-1" /> Back to Subscriptions
                 </Link>
             </div>
@@ -82,7 +82,7 @@ export default function AcademySubscriptionDetailPage({ params }) {
                 <Link
                     href="/next_panel/academy-subscriptions"
                     className="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1.5"
-                >
+                 data-back-to-button="">
                     <ArrowLeft size={14} /> Back to Academy Subscriptions
                 </Link>
                 <button

@@ -16,7 +16,7 @@ function FeePaymentHeader() {
             <Link
                 href={isFromFeeStatus ? "/next_panel/fee-status" : "/next_panel/fee-payments"}
                 className="btn btn-sm btn-outline-secondary mb-3"
-            >
+             data-back-to-button="">
                 <ArrowLeft size={16} className="me-2" />
                 {isFromFeeStatus ? "Back to Fee Status" : "Back to Fee Payments"}
             </Link>

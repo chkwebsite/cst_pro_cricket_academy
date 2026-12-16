@@ -30,7 +30,7 @@ export default function EditTournamentPage() {
         return (
             <div className="container-fluid">
                 <div className="alert alert-danger">{error}</div>
-                <Link href={BASE} className="btn btn-outline-secondary">Back to tournaments</Link>
+                <Link href={BASE} className="btn btn-outline-secondary" data-back-to-button="">Back to tournaments</Link>
             </div>
         );
     }

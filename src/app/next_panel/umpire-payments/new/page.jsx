@@ -11,7 +11,7 @@ export default function UmpirePaymentNewPage() {
             <div className="row g-4">
                 <div className="col-12">
                     <div className="bg-white rounded-4 shadow-sm p-4 mb-2">
-                        <Link href="/next_panel/umpire-payments" className="btn btn-sm btn-outline-secondary mb-3">
+                        <Link href="/next_panel/umpire-payments" className="btn btn-sm btn-outline-secondary mb-3" data-back-to-button="">
                             <ArrowLeft size={16} className="me-2" /> Back to Umpire Payments
                         </Link>
                         <h3 className="h4 mb-1 d-flex align-items-center gap-2">

@@ -316,11 +316,11 @@ export default function GroundAvailabilityPage() {
                 <div className="col-12">
                     <div className="bg-white rounded-4 shadow-sm p-4">
                         {isPlayer ? (
-                            <Link href="/next_panel/player-dashboard" className="btn btn-sm btn-outline-secondary mb-3">
+                            <Link href="/next_panel/player-dashboard" className="btn btn-sm btn-outline-secondary mb-3" data-back-to-button="">
                                 <ArrowLeft size={16} className="me-2" /> Back to Dashboard
                             </Link>
                         ) : (
-                            <Link href="/next_panel/ground-bookings" className="btn btn-sm btn-outline-secondary mb-3">
+                            <Link href="/next_panel/ground-bookings" className="btn btn-sm btn-outline-secondary mb-3" data-back-to-button="">
                                 <ArrowLeft size={16} className="me-2" /> Back to bookings
                             </Link>
                         )}

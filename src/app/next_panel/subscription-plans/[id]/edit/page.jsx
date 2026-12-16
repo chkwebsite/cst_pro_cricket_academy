@@ -108,7 +108,7 @@ export default function EditSubscriptionPlanPage({ params }) {
                 <Link
                     href="/next_panel/subscription-plans"
                     className="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1.5"
-                >
+                 data-back-to-button="">
                     <ArrowLeft size={14} /> Back to Subscription Plans
                 </Link>
             </div>
