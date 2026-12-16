@@ -7,6 +7,7 @@ import ExternalTeamPlayerForm from "../external-team-players/ExternalTeamPlayerF
 import OutsidePlayerForm from "../outside-players/OutsidePlayerForm";
 import useCurrentUser from "../teams/useCurrentUser";
 import useTournamentOptions from "../tournament-teams/useTournamentOptions";
+import { isExternalPlayerAllowedTeamType } from "@/app/components/lib/team-types";
 
 const PLAYER_ROLES = ["Player", "Captain", "Vice Captain", "Wicket Keeper", "All Rounder", "Bowler", "Batter"];
 const PAYMENT_STATUSES = ["Pending", "Partial", "Paid"];
@@ -125,8 +126,9 @@ export default function TournamentTeamPlayerForm({ id = null, returnTo = "/next_
 
         const selectedReg = tournamentTeams.find((item) => Number(item.id) === Number(formData.tournament_team_id));
         const isExternalTeam = selectedReg?.team_type === "External" || formData.team_type === "External";
-        if (formData.player_source === "external" && !isExternalTeam) {
-            errs.player_id = "External team players can only be added to an external tournament team.";
+        const allowsExternalTeamPlayers = isExternalPlayerAllowedTeamType(selectedReg?.team_type || formData.team_type);
+        if (formData.player_source === "external" && !allowsExternalTeamPlayers) {
+            errs.player_id = "External team players can only be added to non-Academy tournament teams.";
         }
 
         if (!isExternalTeam) {
@@ -270,7 +272,7 @@ export default function TournamentTeamPlayerForm({ id = null, returnTo = "/next_
                         : ""
                     : formData.player_source === "outside"
                     ? `/api/outside-players${scoped && me.academyId ? `?academy_id=${me.academyId}` : ""}`
-                    : formData.team_id && formData.team_type === "External"
+                    : formData.team_id && isExternalPlayerAllowedTeamType(formData.team_type)
                     ? `/api/external-team-players?${new URLSearchParams({
                         team_id: formData.team_id,
                         status: "1",
@@ -385,6 +387,7 @@ export default function TournamentTeamPlayerForm({ id = null, returnTo = "/next_
         if (name === "tournament_team_id") {
             const registration = tournamentTeams.find((item) => Number(item.id) === Number(value));
             const isExt = registration?.team_type === "External";
+            const allowsExtPlayers = isExternalPlayerAllowedTeamType(registration?.team_type);
             setFormData((prev) => ({
                 ...prev,
                 tournament_team_id: value,
@@ -393,7 +396,7 @@ export default function TournamentTeamPlayerForm({ id = null, returnTo = "/next_
                 user_id: "",
                 outside_player_id: "",
                 external_team_player_id: "",
-                player_source: isExt ? prev.player_source : prev.player_source === "external" ? "user" : prev.player_source,
+                player_source: allowsExtPlayers ? prev.player_source : prev.player_source === "external" ? "user" : prev.player_source,
                 player_fee: isExt ? 0 : prev.player_fee,
                 paid_amount: isExt ? 0 : prev.paid_amount,
             }));
@@ -559,6 +562,7 @@ export default function TournamentTeamPlayerForm({ id = null, returnTo = "/next_
         (tournament) => Number(tournament.id) === Number(formData.tournament_id)
     );
     const isExternalTeam = selectedRegistration?.team_type === "External" || formData.team_type === "External";
+    const allowsExternalTeamPlayers = isExternalPlayerAllowedTeamType(selectedRegistration?.team_type || formData.team_type);
 
     return (
         <>
@@ -630,7 +634,7 @@ export default function TournamentTeamPlayerForm({ id = null, returnTo = "/next_
                             >
                                 <option value="user">Registered user</option>
                                 <option value="outside">Outside player</option>
-                                <option value="external" disabled={!isExternalTeam}>External Team Player</option>
+                                <option value="external" disabled={!allowsExternalTeamPlayers}>External Team Player</option>
                             </select>
                         </div>
 
@@ -769,7 +773,7 @@ export default function TournamentTeamPlayerForm({ id = null, returnTo = "/next_
                                     type="button"
                                     className="btn btn-outline-primary btn-sm mt-2"
                                     onClick={() => setShowPlayerModal(true)}
-                                    disabled={!formData.tournament_team_id || (formData.player_source === "external" && !isExternalTeam)}
+                                    disabled={!formData.tournament_team_id || (formData.player_source === "external" && !allowsExternalTeamPlayers)}
                                 >
                                     {isOutsidePlayer ? "Add Outside Player" : "Add External Team Player"}
                                 </button>

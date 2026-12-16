@@ -7,6 +7,7 @@ import { FormError, RequiredLabel } from "@/app/components/form";
 import OutsidePlayerForm from "../outside-players/OutsidePlayerForm";
 import ExternalTeamPlayerForm from "../external-team-players/ExternalTeamPlayerForm";
 import useCurrentUser from "../teams/useCurrentUser";
+import { isExternalPlayerAllowedTeamType } from "@/app/components/lib/team-types";
 
 const PLAYER_SOURCES = [
     { value: "user_id", label: "Registered user" },
@@ -151,6 +152,7 @@ export default function MatchPlayerForm({ id = null, returnTo = "/next_panel/mat
         ? selectedMatch.team_b_type
         : "";
     const isExternalTeam = selectedTeamType === "External";
+    const allowsExternalTeamPlayers = isExternalPlayerAllowedTeamType(selectedTeamType);
 
     const source = PLAYER_SOURCES.find((s) => s.value === formData.player_source) || {
         label: "Tournament team player (existing record)",
@@ -411,7 +413,7 @@ export default function MatchPlayerForm({ id = null, returnTo = "/next_panel/mat
                     next.player_fee = 0;
                     next.paid_amount = 0;
                 } else {
-                    if (formData.player_source === "external_team_player_id") {
+                    if (!isExternalPlayerAllowedTeamType(teamType) && formData.player_source === "external_team_player_id") {
                         next.player_source = "user_id";
                     }
                     if (value && currentMatch) {
@@ -695,7 +697,7 @@ export default function MatchPlayerForm({ id = null, returnTo = "/next_panel/mat
                                         <option
                                             key={s.value}
                                             value={s.value}
-                                            disabled={s.value === "external_team_player_id" && !isExternalTeam}
+                                            disabled={s.value === "external_team_player_id" && !allowsExternalTeamPlayers}
                                         >
                                             {s.label}
                                         </option>

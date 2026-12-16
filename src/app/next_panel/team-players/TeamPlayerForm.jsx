@@ -7,6 +7,7 @@ import { FormError, RequiredLabel } from "@/app/components/form";
 import OutsidePlayerForm from "../outside-players/OutsidePlayerForm";
 import ExternalTeamPlayerForm from "../external-team-players/ExternalTeamPlayerForm";
 import useCurrentUser, { ROLES } from "../teams/useCurrentUser";
+import { isExternalPlayerAllowedTeamType } from "@/app/components/lib/team-types";
 import useTeamOptions from "./useTeamOptions";
 import usePlayerOptions from "./usePlayerOptions";
 
@@ -174,7 +175,9 @@ export default function TeamPlayerForm({ id = null, returnTo = "/next_panel/team
                 team_id: value,
                 source: selectedTeam?.team_type === "External"
                     ? "external"
-                    : prev.source === "external" ? "user" : prev.source,
+                    : !isExternalPlayerAllowedTeamType(selectedTeam?.team_type) && prev.source === "external"
+                    ? "user"
+                    : prev.source,
                 user_id: "",
                 outside_player_id: "",
                 external_team_player_id: "",
@@ -223,7 +226,7 @@ export default function TeamPlayerForm({ id = null, returnTo = "/next_panel/team
     const isUserSource = formData.source === "user";
     const isExternalSource = formData.source === "external";
     const selectedTeam = teamChoices.find((team) => Number(team.id) === teamId);
-    const isExternalTeam = selectedTeam?.team_type === "External";
+    const isExternalTeam = isExternalPlayerAllowedTeamType(selectedTeam?.team_type);
     const selectedPlayerId = Number(isUserSource ? formData.user_id : formData.outside_player_id);
     const search = playerSearch.trim().toLowerCase();
 

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import pool from "@/app/components/lib/db";
 import { getAuthenticatedUser, verifyRecordAccess } from "@/app/components/lib/tenant-isolation";
 import { notifyFeeStatusPayment, notifyMatchPlayerSelection } from "@/app/components/lib/email";
+import { isExternalPlayerAllowedTeamType } from "@/app/components/lib/team-types.js";
 
 
 const VALID_ROLES = ["playing_11", "substitute", "captain", "vice_captain", "wicket_keeper"];
@@ -571,10 +572,11 @@ export async function POST(request) {
         }
 
         const isExternalTeam = matchTeam.team?.team_type === "External";
-        if (player.external_team_player_id !== null && !isExternalTeam) {
+        const allowsExternalTeamPlayers = isExternalPlayerAllowedTeamType(matchTeam.team?.team_type);
+        if (player.external_team_player_id !== null && !allowsExternalTeamPlayers) {
             await connection.rollback();
             return NextResponse.json(
-                { success: false, message: "External team players can only be assigned to an external team." },
+                { success: false, message: "External team players can only be assigned to non-Academy teams." },
                 { status: 400 }
             );
         }

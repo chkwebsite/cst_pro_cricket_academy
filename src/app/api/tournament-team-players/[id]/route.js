@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import pool from "@/app/components/lib/db";
 import { getAuthenticatedUser } from "@/app/components/lib/tenant-isolation.js";
+import { isExternalPlayerAllowedTeamType } from "@/app/components/lib/team-types.js";
 
 const validRoles = [
     "Player",
@@ -389,6 +390,7 @@ export async function PUT(request, { params }) {
 
         const registration = registrationRows[0];
         const isExternalTeam = registration.team_type === "External";
+        const allowsExternalTeamPlayers = isExternalPlayerAllowedTeamType(registration.team_type);
         const playerFee = isExternalTeam ? 0 : requestedPlayerFee;
         const paymentStatusForPlayer = isExternalTeam ? "Pending" : paymentStatus;
 
@@ -431,11 +433,11 @@ export async function PUT(request, { params }) {
             );
         }
 
-        if (externalTeamPlayerId !== null && !isExternalTeam) {
+        if (externalTeamPlayerId !== null && !allowsExternalTeamPlayers) {
             await connection.rollback();
             transactionStarted = false;
             return NextResponse.json(
-                { success: false, message: "External team players can only be enrolled in an external team." },
+                { success: false, message: "External team players can only be enrolled in non-Academy teams." },
                 { status: 400 }
             );
         }

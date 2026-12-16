@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import pool from "@/app/components/lib/db";
 import { getAuthenticatedUser } from "@/app/components/lib/tenant-isolation.js";
 import { notifyFeeStatusPayment, notifyTournamentNotification } from "@/app/components/lib/email";
+import { isExternalPlayerAllowedTeamType } from "@/app/components/lib/team-types.js";
 
 
 const validRoles = [
@@ -554,11 +555,11 @@ export async function POST(request) {
             );
         }
 
-        if (hasExternalTeamPlayer && registration.team_type !== "External") {
+        if (hasExternalTeamPlayer && !isExternalPlayerAllowedTeamType(registration.team_type)) {
             await connection.rollback();
             transactionStarted = false;
             return NextResponse.json(
-                { success: false, message: "External team players can only be enrolled in an external team." },
+                { success: false, message: "External team players can only be enrolled in non-Academy teams." },
                 { status: 400 }
             );
         }

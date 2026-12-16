@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import pool from "@/app/components/lib/db";
 import { getAuthenticatedUser, verifyRecordAccess } from "@/app/components/lib/tenant-isolation";
+import { isExternalPlayerAllowedTeamType } from "@/app/components/lib/team-types.js";
 
 
 const isPositiveInt = (value) => {
@@ -572,10 +573,10 @@ export async function PUT(request, context) {
                 "SELECT team_type FROM cst_teams WHERE id = ? LIMIT 1",
                 [teamId]
             );
-            if (teamRows[0]?.team_type !== "External") {
+            if (!isExternalPlayerAllowedTeamType(teamRows[0]?.team_type)) {
                 await connection.rollback();
                 return NextResponse.json(
-                    { success: false, message: "External team players can only be assigned to an external team." },
+                    { success: false, message: "External team players can only be assigned to non-Academy teams." },
                     { status: 400 }
                 );
             }

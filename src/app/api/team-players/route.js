@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import pool from "@/app/components/lib/db";
 import { getAuthenticatedUser } from "@/app/components/lib/tenant-isolation.js";
+import { isExternalPlayerAllowedTeamType } from "@/app/components/lib/team-types.js";
 
 // Helper to check team access
 function isTeamAuthorized(team, authUser) {
@@ -361,9 +362,9 @@ export async function POST(request) {
         }
 
         if (hasExternalTeamPlayer) {
-            if (teamRows[0].team_type !== "External") {
+            if (!isExternalPlayerAllowedTeamType(teamRows[0].team_type)) {
                 return NextResponse.json(
-                    { success: false, message: "External team players can only be assigned to an External team." },
+                    { success: false, message: "External team players can only be assigned to non-Academy teams." },
                     { status: 400 }
                 );
             }
