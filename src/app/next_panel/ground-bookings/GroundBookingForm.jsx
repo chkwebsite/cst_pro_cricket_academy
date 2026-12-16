@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { CalendarCheck, UserCheck, Search, X, Check, AlertCircle } from "lucide-react";
 import { useUser } from "../components/UserContext";
 import { FormError, RequiredLabel } from "@/app/components/form";
@@ -1085,11 +1086,11 @@ export default function GroundBookingForm({
                 </form>
 
                 {/* Umpire Selection Modal */}
-                {showUmpireModal && (
+                {showUmpireModal && typeof document !== "undefined" && createPortal(
                     <div
                         className="modal show d-block"
                         tabIndex="-1"
-                        style={{ backgroundColor: "rgba(0,0,0,0.5)" }}
+                        style={{ backgroundColor: "rgba(0,0,0,0.5)", zIndex: 1065 }}
                     >
                         <div className="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
                             <div className="modal-content rounded-4 border-0 shadow">
@@ -1238,7 +1239,8 @@ export default function GroundBookingForm({
                                 </div>
                             </div>
                         </div>
-                    </div>
+                    </div>,
+                    document.body
                 )}
             </div>
         </div>

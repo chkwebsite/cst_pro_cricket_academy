@@ -752,12 +752,12 @@ textarea.form-control { resize: vertical; min-height: 84px; }
 .modal-title { font-weight: 700; letter-spacing: -0.015em; color: var(--navy); min-width: 0; }
 .modal-body { min-width: 0; overflow-x: auto; padding: 1.35rem; }
 .modal-footer { border-top: 1px solid var(--panel-border); padding: 0.9rem 1.35rem; background: var(--panel-subtle); gap: 0.5rem; }
-.modal-backdrop { --bs-backdrop-bg: #041419; --bs-backdrop-opacity: 0.55; backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
-.modal.d-block, .modal.show.d-block { backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); overflow-y: auto; }
-.external-team-player-dialog { width: calc(100% - 24px); max-width: min(1140px, calc(100vw - 24px)); }
-.ground-booking-modal-dialog { width: calc(100% - 24px); max-width: min(1140px, calc(100vw - 24px)); }
+.modal-backdrop { --bs-backdrop-bg: #041419; --bs-backdrop-opacity: 0.55; backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); z-index: 1050; }
+.modal.d-block, .modal.show.d-block { position: fixed; inset: 0; z-index: 1055; backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); overflow-y: auto; padding: 12px; }
+.external-team-player-dialog { width: calc(100% - 24px); max-width: min(1140px, calc(100vw - 24px)); margin: 12px auto; }
+.ground-booking-modal-dialog { width: 100%; max-width: min(1040px, calc(100vw - 32px)); margin: auto; }
 .modal-content.external-team-player-modal,
-.modal-content.ground-booking-modal { display: flex; flex-direction: column; max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); }
+.modal-content.ground-booking-modal { display: flex; flex-direction: column; width: 100%; max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); }
 .modal-body.external-team-player-modal-body,
 .modal-body.ground-booking-modal-body { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; overflow: hidden; padding: 0; }
 .external-team-player-form { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; overflow: hidden; }

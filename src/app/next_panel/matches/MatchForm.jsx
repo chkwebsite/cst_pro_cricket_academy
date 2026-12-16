@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import useCurrentUser, { ROLES } from "../teams/useCurrentUser";
 import useOrgOptions from "../teams/useOrgOptions";
 import useTeamOptions from "../team-players/useTeamOptions";
@@ -955,9 +956,10 @@ export default function MatchForm({ id = null, returnTo = "/next_panel/matches",
                 </form>
             </div>
 
-            {showBookingModal && (
+            {showBookingModal && typeof document !== "undefined" && createPortal(
                 <>
-                    <div className="modal d-block" role="dialog" aria-modal="true" aria-labelledby="match-booking-title">
+                    <div className="modal-backdrop show" onClick={() => setShowBookingModal(false)} />
+                    <div className="modal show d-block" role="dialog" aria-modal="true" aria-labelledby="match-booking-title">
                         <div className="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-xl ground-booking-modal-dialog">
                             <div className="modal-content ground-booking-modal">
                                 <div className="modal-header">
@@ -992,8 +994,8 @@ export default function MatchForm({ id = null, returnTo = "/next_panel/matches",
                             </div>
                         </div>
                     </div>
-                    <div className="modal-backdrop show" onClick={() => setShowBookingModal(false)} />
-                </>
+                </>,
+                document.body
             )}
         </div>
     );

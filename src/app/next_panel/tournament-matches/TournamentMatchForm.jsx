@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Suspense, useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { FormError, RequiredLabel } from "@/app/components/form";
 import useCurrentUser, { ROLES } from "../teams/useCurrentUser";
 import useTeamOptions from "../team-players/useTeamOptions";
@@ -945,9 +946,10 @@ export default function TournamentMatchForm({ id = null, returnTo = "/next_panel
                 </form>
             </div>
 
-            {showBookingModal && (
+            {showBookingModal && typeof document !== "undefined" && createPortal(
                 <>
-                    <div className="modal d-block" role="dialog" aria-modal="true" aria-labelledby="tournament-match-booking-title">
+                    <div className="modal-backdrop show" onClick={() => setShowBookingModal(false)} />
+                    <div className="modal show d-block" role="dialog" aria-modal="true" aria-labelledby="tournament-match-booking-title">
                         <div className="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-xl ground-booking-modal-dialog">
                             <div className="modal-content ground-booking-modal">
                                 <div className="modal-header">
@@ -983,8 +985,8 @@ export default function TournamentMatchForm({ id = null, returnTo = "/next_panel
                             </div>
                         </div>
                     </div>
-                    <div className="modal-backdrop show" onClick={() => setShowBookingModal(false)} />
-                </>
+                </>,
+                document.body
             )}
         </div>
     );
