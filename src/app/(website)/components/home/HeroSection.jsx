@@ -5,8 +5,8 @@ import { useTrialModal } from "../trial/TrialModalContext";
 import AppDownloadButtons from "../app-download/AppDownloadButtons";
 
 export default function HeroSection({
-  badge = "ADMISSIONS OPEN 2026-27",
-  description = "Professional cricket coaching, world-class facilities, and expert guidance to transform your cricketing potential into performance.",
+  badge = "CRICKET ACADEMY SOFTWARE INDIA • ADMISSIONS OPEN 2026-27",
+  description = "All-in-one Cricket Academy Management Software & Sports Academy Management System in India — combining Sports Club Management Software, automated Sports Fee Management Software, expert coaching, turf grounds, and live match scoring.",
   primaryBtn = {
     text: "Book Free Trial",
     href: "/book-free-trial",

@@ -1,29 +1,32 @@
+import { mergeSeoKeywords } from "../../(website)/components/lib/seo";
+
 export const metadata = {
-  title: "Register Your Cricket Academy (1-Month Free Trial)",
+  title:
+    "Register Your Academy (Free Trial) | Cricket Academy Software India",
   description:
-    "Create your cricket academy account on CST Sports Cloud MIS. Start a 1-month free trial to manage players, admissions, fees, coaches, ground slots, matches, and tournaments.",
-  keywords: [
+    "Register your cricket academy on CST Sports — India's cloud Cricket Academy Management Software, Sports Academy Management System, Sports Club Management Software & Sports Fee Management Software.",
+  keywords: mergeSeoKeywords([
     "Register Cricket Academy",
     "Cricket Academy Free Trial Registration",
     "Create Cricket Academy MIS",
     "Cricket Academy Software Sign Up",
-    "Player and Fee Management Setup",
     "CST Cricket Academy MIS",
-  ],
+  ]),
   alternates: {
     canonical: "/register",
   },
   openGraph: {
-    title: "Register Your Cricket Academy (Free Trial) | CST Cricket Academy MIS",
+    title:
+      "Register Your Cricket Academy (Free Trial) | Cricket Academy Software India",
     description:
-      "Register your cricket academy in 2 minutes and launch your cloud MIS for player, fee, ground, match, and tournament management.",
+      "Start a 1-month free trial of CST Cricket Academy Management Software, Sports Academy Management System & Sports Fee Management Software.",
     url: `${process.env.NEXT_PUBLIC_SITE_URL || "https://cstsports.in"}/register`,
   },
   twitter: {
     card: "summary_large_image",
-    title: "Register Your Cricket Academy | CST Cricket Academy MIS",
+    title: "Register Your Cricket Academy | Cricket Academy Software India",
     description:
-      "Launch your cricket academy cloud MIS with a 1-month free trial.",
+      "Launch CST Cricket Academy Management Software, Sports Club & Sports Fee Management Software with a free trial.",
   },
 };
 

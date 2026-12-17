@@ -1,25 +1,25 @@
 import { createWebsiteMetadata } from "../components/lib/seo";
 
 export const metadata = createWebsiteMetadata({
-  title: "Academy SaaS Plans, Pricing & Free Registration",
+  title: "Cricket Academy Management Software Pricing & Free Trial India",
   description:
-    "Register your cricket academy with a 1-month free trial or choose flexible Monthly, Quarterly, Half-Yearly, and Yearly SaaS plans for player, fee, ground, match, and tournament management.",
+    "Compare plans for CST Cricket Academy Software India — a complete Sports Academy Management System, Sports Club Management Software, and Sports Fee Management Software starting with a 1-month free trial.",
   path: "/price",
   keywords: [
     "Cricket Academy Software Pricing",
     "Cricket Academy Registration Free Trial",
     "Cricket Academy MIS Subscription Plans",
     "Sports Academy SaaS Pricing",
-    "Academy Fee Management Software Cost",
     "Multi Branch Cricket Academy Plan",
-    "Cricket Academy Management System Free Trial",
   ],
-  ogTitle: "Academy SaaS Plans, Pricing & Free Registration | CST Cricket Academy MIS",
+  ogTitle:
+    "Cricket Academy Management Software Pricing & Plans | Sports Academy Management System India",
   ogDescription:
-    "Start your cricket academy with a 1-month free trial (₹0) or compare SaaS plans for complete player, fee, ground, coach, match, and tournament management.",
-  twitterTitle: "Academy SaaS Plans & Free Trial Registration | CST Cricket Academy MIS",
+    "Start with a 1-month free trial (₹0) or pick Monthly, Quarterly, Half-Yearly & Yearly plans for Cricket Academy Software India, Sports Club Management Software & Sports Fee Management Software.",
+  twitterTitle:
+    "Cricket Academy Management Software Plans & Free Trial | CST Sports India",
   twitterDescription:
-    "Start with a 1-month free trial and run your entire cricket academy MIS in minutes.",
+    "Launch your Sports Academy Management System & Sports Fee Management Software with a 1-month free trial.",
 });
 
 export default function PriceLayout({ children }) {

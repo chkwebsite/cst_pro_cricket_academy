@@ -1,9 +1,9 @@
 import { createWebsiteMetadata } from "../components/lib/seo";
 
 export const metadata = createWebsiteMetadata({
-  title: "Book a Free Cricket Trial & Student Admission Enquiry",
+  title: "Book Free Trial & Admission Enquiry | Cricket Academy Software India",
   description:
-    "Book a free cricket academy trial session online. Powered by CST Cricket Academy MIS student enquiry, follow-up, and digital player admission management.",
+    "Schedule a free cricket trial session online. Automated enquiry lead tracking and digital onboarding powered by CST Cricket Academy Management Software & Sports Academy Management System India.",
   path: "/book-free-trial",
   keywords: [
     "Book Free Cricket Trial",
@@ -13,12 +13,14 @@ export const metadata = createWebsiteMetadata({
     "Digital Player Onboarding",
     "Join Cricket Academy",
   ],
-  ogTitle: "Book a Free Cricket Trial & Admission Enquiry | CST Cricket Academy MIS",
+  ogTitle:
+    "Book Free Cricket Trial & Admissions | Cricket Academy Management Software India",
   ogDescription:
-    "Register for a free cricket coaching trial session and digital admission assessment through CST Sports MIS.",
-  twitterTitle: "Book a Free Cricket Trial | CST Cricket Academy MIS",
+    "Book your coaching trial session powered by CST Sports Academy Management System & Sports Club Management Software.",
+  twitterTitle:
+    "Book Free Trial | CST Cricket Academy Software India",
   twitterDescription:
-    "Register for a free cricket trial session and digital admission assessment.",
+    "Digital cricket trial booking & onboarding inside CST Cricket Academy Management Software.",
 });
 
 export default function BookFreeTrialLayout({ children }) {

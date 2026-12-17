@@ -4,20 +4,20 @@ import { useState } from "react";
 
 const DEFAULT_FAQS = [
   {
-    q: "Who can join the academy?",
-    a: "Players of all ages and levels, from beginners to state-level aspirants, with batches arranged by skill.",
+    q: "What makes CST Sports the best Cricket Academy Software India offers?",
+    a: "CST Sports unifies Cricket Academy Management Software, Sports Academy Management System, Sports Club Management Software, and automated Sports Fee Management Software in one multi-branch cloud & Android platform built specifically for Indian academies.",
   },
   {
-    q: "Is there a free trial session?",
-    a: "Yes. Book a free trial and attend a session at any branch to meet the coaches and get a quick assessment.",
+    q: "Who can join the academy or register an academy on the platform?",
+    a: "Players of all ages and skill levels can join batches, while cricket academies and sports clubs across India can start a 1-month free trial to manage admissions, coaches, fees, grounds, and matches.",
   },
   {
-    q: "How many players are there in a batch?",
-    a: "Batch sizes are kept small so every player gets coach attention. Ask us for current batch availability.",
+    q: "Is there a free trial session for players and academy admins?",
+    a: "Yes. Players can book a free coaching trial at any branch, and academy owners can launch a 1-month free trial of our Sports Academy Management System with full access.",
   },
   {
-    q: "How can I see fees and batch timings?",
-    a: "Fees are listed on each program card. Call or WhatsApp us and we will share batch timings for your branch.",
+    q: "How does Sports Fee Management Software track monthly and program fees?",
+    a: "Our 12-month Sports Fee Management Software matrix tracks Paid, Partial, Due, and Overdue fees per player, generates instant digital receipts, and gives branch admins & accountants full visibility.",
   },
 ];
 

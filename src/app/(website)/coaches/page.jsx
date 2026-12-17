@@ -6,9 +6,9 @@ import CtaSection from "../components/home/CtaSection";
 import { createWebsiteMetadata } from "../components/lib/seo";
 
 export const metadata = createWebsiteMetadata({
-  title: "Coach Management & Certified Cricket Mentors",
+  title: "Coach Management | Sports Club & Cricket Academy Management Software",
   description:
-    "Manage cricket coaches, batch allocations, staff attendance, and payroll in CST Sports MIS, and explore BCCI & ICC certified batting, bowling, and fielding coaches.",
+    "Streamline coach rosters, batch allocations, attendance, and staff payroll with CST Sports Academy Management System & Cricket Academy Software India.",
   path: "/coaches",
   keywords: [
     "Cricket Coach Management Software",
@@ -18,12 +18,13 @@ export const metadata = createWebsiteMetadata({
     "Cricket Coaching Panel",
     "Cricket Academy Staff Payroll",
   ],
-  ogTitle: "Coach Management & Certified Cricket Mentors | CST Cricket Academy MIS",
+  ogTitle:
+    "Coach Management & Mentors | Cricket Academy Management Software India",
   ogDescription:
-    "Explore certified cricket coaches and learn how CST Sports MIS streamlines coach assignments, attendance, and player training.",
-  twitterTitle: "Coach Management & Certified Mentors | CST Cricket Academy MIS",
+    "Explore BCCI-certified mentors and manage academy staff inside CST Sports Club Management Software & Sports Academy Management System.",
+  twitterTitle: "Coach Management | CST Cricket Academy Software India",
   twitterDescription:
-    "Coach rosters, batch assignments, and certified cricket mentors on CST Cricket Academy MIS.",
+    "Coach rosters, batch assignments & attendance inside CST Cricket Academy Management Software.",
 });
 
 export default function CoachesPage() {

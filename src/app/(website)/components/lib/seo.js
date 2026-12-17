@@ -2,7 +2,30 @@ export const SITE_URL = (
   process.env.NEXT_PUBLIC_SITE_URL || "https://cstsports.in"
 ).replace(/\/+$/, "");
 
-export const SITE_NAME = "CST Cricket Academy MIS";
+export const SITE_NAME = "CST Cricket Academy Management Software (MIS)";
+
+export const PRIMARY_SEO_KEYWORDS = [
+  "Cricket Academy Management Software",
+  "Sports Academy Management System",
+  "Cricket Academy Software India",
+  "Sports Club Management Software",
+  "Sports Fee Management Software",
+];
+
+export function mergeSeoKeywords(keywords = []) {
+  const seen = new Set();
+  const merged = [];
+  for (const item of [...PRIMARY_SEO_KEYWORDS, ...(Array.isArray(keywords) ? keywords : [])]) {
+    const clean = typeof item === "string" ? item.trim() : "";
+    if (!clean) continue;
+    const key = clean.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      merged.push(clean);
+    }
+  }
+  return merged;
+}
 
 export const DEFAULT_OG_IMAGE_PATH = "/images/website/cst-og-banner.png";
 
@@ -11,7 +34,7 @@ export const DEFAULT_OG_IMAGE = {
   width: 1200,
   height: 630,
   type: "image/png",
-  alt: "CST Cricket Academy Management System (MIS)",
+  alt: "CST Cricket Academy Management Software & Sports Academy Management System India",
 };
 
 export function normalizeWebsitePath(path = "/") {
@@ -99,8 +122,9 @@ export function createWebsiteMetadata({
     },
   };
 
-  if (keywords && keywords.length > 0) {
-    meta.keywords = keywords;
+  const mergedKeywords = mergeSeoKeywords(keywords);
+  if (mergedKeywords.length > 0) {
+    meta.keywords = mergedKeywords;
   }
 
   if (canonical !== false) {

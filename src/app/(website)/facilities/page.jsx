@@ -20,9 +20,9 @@ import {
 import { createWebsiteMetadata } from "../components/lib/seo";
 
 export const metadata = createWebsiteMetadata({
-    title: "Cricket Facilities, Turf Pitches & Ground Infrastructure Management",
+    title: "Facilities & Turf Infrastructure | Sports Club Management Software",
     description:
-        "Manage and showcase cricket academy facilities — natural turf wickets, bowling machines, 800-lux floodlit grounds, video analysis labs, indoor nets, and athlete fitness zones in CST Sports MIS.",
+        "Manage turf wickets, bowling machines, floodlit grounds, and indoor nets with CST Sports Academy Management System, Cricket Academy Management Software, and Sports Club Management Software India.",
     path: "/facilities",
     keywords: [
         "Cricket Ground and Facility Management",
@@ -33,12 +33,14 @@ export const metadata = createWebsiteMetadata({
         "Indoor Cricket Nets Software",
         "Cricket Academy Infrastructure",
     ],
-    ogTitle: "Cricket Facilities & Ground Infrastructure Management | CST Cricket Academy MIS",
+    ogTitle:
+        "Facilities & Turf Infrastructure | Cricket Academy Management Software India",
     ogDescription:
-        "Natural turf wickets, bowling machines, floodlit grounds, and digital facility scheduling managed through CST Cricket Academy MIS.",
-    twitterTitle: "Cricket Facilities & Infrastructure Management | CST Cricket Academy MIS",
+        "Curated turf wickets, bowling machines & floodlit facilities scheduled smoothly in CST Sports Club Management Software.",
+    twitterTitle:
+        "Cricket Facilities & Infrastructure | Sports Academy Management System",
     twitterDescription:
-        "Turf wickets, bowling machines, floodlit grounds, and facility scheduling in CST Sports MIS.",
+        "Turf wickets, bowling machines & facility scheduling inside CST Cricket Academy Software India.",
 });
 
 const FACILITIES_DATA = [

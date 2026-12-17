@@ -39,7 +39,7 @@ export async function generateMetadata({ params }) {
     : `Buy ${productName} online at CST Cricket Academy MIS Pro Shop. Authentic quality cricket equipment.`;
 
   return createWebsiteMetadata({
-    title: `${productName} — Pro Shop`,
+    title: `${productName} — Pro Shop | Cricket Academy Software India`,
     description: desc,
     path: `/shop/${slug}`,
     image: product.primary_image || null,
@@ -49,9 +49,8 @@ export async function generateMetadata({ params }) {
       categoryName,
       "Buy Cricket Gear Online",
       "Cricket Equipment",
-      "CST Cricket Academy MIS Shop",
     ],
-    ogTitle: `${productName} | CST Cricket Academy MIS Pro Shop`,
+    ogTitle: `${productName} | CST Sports Club & Academy Pro Shop`,
   });
 }
 

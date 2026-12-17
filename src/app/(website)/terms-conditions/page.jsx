@@ -4,9 +4,9 @@ import { FileCheck, AlertTriangle, Shield, CheckCircle, Scale, Clock } from "luc
 import { createWebsiteMetadata } from "../components/lib/seo";
 
 export const metadata = createWebsiteMetadata({
-    title: "Terms & Conditions",
+    title: "Terms & Conditions | Sports Academy Management System India",
     description:
-        "Official terms and conditions governing cricket academy SaaS subscriptions, MIS portal usage, ground slot bookings, coaching programs, and pro shop orders on CST Sports.",
+        "Official terms governing CST Cricket Academy Software India, Sports Club Management Software, Sports Fee Management Software, SaaS subscriptions, ground bookings & orders.",
     path: "/terms-conditions",
     keywords: [
         "Terms and Conditions",
@@ -15,9 +15,9 @@ export const metadata = createWebsiteMetadata({
         "Ground Booking Agreement",
         "CST Sports Legal Terms",
     ],
-    ogTitle: "Terms & Conditions | CST Cricket Academy MIS",
+    ogTitle: "Terms & Conditions | CST Cricket Academy Management Software",
     ogDescription:
-        "Official terms and conditions governing CST Cricket Academy MIS and platform services.",
+        "Official terms & conditions for CST Sports Academy Management System & Cricket Academy Management Software India.",
 });
 
 export default function TermsConditionsPage() {

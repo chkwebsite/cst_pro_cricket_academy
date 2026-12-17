@@ -3,9 +3,9 @@ import RulesListSection from "../components/rules/RulesListSection";
 import { createWebsiteMetadata } from "../components/lib/seo";
 
 export const metadata = createWebsiteMetadata({
-  title: "Academy Rules, Attendance & Ground Governance Guidelines",
+  title: "Academy Rules & Fee Discipline | Sports Academy Management System",
   description:
-    "Official cricket academy rules, player and parent code of conduct, attendance discipline, fee compliance, and ground safety policies for academies on CST Sports MIS.",
+    "Official rules, attendance policy, Sports Fee Management Software guidelines & ground discipline across clubs powered by CST Cricket Academy Management Software India.",
   path: "/rules",
   keywords: [
     "Cricket Academy Rules",
@@ -15,12 +15,14 @@ export const metadata = createWebsiteMetadata({
     "Player Discipline Guidelines",
     "Academy Safety Standards",
   ],
-  ogTitle: "Academy Rules, Attendance & Ground Governance | CST Cricket Academy MIS",
+  ogTitle:
+    "Academy Rules & Governance | Cricket Academy Management Software India",
   ogDescription:
-    "Review official cricket academy rules, attendance discipline, code of conduct, and ground safety guidelines.",
-  twitterTitle: "Academy Rules & Code of Conduct | CST Cricket Academy MIS",
+    "Review official academy rules, attendance discipline & ground governance inside CST Sports Academy Management System.",
+  twitterTitle:
+    "Academy Rules & Discipline | CST Sports Club Management Software",
   twitterDescription:
-    "Official academy discipline, attendance, uniform, and ground safety policies.",
+    "Official academy attendance, Sports Fee Management Software & ground usage rules.",
 });
 
 export default function RulesPage() {

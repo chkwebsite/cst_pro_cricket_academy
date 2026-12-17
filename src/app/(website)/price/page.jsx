@@ -379,17 +379,17 @@ export default function PricePage() {
         <div className={styles.heroHeader}>
           <div className={styles.pillBadge}>
             <Sparkles className={styles.pillIcon} />
-            <span>Full-featured sports academy cloud solution</span>
+            <span>Cricket Academy Software India • Sports Academy Management System</span>
           </div>
 
           <h1 className={styles.mainHeading}>
             Simple plans for every <br />
-            <span className={styles.highlightText}>academy scale</span>
+            <span className={styles.highlightText}>academy &amp; sports club</span>
           </h1>
 
           <p className={styles.subHeading}>
-            Player admissions, attendance tracking, monthly fee matrices, ground bookings and match scorecards, all in
-            one place for your cricket academy. No hidden fees.
+            All-in-one Cricket Academy Management Software, Sports Club Management Software, and automated Sports Fee
+            Management Software — player admissions, attendance, 12-month fee matrices, ground slots &amp; live scorecards.
           </p>
         </div>
 

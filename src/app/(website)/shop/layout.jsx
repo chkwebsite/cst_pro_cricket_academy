@@ -1,9 +1,9 @@
 import { createWebsiteMetadata } from "../components/lib/seo";
 
 export const metadata = createWebsiteMetadata({
-  title: "Pro Cricket Shop — Equipment, Kits & Academy Storefront",
+  title: "Pro Cricket Store & Inventory | Sports Club Management Software India",
   description:
-    "Shop cricket bats, leather balls, batting pads, helmets, and academy kits online. Integrated with CST Cricket Academy MIS product, stock, and order management.",
+    "Shop cricket bats, protective kits, and gear — plus manage academy store stock and orders inside CST Cricket Academy Management Software & Sports Academy Management System India.",
   path: "/shop",
   keywords: [
     "Cricket Shop Online",
@@ -12,14 +12,15 @@ export const metadata = createWebsiteMetadata({
     "English Willow Cricket Bats",
     "Cricket Equipment and Kits",
     "Academy Store Inventory Management",
-    "CST Cricket Academy Store",
   ],
-  ogTitle: "Pro Cricket Shop — Equipment & Kits | CST Cricket Academy MIS",
+  ogTitle:
+    "Pro Cricket Store | CST Cricket Academy Management Software & Club Store",
   ogDescription:
-    "Browse professional cricket bats, gear, kits, and accessories managed via CST Cricket Academy MIS.",
-  twitterTitle: "Pro Cricket Shop — Equipment & Kits | CST Cricket Academy MIS",
+    "Order authentic cricket gear and manage club merchandise inventory through CST Sports Club Management Software India.",
+  twitterTitle:
+    "Pro Cricket Shop | CST Cricket Academy Software India",
   twitterDescription:
-    "Professional cricket equipment, team kits, and accessories online.",
+    "Cricket equipment store integrated with CST Sports Academy Management System.",
 });
 
 export default function ShopLayout({ children }) {

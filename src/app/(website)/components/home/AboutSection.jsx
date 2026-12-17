@@ -1,14 +1,14 @@
 import Link from "next/link";
 
 export default function AboutSection({
-  tag = "About CST Sports Platform",
-  description = "CST Sports is India's premier cloud-based Sports Academy Management SaaS Platform. We empower cricket academies, training centres, and sports clubs with modern cloud intelligence — automating player admissions, 12-month fee collection matrices, multi-branch tenant isolation, batch attendance, ground slot bookings, and live tournament scorecards from a single unified dashboard.",
+  tag = "Cricket Academy Software India & Cloud MIS",
+  description = "CST Sports is a unified Cricket Academy Management Software and Sports Academy Management System built as top-tier Cricket Academy Software India academies rely on. Engineered as both Sports Club Management Software and automated Sports Fee Management Software, it handles player admissions, 12-month fee matrices, multi-branch isolation, batch attendance, ground slots, and tournament scorecards from one dashboard.",
   bulletPoints = [
-    "Multi-Tenant Academy & Branch Data Isolation",
-    "Automated 12-Month Fee Collection Matrix & Digital Receipts",
-    "Real-Time Attendance, Batch Rosters & Performance Analytics",
-    "Ground Slot Bookings & Live Tournament Scorecard Engine",
-    "Dedicated Portals for Admins, Coaches, Staff, Players & Parents",
+    "Complete Cricket Academy Management Software with Multi-Branch Isolation",
+    "Automated Sports Fee Management Software with 12-Month Matrix & Receipts",
+    "Scalable Sports Club Management Software for Coaches, Batches & Rosters",
+    "End-to-End Sports Academy Management System for Grounds & Live Scorecards",
+    "Built as Dedicated Cricket Academy Software India for Admins, Coaches & Players",
   ],
   buttonText = "Explore Academy Platform",
   buttonLink = "/about",

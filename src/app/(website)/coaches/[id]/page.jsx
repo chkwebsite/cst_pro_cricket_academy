@@ -53,7 +53,7 @@ export async function generateMetadata({ params }) {
     `View ${coachName}'s coaching profile, ${specialization} expertise, branch assignment, and certifications on CST Cricket Academy MIS.`;
 
   return createWebsiteMetadata({
-    title: `${coachName} — Coach Profile`,
+    title: `${coachName} — Coach Profile | Cricket Academy Software India`,
     description: desc,
     path: `/coaches/${id}`,
     type: "profile",
@@ -65,9 +65,8 @@ export async function generateMetadata({ params }) {
       coach.academy_name,
       "Cricket Coach Profile",
       "Cricket Academy Coach Management",
-      "CST Cricket Academy MIS",
     ].filter(Boolean),
-    ogTitle: `${coachName} — Coach Profile | CST Cricket Academy MIS`,
+    ogTitle: `${coachName} — Coach Profile | CST Cricket Academy Management Software`,
   });
 }
 

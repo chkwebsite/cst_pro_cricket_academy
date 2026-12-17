@@ -21,56 +21,94 @@ import BackToTop from "./components/layout/BackToTop";
 import MobileBar from "./components/layout/MobileBar";
 import ScrollRevealInit from "./components/layout/ScrollRevealInit";
 import ScrollProgressBar from "./components/layout/ScrollProgressBar";
-import { DEFAULT_OG_IMAGE, DEFAULT_OG_IMAGE_PATH, SITE_NAME, SITE_URL } from "./components/lib/seo";
+import {
+  DEFAULT_OG_IMAGE,
+  DEFAULT_OG_IMAGE_PATH,
+  PRIMARY_SEO_KEYWORDS,
+  SITE_NAME,
+  SITE_URL,
+  mergeSeoKeywords,
+} from "./components/lib/seo";
 
 const siteUrl = SITE_URL;
+
+const websiteSchemaGraph = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      "@id": `${siteUrl}/#organization`,
+      name: "CST Sports",
+      url: siteUrl,
+      logo: `${siteUrl}/images/website/CSTCricketAcademyLogo.png`,
+      description:
+        "CST Sports builds Cricket Academy Software India trusts: a cloud Cricket Academy Management Software, Sports Academy Management System, Sports Club Management Software, and Sports Fee Management Software.",
+      areaServed: "IN",
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": `${siteUrl}/#software`,
+      name: "CST Cricket Academy Management Software (MIS)",
+      applicationCategory: "BusinessApplication",
+      operatingSystem: "Web, Android",
+      url: siteUrl,
+      inLanguage: "en-IN",
+      keywords: PRIMARY_SEO_KEYWORDS.join(", "),
+      description:
+        "All-in-one Cricket Academy Management Software, Sports Academy Management System, Sports Club Management Software, and Sports Fee Management Software in India with player admissions, 12-month fee matrix, ground booking, and live match scorecards.",
+      offers: {
+        "@type": "Offer",
+        price: "0",
+        priceCurrency: "INR",
+        description: "1-Month Free Trial with Paid Monthly, Quarterly, Half-Yearly & Annual SaaS Plans",
+      },
+      publisher: { "@id": `${siteUrl}/#organization` },
+    },
+  ],
+};
 
 export const metadata = {
   metadataBase: new URL(siteUrl),
   applicationName: SITE_NAME,
   title: {
-    default: "CST Cricket Academy Management System (MIS) | All-in-One Cricket Academy Software",
-    template: "%s | CST Cricket Academy MIS",
+    default:
+      "CST Cricket Academy Management Software | Sports Academy Management System India",
+    template: "%s | CST Cricket Academy Management Software",
   },
   description:
-    "Register your cricket academy on CST Sports Cloud MIS. Manage players, admissions, 12-month fees, coaches, batches, ground bookings, live matches, and tournaments in one platform.",
-  keywords: [
-    "Cricket Academy Management System",
+    "CST Sports offers India's cloud Cricket Academy Management Software & Sports Academy Management System. Run multi-branch coaching with Sports Club Management Software & Sports Fee Management Software for admissions, 12-month fee matrices, ground slots, matches & tournaments.",
+  keywords: mergeSeoKeywords([
     "Cricket Academy MIS",
-    "Cricket Academy Software",
-    "Sports Academy Management System",
     "Cricket Academy Registration Online",
     "Player Management System",
     "Cricket Match Management Software",
     "Cricket Tournament Management System",
     "Cricket Ground Booking Management",
-    "Academy Fee Management Software",
     "12 Month Fee Collection Matrix",
-    "Cricket Batch and Attendance Management",
     "Multi Branch Cricket Academy SaaS",
-    "Live Cricket Scorecard Software",
-    "CST Cricket Academy",
     "CST Sports",
-  ],
-  authors: [{ name: "CST Sports Academy Management System" }],
+  ]),
+  authors: [{ name: "CST Sports — Cricket Academy Software India" }],
   creator: "CST Sports",
   publisher: "CST Sports",
-  category: "Sports Academy Management Software",
+  category: "Sports Academy Management System",
   openGraph: {
     type: "website",
     locale: "en_IN",
     url: siteUrl,
     siteName: SITE_NAME,
-    title: "CST Cricket Academy Management System (MIS) | Register & Manage Your Academy",
+    title:
+      "CST Cricket Academy Management Software | Sports Academy Management System India",
     description:
-      "All-in-one cloud MIS for cricket academies: academy registration, player admissions, 12-month fee matrix, ground slot booking, live match scorecards, and tournament management.",
+      "All-in-one Cricket Academy Software India: Sports Academy Management System, Sports Club Management Software, and Sports Fee Management Software for player admissions, 12-month fee matrix, ground booking & live scorecards.",
     images: [DEFAULT_OG_IMAGE],
   },
   twitter: {
     card: "summary_large_image",
-    title: "CST Cricket Academy Management System (MIS) | All-in-One Academy Software",
+    title:
+      "CST Cricket Academy Management Software | Sports Club & Fee Management System",
     description:
-      "Register your cricket academy online and manage players, fees, grounds, coaches, live matches, and tournaments from one cloud MIS portal.",
+      "Leading Cricket Academy Software India for academy registration, Sports Fee Management Software, multi-branch clubs, ground slots & tournaments.",
     images: [DEFAULT_OG_IMAGE_PATH],
   },
   robots: {
@@ -115,6 +153,10 @@ export default async function WebsiteLayout({ children }) {
         />
       </head>
       <body>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteSchemaGraph) }}
+        />
         <GoogleTagManager />
         <ScrollProgressBar />
         <UserProvider initialSession={session}>

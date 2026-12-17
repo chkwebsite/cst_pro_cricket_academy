@@ -6,9 +6,9 @@ import CtaSection from "../components/home/CtaSection";
 import { createWebsiteMetadata } from "../components/lib/seo";
 
 export const metadata = createWebsiteMetadata({
-  title: "Contact Us & Schedule an Academy MIS Live Demo",
+  title: "Contact & Live Demo | Cricket Academy Software India",
   description:
-    "Contact CST Sports to register your cricket academy, schedule a live MIS software demo, or book a coaching trial. Manage players, fees, grounds, matches, and tournaments effortlessly.",
+    "Book a live demo of CST Cricket Academy Management Software India — all-in-one Sports Academy Management System, Sports Club Management Software, and Sports Fee Management Software.",
   path: "/contact",
   keywords: [
     "Contact CST Sports",
@@ -17,12 +17,13 @@ export const metadata = createWebsiteMetadata({
     "Cricket Academy Software Onboarding",
     "Book Cricket Trial Contact",
   ],
-  ogTitle: "Contact Us & Schedule an Academy MIS Live Demo | CST Cricket Academy MIS",
+  ogTitle:
+    "Contact & Live Demo | Cricket Academy Management Software & Sports Fee Management Software",
   ogDescription:
-    "Get in touch for cricket academy registration, SaaS onboarding, live MIS product demos, or coaching admissions.",
-  twitterTitle: "Contact & Schedule Academy MIS Demo | CST Cricket Academy MIS",
+    "Get in touch to launch CST Cricket Academy Software India, Sports Academy Management System, and Sports Club Management Software.",
+  twitterTitle: "Contact & Demo | CST Cricket Academy Software India",
   twitterDescription:
-    "Reach out for academy registration, SaaS onboarding, or live MIS demos.",
+    "Schedule a demo of our Cricket Academy Management Software & Sports Fee Management Software.",
 });
 
 export default function ContactPage() {

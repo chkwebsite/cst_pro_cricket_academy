@@ -13,9 +13,9 @@ import PageHeader from "../components/layout/PageHeader";
 import { createWebsiteMetadata } from "../components/lib/seo";
 
 export const metadata = createWebsiteMetadata({
-  title: "Site Map",
+  title: "Site Map | Cricket Academy Management Software & Club System India",
   description:
-    "Explore every page of CST Cricket Academy Management System (MIS) — academy overview, coaching programs, ground bookings, matches, tournaments, pro store, and policies.",
+    "Browse every route of CST Cricket Academy Software India — Cricket Academy Management Software, Sports Academy Management System, Sports Club Management Software, and Sports Fee Management Software.",
   path: "/sitemap",
 });
 

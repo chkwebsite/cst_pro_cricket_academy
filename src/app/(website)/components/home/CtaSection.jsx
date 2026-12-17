@@ -5,7 +5,7 @@ import { useTrialModal } from "../trial/TrialModalContext";
 
 export default function CtaSection({
   title = "YOUR CRICKET JOURNEY STARTS HERE.",
-  subtitle = "Take the first step towards becoming a better cricketer. Join CST Cricket Academy today.",
+  subtitle = "Join our coaching programs or power your academy with India's leading Cricket Academy Management Software, Sports Academy Management System, and Sports Fee Management Software.",
   buttonText = "Book Free Trial",
   buttonLink = "/book-free-trial",
   contactText = "Contact Us",

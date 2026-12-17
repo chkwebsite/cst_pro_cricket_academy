@@ -233,11 +233,11 @@ export default function Header({
             className="logo"
             href="/"
             onClick={closeDesktopDropdown}
-            aria-label="CST Cricket Academy home"
+            aria-label="CST Cricket Academy Management Software home"
           >
             <img
               src="/images/website/CSTCricketAcademyLogo.png"
-              alt="CST Cricket Academy"
+              alt="CST Sports — Cricket Academy Management Software & Sports Academy Management System India"
               className="logo__img"
               width={180}
               height={46}

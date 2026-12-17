@@ -54,6 +54,16 @@ const FAQ_LIST = [
         q: "Are your cricket coaches BCCI or NIS certified?",
         a: "Yes. All our lead trainers and head coaches hold official certification from BCCI (Level 1, 2) or the National Institute of Sports (NIS) with extensive domestic first-class playing experience.",
     },
+    {
+        category: "Software & SaaS",
+        q: "What features are included in CST Cricket Academy Management Software?",
+        a: "CST Sports is an integrated Cricket Academy Software India academies and clubs trust — combining Sports Academy Management System, Sports Club Management Software, and Sports Fee Management Software for admissions, 12-month fees, attendance, grounds, matches & tournaments.",
+    },
+    {
+        category: "Software & SaaS",
+        q: "Does the Sports Fee Management Software support 12-month tracking and receipts?",
+        a: "Yes. Academy Admins and Accountants get a full 12-Month Fee Collection Matrix showing paid, partial, and due amounts per student with digital fee receipts and multi-branch isolation.",
+    },
 ];
 
 export default function FaqPage() {
@@ -61,7 +71,7 @@ export default function FaqPage() {
     const [searchQuery, setSearchQuery] = useState("");
     const [openIdx, setOpenIdx] = useState(0);
 
-    const categories = ["ALL", "Admissions", "Batches & Timing", "Ground Booking", "Hostel & Facilities", "Pro Store", "Coaching"];
+    const categories = ["ALL", "Software & SaaS", "Admissions", "Batches & Timing", "Ground Booking", "Hostel & Facilities", "Pro Store", "Coaching"];
 
     const filteredFaqs = useMemo(() => {
         return FAQ_LIST.filter((item) => {

@@ -1,9 +1,10 @@
 import { createWebsiteMetadata } from "../components/lib/seo";
 
 export const metadata = createWebsiteMetadata({
-  title: "Cricket Match Management, Fixtures & Live Scorecards",
+  title:
+    "Live Cricket Matches & Scorecards | Cricket Academy Management Software",
   description:
-    "Complete cricket match management in CST Sports MIS — schedule matches, assign teams, umpires & grounds, and track live innings, batting, bowling scorecards, and match results.",
+    "Schedule matches, manage playing squads, assign umpires & score innings live inside CST Cricket Academy Management Software, Sports Academy Management System, and Sports Club Management Software India.",
   path: "/matches",
   keywords: [
     "Cricket Match Management Software",
@@ -12,14 +13,15 @@ export const metadata = createWebsiteMetadata({
     "Batting and Bowling Scorecard Tracker",
     "Academy Match Scheduling",
     "Umpire Assignment Management",
-    "Cricket Match Innings Tracker",
   ],
-  ogTitle: "Cricket Match Management, Fixtures & Live Scorecards | CST Cricket Academy MIS",
+  ogTitle:
+    "Match Management & Live Scorecards | Cricket Academy Software India",
   ogDescription:
-    "Schedule cricket matches, manage playing squads, track live innings, and publish batting & bowling scorecards with CST Sports MIS.",
-  twitterTitle: "Cricket Match Management & Live Scorecards | CST Cricket Academy MIS",
+    "Live innings scoring, squad selection & umpire tracking inside CST Sports Academy Management System & Sports Club Management Software.",
+  twitterTitle:
+    "Match Management & Live Scorecards | CST Cricket Academy Management Software",
   twitterDescription:
-    "Match scheduling, team squads, live innings, and detailed batting/bowling scorecards.",
+    "Live match scoring, fixtures, squads & umpires inside CST Cricket Academy Software India.",
 });
 
 export default function MatchesLayout({ children }) {

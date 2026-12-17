@@ -3,9 +3,9 @@ import GroundBookingSection from "../components/ground-booking/GroundBookingSect
 import { createWebsiteMetadata } from "../components/lib/seo";
 
 export const metadata = createWebsiteMetadata({
-  title: "Cricket Ground Management & Online Turf Slot Booking",
+  title: "Cricket Ground Slot Booking | Sports Club & Fee Management Software",
   description:
-    "Automated cricket ground management and online turf pitch booking. Handle slot availability, conflict-free match scheduling, booking requests, and ground fee payments in CST Cricket Academy MIS.",
+    "Online turf slot booking powered by CST Cricket Academy Management Software, Sports Club Management Software, and Sports Fee Management Software India — zero conflicts, real-time availability, and fee receipts.",
   path: "/ground-booking",
   keywords: [
     "Cricket Ground Management Software",
@@ -17,12 +17,14 @@ export const metadata = createWebsiteMetadata({
     "Corporate Cricket Ground Booking",
     "Academy Ground Scheduling MIS",
   ],
-  ogTitle: "Cricket Ground Management & Online Turf Slot Booking | CST Cricket Academy MIS",
+  ogTitle:
+    "Ground Booking & Slot Scheduling | Cricket Academy & Sports Club Management Software",
   ogDescription:
-    "Manage cricket grounds, turf pitch slots, availability, booking approvals, and payments online with CST Sports Cloud MIS.",
-  twitterTitle: "Cricket Ground Management & Slot Booking | CST Cricket Academy MIS",
+    "Reserve turf slots, avoid conflicts & track ground fee receipts with CST Cricket Academy Software India & Sports Fee Management Software.",
+  twitterTitle:
+    "Cricket Ground Booking | Sports Academy Management System India",
   twitterDescription:
-    "Real-time cricket ground slot availability, conflict-free scheduling, and payment tracking.",
+    "Real-time ground slot booking integrated with Sports Club Management Software & Sports Fee Management Software.",
 });
 
 export default function GroundBookingPage() {

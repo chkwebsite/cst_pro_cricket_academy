@@ -4,9 +4,9 @@ import { Truck, MapPin, PackageCheck, Clock, ShieldCheck } from "lucide-react";
 import { createWebsiteMetadata } from "../components/lib/seo";
 
 export const metadata = createWebsiteMetadata({
-    title: "Shipping & Delivery Policy — Pro Shop",
+    title: "Shipping Policy — Pro Shop | Sports Club Management Software India",
     description:
-        "Shipping timelines, order tracking, express delivery, and academy branch pickup options for cricket equipment ordered through the CST Cricket Academy MIS Pro Shop.",
+        "Delivery timelines & campus pickup options for pro shop orders managed through CST Cricket Academy Management Software & Sports Club Management Software India.",
     path: "/shipping-policy",
     keywords: [
         "Shipping Policy",
@@ -15,9 +15,9 @@ export const metadata = createWebsiteMetadata({
         "Academy Branch Pickup",
         "CST Cricket Academy Pro Shop",
     ],
-    ogTitle: "Shipping & Delivery Policy | CST Cricket Academy MIS Pro Shop",
+    ogTitle: "Shipping & Delivery Policy | CST Cricket Academy Software India",
     ogDescription:
-        "Shipping timelines and delivery details for CST Cricket Academy MIS Pro Shop.",
+        "Shipping timelines & pickup guidelines for CST Sports Academy Management System Pro Shop.",
 });
 
 export default function ShippingPolicyPage() {

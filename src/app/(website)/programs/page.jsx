@@ -5,9 +5,9 @@ import CtaSection from "../components/home/CtaSection";
 import { createWebsiteMetadata } from "../components/lib/seo";
 
 export const metadata = createWebsiteMetadata({
-  title: "Coaching Programs, Batches & Fee Structure Management",
+  title: "Coaching Programs, Batches & Sports Fee Management Software",
   description:
-    "Explore structured cricket coaching programs, age-group batches, and program fee management powered by CST Cricket Academy MIS — covering beginner, junior, high-performance, and 1-on-1 training.",
+    "Explore cricket coaching programs, age-group batches, and Sports Fee Management Software built into CST Cricket Academy Management Software & Sports Academy Management System India.",
   path: "/programs",
   keywords: [
     "Cricket Coaching Programs",
@@ -18,12 +18,14 @@ export const metadata = createWebsiteMetadata({
     "Academy Admission and Batch Software",
     "1 on 1 Cricket Coaching",
   ],
-  ogTitle: "Coaching Programs, Batches & Fee Structure Management | CST Cricket Academy MIS",
+  ogTitle:
+    "Coaching Programs & Sports Fee Management Software | Cricket Academy Software India",
   ogDescription:
-    "Explore cricket coaching programs, age-group batches, and digital program fee tracking managed through CST Sports Cloud MIS.",
-  twitterTitle: "Coaching Programs & Batch Management | CST Cricket Academy MIS",
+    "Structured coaching programs, batch scheduling & Sports Fee Management Software inside CST Sports Academy Management System.",
+  twitterTitle:
+    "Programs & Sports Fee Management Software | CST Cricket Academy Software India",
   twitterDescription:
-    "Structured cricket coaching programs, batch scheduling, and fee management.",
+    "Coaching programs, age-group batches, and automated 12-month Sports Fee Management Software.",
 });
 
 export default function ProgramsPage() {

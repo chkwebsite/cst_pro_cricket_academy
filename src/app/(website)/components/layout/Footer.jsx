@@ -2,8 +2,8 @@ import Link from "next/link";
 import AppDownloadButtons from "../app-download/AppDownloadButtons";
 
 export default function Footer({
-  academyName = "CST Cricket Academy",
-  tagline = "Professional cricket coaching for every age and level. Train hard, play smart, love the game.",
+  academyName = "CST Cricket Academy & Sports MIS",
+  tagline = "Cloud Cricket Academy Management Software & Sports Academy Management System in India — unifying Sports Club Management Software, Sports Fee Management Software, coaching batches, turf ground bookings & live scorecards.",
   address = "Maruti Kunj Road, Gurugram, Haryana, 122002",
   phone = "+91 8285831503",
   email = "chandankeshri100@gmail.com",
@@ -16,7 +16,7 @@ export default function Footer({
         <div className="footer__grid">
           {/* Brand & Social */}
           <div>
-            <Link className="logo" href="/" aria-label="CST Cricket Academy home">
+            <Link className="logo" href="/" aria-label="CST Cricket Academy Management Software home">
               <div
                 style={{
                   background: "rgba(255, 255, 255, 0.96)",
@@ -29,7 +29,7 @@ export default function Footer({
               >
                 <img
                   src="/images/website/CSTCricketAcademyLogo.png"
-                  alt="CST Cricket Academy"
+                  alt="CST Sports — Cricket Academy Software India & Sports Academy Management System"
                   style={{
                     height: "44px",
                     width: "auto",
@@ -98,6 +98,23 @@ export default function Footer({
             </ul>
             <AppDownloadButtons variant="footer" />
           </div>
+        </div>
+
+        <div
+          style={{
+            marginTop: "28px",
+            paddingTop: "16px",
+            borderTop: "1px solid rgba(255, 255, 255, 0.08)",
+            color: "#8fb1ae",
+            fontSize: "12.5px",
+            lineHeight: "1.6",
+          }}
+        >
+          Built as an integrated <strong style={{ color: "#cfe5e3" }}>Cricket Academy Management Software</strong>,{" "}
+          <strong style={{ color: "#cfe5e3" }}>Sports Academy Management System</strong>,{" "}
+          <strong style={{ color: "#cfe5e3" }}>Cricket Academy Software India</strong>,{" "}
+          <strong style={{ color: "#cfe5e3" }}>Sports Club Management Software</strong>, and{" "}
+          <strong style={{ color: "#cfe5e3" }}>Sports Fee Management Software</strong> for multi-branch academies and clubs.
         </div>
 
         <div className="footer__bottom">

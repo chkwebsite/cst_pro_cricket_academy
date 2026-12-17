@@ -2,23 +2,24 @@ import "bootstrap/dist/css/bootstrap.min.css";
 import "bootstrap-icons/font/bootstrap-icons.css";
 import "./globals.css";
 import GoogleTagManager from "../components/utils/GoogleTagManager";
+import { mergeSeoKeywords } from "../(website)/components/lib/seo";
 
 export const metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://cstsports.in"),
   title: {
-    default: "Academy Portal Sign In & Registration | CST Cricket Academy MIS",
-    template: "%s | CST Cricket Academy MIS",
+    default: "Academy Portal Sign In & Registration | CST Cricket Academy Management Software",
+    template: "%s | CST Cricket Academy Management Software",
   },
   description:
-    "Sign in or register on CST Cricket Academy MIS to manage players, admissions, 12-month fees, coaches, batches, ground bookings, matches, and tournaments.",
-  keywords: [
+    "Sign in or register on CST Cricket Academy Management Software & Sports Academy Management System India — unified Sports Club Management Software and Sports Fee Management Software.",
+  keywords: mergeSeoKeywords([
     "Cricket Academy MIS Login",
     "Register Cricket Academy Online",
     "Cricket Academy Management Portal",
     "Academy Admin Sign In",
     "Player and Coach Portal",
     "CST Cricket Academy MIS",
-  ],
+  ]),
   icons: {
     icon: "/images/website/icon-512.png",
     shortcut: "/images/website/icon-512.png",

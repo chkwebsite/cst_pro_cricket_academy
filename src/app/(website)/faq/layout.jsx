@@ -1,24 +1,25 @@
 import { createWebsiteMetadata } from "../components/lib/seo";
 
 export const metadata = createWebsiteMetadata({
-  title: "Frequently Asked Questions (FAQ) — Academy MIS & Admissions",
+  title:
+    "FAQ — Cricket Academy Management Software & Sports Fee Management System",
   description:
-    "Answers to common questions about registering your cricket academy on CST Sports MIS, SaaS plans, 12-month fee matrix, player management, ground booking, tournaments, and admissions.",
+    "Frequently asked questions about CST Cricket Academy Software India — Sports Academy Management System, Sports Club Management Software, Sports Fee Management Software, ground booking & admissions.",
   path: "/faq",
   keywords: [
     "Cricket Academy MIS FAQ",
     "Cricket Academy Registration Questions",
-    "Academy Fee Management Software FAQ",
     "Ground Booking Software Questions",
     "Cricket Tournament MIS FAQ",
     "Cricket Academy Admissions FAQ",
   ],
-  ogTitle: "Frequently Asked Questions (FAQ) | CST Cricket Academy MIS",
+  ogTitle:
+    "FAQ | Cricket Academy Management Software & Sports Academy Management System India",
   ogDescription:
-    "Find answers about cricket academy registration, SaaS subscriptions, player & fee management, ground bookings, and coaching admissions.",
-  twitterTitle: "FAQ — Academy MIS & Admissions | CST Cricket Academy MIS",
+    "Answers about Cricket Academy Software India, SaaS trials, Sports Fee Management Software, Sports Club Management Software & coaching admissions.",
+  twitterTitle: "FAQ | CST Cricket Academy Management Software India",
   twitterDescription:
-    "Everything you need to know about CST Cricket Academy MIS, plans, and operations.",
+    "Everything about CST Cricket Academy Software India, Sports Fee Management Software & admissions.",
 });
 
 export default function FaqLayout({ children }) {

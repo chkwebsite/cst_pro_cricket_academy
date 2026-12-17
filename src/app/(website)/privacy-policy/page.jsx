@@ -4,9 +4,9 @@ import { ShieldCheck, Lock, Eye, FileText, Bell, Mail } from "lucide-react";
 import { createWebsiteMetadata } from "../components/lib/seo";
 
 export const metadata = createWebsiteMetadata({
-    title: "Privacy Policy",
+    title: "Privacy Policy | Cricket Academy Management Software India",
     description:
-        "Learn how CST Cricket Academy MIS collects, isolates, protects, and manages academy tenant records, player data, fee transactions, and ground booking details.",
+        "Learn how CST Sports protects tenant data across our Cricket Academy Management Software, Sports Academy Management System, Sports Club Management Software, and Sports Fee Management Software in India.",
     path: "/privacy-policy",
     keywords: [
         "Privacy Policy",
@@ -15,9 +15,9 @@ export const metadata = createWebsiteMetadata({
         "Player Data Protection",
         "CST Sports Privacy",
     ],
-    ogTitle: "Privacy Policy | CST Cricket Academy MIS",
+    ogTitle: "Privacy Policy | CST Cricket Academy Software India",
     ogDescription:
-        "Official Privacy Policy regarding academy, player, and user data protection on CST Sports MIS.",
+        "Official privacy & tenant isolation policy for CST Cricket Academy Management Software & Sports Academy Management System.",
 });
 
 export default function PrivacyPolicyPage() {

@@ -9,9 +9,9 @@ import BranchCtaSection from "../components/branches/BranchCtaSection";
 import { createWebsiteMetadata } from "../components/lib/seo";
 
 export const metadata = createWebsiteMetadata({
-  title: "Multi-Branch Cricket Academy Management & Training Centers",
+  title: "Multi-Branch Sports Club & Cricket Academy Management Software",
   description:
-    "Discover registered cricket academy branches and manage multi-branch operations in CST Sports MIS — centralized branch control, turf pitches, batch schedules, coaches, and fee collections.",
+    "Explore training branches powered by CST Cricket Academy Management Software and Sports Club Management Software — multi-branch Sports Academy Management System with centralized Sports Fee Management Software in India.",
   path: "/branches",
   keywords: [
     "Multi Branch Cricket Academy Management",
@@ -21,12 +21,14 @@ export const metadata = createWebsiteMetadata({
     "Cricket Academy Campus Directory",
     "Multi Location Academy Operations",
   ],
-  ogTitle: "Multi-Branch Cricket Academy Management & Training Centers | CST Cricket Academy MIS",
+  ogTitle:
+    "Multi-Branch Cricket Academy & Sports Club Management Software | CST Sports India",
   ogDescription:
-    "Explore cricket academy branches and multi-location operations powered by CST Sports Cloud MIS.",
-  twitterTitle: "Multi-Branch Academy Management & Centers | CST Cricket Academy MIS",
+    "Manage multiple cricket academy campuses, turf pitches, batch schedules, and Sports Fee Management Software across India.",
+  twitterTitle:
+    "Multi-Branch Sports Academy Management System & Centers | CST Sports",
   twitterDescription:
-    "Manage multiple cricket academy branches, grounds, batches, and staff from one cloud MIS.",
+    "Cricket Academy Software India for multi-branch academies, Sports Club Management Software & branch fee control.",
 });
 
 export default function BranchesPage() {

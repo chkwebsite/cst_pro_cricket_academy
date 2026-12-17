@@ -22,12 +22,12 @@ import {
 import { createWebsiteMetadata } from "../components/lib/seo";
 
 export const metadata = createWebsiteMetadata({
-  title: "About CST Sports — Cloud Cricket Academy Management System (MIS)",
+  title:
+    "About CST Sports — Cricket Academy Management Software India & Sports Academy Management System",
   description:
-    "Discover CST Sports Cloud MIS — India's multi-tenant Cricket Academy Management System for academy registration, player admissions, 12-month fee matrices, batch attendance, ground booking, and match scoring.",
+    "Discover CST Sports — Cricket Academy Software India built as an all-in-one Cricket Academy Management Software, Sports Academy Management System, Sports Club Management Software, and Sports Fee Management Software.",
   path: "/about",
   keywords: [
-    "Cricket Academy Management System",
     "Sports Academy MIS Platform",
     "Multi Tenant Cricket Academy SaaS",
     "Player and Admission Management",
@@ -36,11 +36,12 @@ export const metadata = createWebsiteMetadata({
     "Ground Booking and Scorecard System",
     "CST Sports Platform",
   ],
-  ogTitle: "About CST Sports — Cloud Cricket Academy Management System (MIS)",
+  ogTitle:
+    "About CST Sports — Cricket Academy Management Software & Sports Academy Management System India",
   ogDescription:
-    "Multi-tenant cloud MIS built for cricket academies: manage players, coaches, batches, fees, grounds, matches, and tournaments in one platform.",
+    "Cricket Academy Software India unifying Sports Club Management Software, Sports Fee Management Software, player batches, ground bookings & match scorecards.",
   twitterDescription:
-    "Multi-tenant cloud MIS built for cricket academies: manage players, coaches, batches, fees, grounds, matches, and tournaments.",
+    "All-in-one Cricket Academy Management Software, Sports Academy Management System, Sports Club Management Software & Sports Fee Management Software in India.",
 });
 
 const MODULE_PILLARS = [
@@ -128,7 +129,7 @@ export default function AboutPage() {
               Traditional cricket academies and sports clubs have long struggled with paper admission registers, manual cash diaries, untracked monthly fee dues, and conflicting ground bookings.
             </p>
             <p>
-              <strong>CST Sports</strong> was engineered to solve this challenge. Built as an enterprise-grade, cloud-native Sports Academy Management SaaS Platform, it unifies admissions, coaching batches, financial collections, ground scheduling, and tournament scoring into one intuitive, secure workspace.
+              <strong>CST Sports</strong> was engineered to solve this challenge. Built as a cloud-native <strong>Cricket Academy Management Software</strong> and <strong>Sports Academy Management System</strong>, it stands out as reliable <strong>Cricket Academy Software India</strong> academies and sports organizations depend on — combining <strong>Sports Club Management Software</strong> and automated <strong>Sports Fee Management Software</strong> in one secure workspace.
             </p>
             <p>
               Whether operating a single coaching facility or managing multi-city branch networks, CST Sports provides academy owners, coaches, and administrators with the tools to run professional, scalable, and data-driven sports organizations.
