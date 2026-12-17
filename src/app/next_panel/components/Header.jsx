@@ -65,6 +65,7 @@ const MOBILE_PAGE_TITLES = {
     account: "My Account",
     "academy-subscriptions": "Subscriptions",
     "message-center": "Message Center",
+    "player-messages": "My Messages",
 };
 
 function formatSegmentTitle(seg) {
@@ -236,6 +237,7 @@ export default function Header({ onToggleSidebar, isMobileOpen = false }) {
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ action: "mark_read", recipient_id: recipientId }),
             });
+            window.dispatchEvent(new CustomEvent("player-notifications-updated"));
         } catch {
             // Ignore network error; next refresh reconciles
         }
@@ -250,6 +252,7 @@ export default function Header({ onToggleSidebar, isMobileOpen = false }) {
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ action: "mark_all_read" }),
             });
+            window.dispatchEvent(new CustomEvent("player-notifications-updated"));
         } catch {
             // Ignore network error
         }
@@ -272,10 +275,12 @@ export default function Header({ onToggleSidebar, isMobileOpen = false }) {
         refresh();
         const interval = setInterval(refresh, 60000);
         window.addEventListener("focus", refresh);
+        window.addEventListener("player-notifications-updated", refresh);
         return () => {
             cancelled = true;
             clearInterval(interval);
             window.removeEventListener("focus", refresh);
+            window.removeEventListener("player-notifications-updated", refresh);
         };
     }, [isPlayer, pathname, fetchPlayerNotifications]);
 
@@ -548,33 +553,36 @@ export default function Header({ onToggleSidebar, isMobileOpen = false }) {
                                 </div>
 
                                 <div className={styles.notifBody}>
-                                    {playerNotifLoading && playerNotifs.length === 0 ? (
-                                        <div className={styles.notifEmpty}>Loading notifications...</div>
-                                    ) : playerNotifs.length === 0 ? (
-                                        <div className={styles.notifEmpty}>
-                                            No notifications received yet.
-                                        </div>
-                                    ) : (
-                                        playerNotifs.map((item) => (
+                                    {(() => {
+                                        const unreadList = playerNotifs.filter((item) => !item.is_read);
+                                        if (playerNotifLoading && playerNotifs.length === 0) {
+                                            return <div className={styles.notifEmpty}>Loading notifications...</div>;
+                                        }
+                                        if (unreadList.length === 0) {
+                                            return (
+                                                <div className={styles.notifEmpty}>
+                                                    No unread notifications. View all messages below.
+                                                </div>
+                                            );
+                                        }
+                                        return unreadList.map((item) => (
                                             <button
                                                 key={item.recipient_id}
                                                 type="button"
-                                                className={`${styles.notifItem} ${!item.is_read ? styles.playerNotifUnread : ""}`}
+                                                className={`${styles.notifItem} ${styles.playerNotifUnread}`}
                                                 onClick={() => {
-                                                    if (!item.is_read) {
-                                                        markPlayerNotificationRead(item.recipient_id);
-                                                    }
+                                                    markPlayerNotificationRead(item.recipient_id);
+                                                    setPlayerNotifOpen(false);
+                                                    router.push(`/next_panel/player-messages?msg=${item.recipient_id}`);
                                                 }}
                                                 role="menuitem"
                                             >
                                                 <div className={styles.notifItemTop}>
                                                     <span className={styles.playerNotifSender}>
-                                                        {!item.is_read && <span className={styles.playerUnreadDot} />}
+                                                        <span className={styles.playerUnreadDot} />
                                                         From: {item.user_name || "Admin"}
                                                     </span>
-                                                    {!item.is_read && (
-                                                        <span className={styles.playerNewPill}>New</span>
-                                                    )}
+                                                    <span className={styles.playerNewPill}>New</span>
                                                 </div>
                                                 <div className={styles.playerNotifMessage}>
                                                     {item.message}
@@ -586,9 +594,18 @@ export default function Header({ onToggleSidebar, isMobileOpen = false }) {
                                                     <span>{formatNotifDate(item.date)}</span>
                                                 </div>
                                             </button>
-                                        ))
-                                    )}
+                                        ));
+                                    })()}
                                 </div>
+
+                                <Link
+                                    href="/next_panel/player-messages"
+                                    className={styles.notifFooterLink}
+                                    onClick={() => setPlayerNotifOpen(false)}
+                                >
+                                    <span>View All Messages ({playerNotifs.length})</span>
+                                    <ArrowRight size={14} />
+                                </Link>
                             </div>
                         )}
                     </div>

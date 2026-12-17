@@ -420,6 +420,7 @@ export function proxy(request) {
                 `${PANEL_PREFIX}/staff-salary`,
                 `${PANEL_PREFIX}/staff-salary-payments`,
                 `${PANEL_PREFIX}/staff-salary-transactions`,
+                `${PANEL_PREFIX}/message-center`,
             ];
             const isForbidden = forbiddenForManagement.some((f) => matchesMenuPath(pathname, f));
             if (isForbidden) {
@@ -482,6 +483,7 @@ export function proxy(request) {
                 `${PANEL_PREFIX}/attendance`,
                 `${PANEL_PREFIX}/fee-status`,
                 `${PANEL_PREFIX}/player-program-fees`,
+                `${PANEL_PREFIX}/player-messages`,
                 `${PANEL_PREFIX}/my-orders`,
                 `${PANEL_PREFIX}/orders`,
                 `${PANEL_PREFIX}/account`,

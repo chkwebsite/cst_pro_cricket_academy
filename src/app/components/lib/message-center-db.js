@@ -118,5 +118,56 @@ export async function ensureMessageCenterMenu(connection = pool) {
         );
     }
 
+    // Also ensure "My Messages" menu exists for Players
+    const [existingPlayerMenu] = await connection.query(
+        `SELECT id
+         FROM cst_menu
+         WHERE menu_url = '/next_panel/player-messages' OR menu_key = 'player-messages'
+         LIMIT 1`
+    );
+
+    let playerMenuId;
+    if (existingPlayerMenu.length > 0) {
+        playerMenuId = existingPlayerMenu[0].id;
+        await connection.query(
+            `UPDATE cst_menu
+             SET parent_id = NULL,
+                 menu_key = 'player-messages',
+                 menu_name = 'My Messages',
+                 menu_title = 'My Messages',
+                 menu_icon = 'message-center',
+                 menu_url = '/next_panel/player-messages',
+                 menu_type = 'link',
+                 is_sidebar = 1,
+                 is_active = 1,
+                 status = 1,
+                 is_deleted = 0
+             WHERE id = ?`,
+            [playerMenuId]
+        );
+    } else {
+        const [insPlayer] = await connection.query(
+            `INSERT INTO cst_menu (
+                parent_id, menu_key, menu_name, menu_title, menu_icon, menu_url,
+                menu_type, menu_order, is_sidebar, is_active, status, is_deleted
+            ) VALUES (
+                NULL, 'player-messages', 'My Messages', 'My Messages', 'message-center', '/next_panel/player-messages',
+                'link', 16, 1, 1, 1, 0
+            )`
+        );
+        playerMenuId = insPlayer.insertId;
+    }
+
+    if (playerMenuId) {
+        await connection.query(
+            `INSERT IGNORE INTO cst_menu_permissions (menu_id, permission_id)
+             SELECT ?, id
+             FROM cst_permissions
+             WHERE status = 1
+               AND permission_name IN ('view_player_dashboard', 'academy_players')`,
+            [playerMenuId]
+        );
+    }
+
     return menuId;
 }

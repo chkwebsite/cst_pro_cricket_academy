@@ -277,6 +277,7 @@ export const ROLE_ALLOWED_ROUTES = {
         "/next_panel/attendance",
         "/next_panel/fee-status",
         "/next_panel/player-program-fees",
+        "/next_panel/player-messages",
         "/next_panel/my-orders",
         "/next_panel/orders",
         "/next_panel/account",

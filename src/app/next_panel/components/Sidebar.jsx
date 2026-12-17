@@ -405,11 +405,15 @@ export default function Sidebar({ children }) {
                 let filtered = [];
 
                 if (role === ROLES.SUPER_ADMIN || userIsSuperAdmin) {
-                    // Super admin has all menus
-                    filtered = [...allMenus];
+                    // Super admin has all admin menus (excluding player-only views)
+                    filtered = allMenus.filter(
+                        (m) =>
+                            m.menu_key !== "player-messages" &&
+                            !String(m.menu_url || "").includes("/player-messages")
+                    );
                 } else if (role === ROLES.ACADEMY_ADMIN) {
                     // Academy Admin: Full operational modules, strictly excluding System Menus & external Academies master
-                    const systemKeys = new Set(["Menus", "Menu", "Menu-p", "Permissions", "Roles", "User roles", "Permissions_in", "Academies"]);
+                    const systemKeys = new Set(["Menus", "Menu", "Menu-p", "Permissions", "Roles", "User roles", "Permissions_in", "Academies", "player-messages"]);
                     filtered = allMenus.filter((m) => {
                         if (systemKeys.has(m.menu_key) || systemKeys.has(m.menu_name)) return false;
                         if ([3, 10].includes(m.parent_id)) return false;
@@ -417,7 +421,8 @@ export default function Sidebar({ children }) {
                             m.menu_url.includes("/menu") ||
                             m.menu_url.includes("/permissions") ||
                             m.menu_url.includes("/academies") ||
-                            m.menu_url.includes("/player-dashboard")
+                            m.menu_url.includes("/player-dashboard") ||
+                            m.menu_url.includes("/player-messages")
                         )) return false;
                         return true;
                     });
@@ -435,7 +440,7 @@ export default function Sidebar({ children }) {
                     }
                 } else if (role === ROLES.BRANCH_ADMIN) {
                     // Branch Admin: Branch-level operations only, excluding Academy & Branch configuration & System Menus
-                    const branchExcludedKeys = new Set(["Menus", "Menu", "Menu-p", "Permissions", "Roles", "User roles", "Permissions_in", "Academies", "Branches"]);
+                    const branchExcludedKeys = new Set(["Menus", "Menu", "Menu-p", "Permissions", "Roles", "User roles", "Permissions_in", "Academies", "Branches", "player-messages"]);
                     filtered = allMenus.filter((m) => {
                         if (branchExcludedKeys.has(m.menu_key) || branchExcludedKeys.has(m.menu_name)) return false;
                         if ([3, 10].includes(m.parent_id) || m.id === 7) return false;
@@ -444,7 +449,8 @@ export default function Sidebar({ children }) {
                             m.menu_url.includes("/permissions") ||
                             m.menu_url.includes("/academies") ||
                             m.menu_url.includes("/branches") ||
-                            m.menu_url.includes("/player-dashboard")
+                            m.menu_url.includes("/player-dashboard") ||
+                            m.menu_url.includes("/player-messages")
                         )) return false;
                         return true;
                     });
@@ -565,6 +571,7 @@ export default function Sidebar({ children }) {
                         "/next_panel/attendance",
                         "/next_panel/fee-status",
                         "/next_panel/player-program-fees",
+                        "/next_panel/player-messages",
                         "/next_panel/orders",
                         "/next_panel/my-orders",
                         "/next_panel/account",
@@ -650,6 +657,17 @@ export default function Sidebar({ children }) {
                                     menu_order: 3,
                                 };
                             }
+                            if (normUrl === "/next_panel/player-messages" || m.menu_key === "player-messages") {
+                                return {
+                                    ...m,
+                                    parent_id: null,
+                                    menu_url: "/next_panel/player-messages",
+                                    menu_name: "My Messages",
+                                    menu_title: "My Messages",
+                                    menu_icon: "message-center",
+                                    menu_order: 4,
+                                };
+                            }
                             if (normUrl === "/next_panel/orders" || m.menu_key === "orders" || normUrl === "/next_panel/my-orders") {
                                 return {
                                     ...m,
@@ -658,7 +676,7 @@ export default function Sidebar({ children }) {
                                     menu_name: "My Orders",
                                     menu_title: "My Orders",
                                     menu_icon: "shopping-bag",
-                                    menu_order: 4,
+                                    menu_order: 5,
                                 };
                             }
                             if (normUrl === "/next_panel/account" || m.menu_key === "account") {
@@ -669,7 +687,7 @@ export default function Sidebar({ children }) {
                                     menu_name: "Account",
                                     menu_title: "Account",
                                     menu_icon: "account",
-                                    menu_order: 5,
+                                    menu_order: 6,
                                 };
                             }
                             return {
@@ -731,6 +749,19 @@ export default function Sidebar({ children }) {
                         });
                     }
 
+                    if (!playerItems.some((m) => normalizeMenuPath(m.menu_url) === "/next_panel/player-messages")) {
+                        playerItems.push({
+                            id: 99995,
+                            parent_id: null,
+                            menu_key: "player-messages",
+                            menu_name: "My Messages",
+                            menu_title: "My Messages",
+                            menu_url: "/next_panel/player-messages",
+                            menu_icon: "message-center",
+                            menu_order: 4,
+                        });
+                    }
+
                     if (!playerItems.some((m) => normalizeMenuPath(m.menu_url) === "/next_panel/my-orders")) {
                         playerItems.push({
                             id: 99998,
@@ -740,7 +771,7 @@ export default function Sidebar({ children }) {
                             menu_title: "My Orders",
                             menu_url: "/next_panel/my-orders",
                             menu_icon: "shopping-bag",
-                            menu_order: 4,
+                            menu_order: 5,
                         });
                     }
 
@@ -753,7 +784,7 @@ export default function Sidebar({ children }) {
                             menu_title: "Account",
                             menu_url: "/next_panel/account",
                             menu_icon: "account",
-                            menu_order: 5,
+                            menu_order: 6,
                         });
                     }
 
