@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import pool from "@/app/components/lib/db";
 import { ensureEcommerceTables } from "@/app/components/lib/ecommerce-init";
+import { ensureMessageCenterMenu } from "@/app/components/lib/message-center-db";
 import { getAuthenticatedUser } from "@/app/components/lib/tenant-isolation";
 
 
@@ -210,6 +211,11 @@ export async function GET(request) {
                     );
                 }
             }
+        } catch (_) {}
+
+        // Auto-ensure "Message Center" menu (strictly for Super Admin, Academy Admin & Branch Admin)
+        try {
+            await ensureMessageCenterMenu(connection);
         } catch (_) {}
 
         const { searchParams } = new URL(request.url);

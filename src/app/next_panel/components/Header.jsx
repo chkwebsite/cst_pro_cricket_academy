@@ -9,6 +9,7 @@ import {
     ArrowLeft,
     ArrowRight,
     Bell,
+    CheckCheck,
     ChevronDown,
     Clock,
     Globe,
@@ -63,6 +64,7 @@ const MOBILE_PAGE_TITLES = {
     "my-orders": "My Orders",
     account: "My Account",
     "academy-subscriptions": "Subscriptions",
+    "message-center": "Message Center",
 };
 
 function formatSegmentTitle(seg) {
@@ -102,6 +104,16 @@ function getMobileHeaderInfo(pathname) {
     return { title, showBack, backHref };
 }
 
+function formatNotifDate(val) {
+    if (!val) return "";
+    const s = String(val);
+    const datePart = s.slice(0, 10);
+    const [y, m, d] = datePart.split("-");
+    const timePart = s.length >= 16 ? s.slice(11, 16) : "";
+    const formatted = d && m && y ? `${d}/${m}/${y}` : datePart;
+    return timePart ? `${formatted} • ${timePart}` : formatted;
+}
+
 function getDisplayName(user) {
     return [user?.first_name, user?.last_name].filter(Boolean).join(" ") || "User";
 }
@@ -111,11 +123,16 @@ export default function Header({ onToggleSidebar, isMobileOpen = false }) {
     const pathname = usePathname();
     const menuRef = useRef(null);
     const notifRef = useRef(null);
+    const playerNotifRef = useRef(null);
     const { user } = useUser();
     const [isOpen, setIsOpen] = useState(false);
     const [notifOpen, setNotifOpen] = useState(false);
     const [notifItems, setNotifItems] = useState([]);
     const [notifLoading, setNotifLoading] = useState(false);
+    const [playerNotifOpen, setPlayerNotifOpen] = useState(false);
+    const [playerNotifs, setPlayerNotifs] = useState([]);
+    const [playerUnreadCount, setPlayerUnreadCount] = useState(0);
+    const [playerNotifLoading, setPlayerNotifLoading] = useState(false);
 
     const displayName = getDisplayName(user);
     const imageUrl = normalizeUploadUrl(user?.profile_image, "users");
@@ -123,6 +140,12 @@ export default function Header({ onToggleSidebar, isMobileOpen = false }) {
     const isSuperAdmin = Boolean(
         user?.isSuperAdmin ||
         userRole.toLowerCase().includes("super")
+    );
+    const isPlayer = Boolean(
+        user?.isPlayer ||
+        String(user?.role || "").toUpperCase() === "PLAYER" ||
+        userRole.toLowerCase().includes("player") ||
+        String(user?.user_type || "") === "7"
     );
 
     const fetchSubscriptionAlerts = useCallback(async () => {
@@ -174,6 +197,88 @@ export default function Header({ onToggleSidebar, isMobileOpen = false }) {
         };
     }, [isSuperAdmin, fetchSubscriptionAlerts]);
 
+    const fetchPlayerNotifications = useCallback(async () => {
+        const res = await fetch("/api/player-notifications", { cache: "no-store" });
+        const json = await res.json();
+        if (!res.ok || !json.success) return null;
+        return {
+            items: Array.isArray(json.data) ? json.data : [],
+            unreadCount: Number(json.unreadCount || 0),
+        };
+    }, []);
+
+    const loadPlayerNotifications = useCallback(async () => {
+        if (!isPlayer) return;
+        setPlayerNotifLoading(true);
+        try {
+            const result = await fetchPlayerNotifications();
+            if (result) {
+                setPlayerNotifs(result.items);
+                setPlayerUnreadCount(result.unreadCount);
+            }
+        } catch {
+            // Silent fail so header remains responsive
+        } finally {
+            setPlayerNotifLoading(false);
+        }
+    }, [isPlayer, fetchPlayerNotifications]);
+
+    const markPlayerNotificationRead = useCallback(async (recipientId) => {
+        setPlayerNotifs((prev) =>
+            prev.map((item) =>
+                item.recipient_id === recipientId ? { ...item, is_read: true } : item
+            )
+        );
+        setPlayerUnreadCount((prev) => Math.max(0, prev - 1));
+        try {
+            await fetch("/api/player-notifications", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ action: "mark_read", recipient_id: recipientId }),
+            });
+        } catch {
+            // Ignore network error; next refresh reconciles
+        }
+    }, []);
+
+    const markAllPlayerNotificationsRead = useCallback(async () => {
+        setPlayerNotifs((prev) => prev.map((item) => ({ ...item, is_read: true })));
+        setPlayerUnreadCount(0);
+        try {
+            await fetch("/api/player-notifications", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ action: "mark_all_read" }),
+            });
+        } catch {
+            // Ignore network error
+        }
+    }, []);
+
+    useEffect(() => {
+        if (!isPlayer) return;
+        let cancelled = false;
+        const refresh = async () => {
+            try {
+                const result = await fetchPlayerNotifications();
+                if (!cancelled && result) {
+                    setPlayerNotifs(result.items);
+                    setPlayerUnreadCount(result.unreadCount);
+                }
+            } catch {
+                // Silent fail
+            }
+        };
+        refresh();
+        const interval = setInterval(refresh, 60000);
+        window.addEventListener("focus", refresh);
+        return () => {
+            cancelled = true;
+            clearInterval(interval);
+            window.removeEventListener("focus", refresh);
+        };
+    }, [isPlayer, pathname, fetchPlayerNotifications]);
+
     useEffect(() => {
         function closeOnOutsideClick(event) {
             if (menuRef.current && !menuRef.current.contains(event.target)) {
@@ -182,12 +287,16 @@ export default function Header({ onToggleSidebar, isMobileOpen = false }) {
             if (notifRef.current && !notifRef.current.contains(event.target)) {
                 setNotifOpen(false);
             }
+            if (playerNotifRef.current && !playerNotifRef.current.contains(event.target)) {
+                setPlayerNotifOpen(false);
+            }
         }
 
         function closeOnEscape(event) {
             if (event.key === "Escape") {
                 setIsOpen(false);
                 setNotifOpen(false);
+                setPlayerNotifOpen(false);
             }
         }
 
@@ -375,6 +484,111 @@ export default function Header({ onToggleSidebar, isMobileOpen = false }) {
                                     <span>Manage Academy Subscriptions</span>
                                     <ArrowRight size={14} />
                                 </Link>
+                            </div>
+                        )}
+                    </div>
+                )}
+
+                {/* Player Notification Bell & Dropdown */}
+                {isPlayer && (
+                    <div className={styles.notifMenu} ref={playerNotifRef}>
+                        <button
+                            type="button"
+                            className={styles.notifButton}
+                            onClick={() => {
+                                const nextOpen = !playerNotifOpen;
+                                setPlayerNotifOpen(nextOpen);
+                                setIsOpen(false);
+                                if (nextOpen) loadPlayerNotifications();
+                            }}
+                            aria-expanded={playerNotifOpen}
+                            aria-label="Player message notifications"
+                            title="Notifications"
+                        >
+                            <Bell size={18} />
+                            {playerUnreadCount > 0 && (
+                                <span className={styles.notifBadge}>
+                                    {playerUnreadCount > 99 ? "99+" : playerUnreadCount}
+                                </span>
+                            )}
+                        </button>
+
+                        {playerNotifOpen && (
+                            <div className={styles.notifDropdown} role="menu" aria-label="Player notifications">
+                                <div className={styles.notifHeader}>
+                                    <div className={styles.notifTitleWrap}>
+                                        <span className={styles.notifTitle}>Notifications</span>
+                                        <span className={styles.notifCountPill}>
+                                            {playerUnreadCount > 0 ? `${playerUnreadCount} new` : playerNotifs.length}
+                                        </span>
+                                    </div>
+                                    <div className={styles.notifHeaderActions}>
+                                        {playerUnreadCount > 0 && (
+                                            <button
+                                                type="button"
+                                                className={styles.notifMarkAllBtn}
+                                                onClick={markAllPlayerNotificationsRead}
+                                                title="Mark all as read"
+                                            >
+                                                <CheckCheck size={13} />
+                                                <span>Mark all read</span>
+                                            </button>
+                                        )}
+                                        <button
+                                            type="button"
+                                            className={styles.notifRefreshBtn}
+                                            onClick={loadPlayerNotifications}
+                                            disabled={playerNotifLoading}
+                                            title="Refresh notifications"
+                                            aria-label="Refresh notifications"
+                                        >
+                                            <RefreshCw size={14} className={playerNotifLoading ? "spin" : ""} />
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div className={styles.notifBody}>
+                                    {playerNotifLoading && playerNotifs.length === 0 ? (
+                                        <div className={styles.notifEmpty}>Loading notifications...</div>
+                                    ) : playerNotifs.length === 0 ? (
+                                        <div className={styles.notifEmpty}>
+                                            No notifications received yet.
+                                        </div>
+                                    ) : (
+                                        playerNotifs.map((item) => (
+                                            <button
+                                                key={item.recipient_id}
+                                                type="button"
+                                                className={`${styles.notifItem} ${!item.is_read ? styles.playerNotifUnread : ""}`}
+                                                onClick={() => {
+                                                    if (!item.is_read) {
+                                                        markPlayerNotificationRead(item.recipient_id);
+                                                    }
+                                                }}
+                                                role="menuitem"
+                                            >
+                                                <div className={styles.notifItemTop}>
+                                                    <span className={styles.playerNotifSender}>
+                                                        {!item.is_read && <span className={styles.playerUnreadDot} />}
+                                                        From: {item.user_name || "Admin"}
+                                                    </span>
+                                                    {!item.is_read && (
+                                                        <span className={styles.playerNewPill}>New</span>
+                                                    )}
+                                                </div>
+                                                <div className={styles.playerNotifMessage}>
+                                                    {item.message}
+                                                </div>
+                                                <div className={styles.notifItemMeta}>
+                                                    <span>
+                                                        {item.branch_name || item.academy_name || "Academy"}
+                                                    </span>
+                                                    <span>{formatNotifDate(item.date)}</span>
+                                                </div>
+                                            </button>
+                                        ))
+                                    )}
+                                </div>
                             </div>
                         )}
                     </div>

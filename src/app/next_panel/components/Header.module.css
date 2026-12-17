@@ -702,6 +702,69 @@
     color: #071E26;
 }
 
+.notifHeaderActions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.notifMarkAllBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 8px;
+    border: 1px solid rgba(0, 168, 143, 0.28);
+    border-radius: 8px;
+    background: rgba(0, 168, 143, 0.08);
+    color: #063D43;
+    font-size: 0.7rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.notifMarkAllBtn:hover {
+    background: rgba(0, 168, 143, 0.18);
+}
+
+.playerNotifUnread {
+    background: rgba(0, 168, 143, 0.06);
+}
+
+.playerNotifSender {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #071E26;
+}
+
+.playerUnreadDot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #E51E3A;
+    flex-shrink: 0;
+}
+
+.playerNewPill {
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: rgba(229, 30, 58, 0.12);
+    color: #E51E3A;
+    font-size: 0.66rem;
+    font-weight: 700;
+    flex-shrink: 0;
+}
+
+.playerNotifMessage {
+    font-size: 0.82rem;
+    color: #1e293b;
+    line-height: 1.4;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
 @media (max-width: 767.98px) {
     .notifButton {
         width: 36px;

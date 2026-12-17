@@ -20,6 +20,7 @@ import {
     Layers,
     LayoutDashboard,
     Menu,
+    MessageSquare,
     Package,
     Receipt,
     Settings,
@@ -117,6 +118,7 @@ const iconMap = {
     "subscription-payments": CreditCard,
     "subscription-history": Calendar,
     "subscription-reports": DollarSign,
+    "message-center": MessageSquare,
 };
 
 function normalizePath(value) {
@@ -419,6 +421,18 @@ export default function Sidebar({ children }) {
                         )) return false;
                         return true;
                     });
+                    if (!filtered.some((m) => normalizeMenuPath(m.menu_url) === "/next_panel/message-center" || m.menu_key === "message-center")) {
+                        filtered.push({
+                            id: 99970,
+                            parent_id: null,
+                            menu_key: "message-center",
+                            menu_name: "Message Center",
+                            menu_title: "Message Center",
+                            menu_url: "/next_panel/message-center",
+                            menu_icon: "message-center",
+                            menu_order: 9,
+                        });
+                    }
                 } else if (role === ROLES.BRANCH_ADMIN) {
                     // Branch Admin: Branch-level operations only, excluding Academy & Branch configuration & System Menus
                     const branchExcludedKeys = new Set(["Menus", "Menu", "Menu-p", "Permissions", "Roles", "User roles", "Permissions_in", "Academies", "Branches"]);
@@ -434,6 +448,18 @@ export default function Sidebar({ children }) {
                         )) return false;
                         return true;
                     });
+                    if (!filtered.some((m) => normalizeMenuPath(m.menu_url) === "/next_panel/message-center" || m.menu_key === "message-center")) {
+                        filtered.push({
+                            id: 99970,
+                            parent_id: null,
+                            menu_key: "message-center",
+                            menu_name: "Message Center",
+                            menu_title: "Message Center",
+                            menu_url: "/next_panel/message-center",
+                            menu_icon: "message-center",
+                            menu_order: 9,
+                        });
+                    }
                 } else if (role === ROLES.ACCOUNTANT) {
                     // Accountant: ONLY accounts and finance related modules + Attendance + Dashboard
                     const accountantUrls = new Set([
@@ -818,6 +844,20 @@ export default function Sidebar({ children }) {
                     }
 
                     filtered = allMenus.filter((menu) => allowedIds.has(menu.id));
+                }
+
+                // Strictly restrict Message Center menu to Super Admin, Academy Admin & Branch Admin
+                const canSeeMessageCenter =
+                    userIsSuperAdmin ||
+                    role === ROLES.SUPER_ADMIN ||
+                    role === ROLES.ACADEMY_ADMIN ||
+                    role === ROLES.BRANCH_ADMIN;
+                if (!canSeeMessageCenter) {
+                    filtered = filtered.filter(
+                        (m) =>
+                            m.menu_key !== "message-center" &&
+                            !String(m.menu_url || "").includes("/message-center")
+                    );
                 }
 
                 // =====================================================

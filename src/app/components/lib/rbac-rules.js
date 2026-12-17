@@ -133,6 +133,7 @@ export const ROLE_ALLOWED_ROUTES = {
         "/next_panel/umpire-payments",
         "/next_panel/financial-summary",
         "/next_panel/email-center",
+        "/next_panel/message-center",
         "/next_panel/Settings",
     ],
 
@@ -205,6 +206,7 @@ export const ROLE_ALLOWED_ROUTES = {
         "/next_panel/umpire-payments",
         "/next_panel/financial-summary",
         "/next_panel/email-center",
+        "/next_panel/message-center",
         "/next_panel/Settings",
     ],
 
