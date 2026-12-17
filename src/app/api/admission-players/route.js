@@ -582,6 +582,7 @@ export async function POST(request) {
         await pool.getConnection();
 
     let uploadedFile = null;
+    let committed = false;
 
     try {
         const formData =
@@ -595,6 +596,11 @@ export async function POST(request) {
         const program_id =
             toNumberOrNull(
                 formData.get("program_id")
+            );
+
+        const batch_id =
+            toNumberOrNull(
+                formData.get("batch_id")
             );
 
         const first_name =
@@ -1019,6 +1025,7 @@ export async function POST(request) {
             }
 
             await connection.commit();
+            committed = true;
 
             const createdRow = await (async () => {
                 /* -----------------------------
@@ -1089,28 +1096,33 @@ export async function POST(request) {
             })();
 
             const playerFullName = [first_name, last_name].filter(Boolean).join(" ").trim() || admissionNo;
-            const emailNotification = await notifyPlayerAdmission({
-                email,
-                playerName: playerFullName,
-                guardianName: father_name || mother_name || null,
-                admissionNo,
-                academyId: authUser?.academy_id || null,
-                branchId: branch_id ? Number(branch_id) : null,
-                programId: program_id ? Number(program_id) : null,
-                batchId: batch_id ? Number(batch_id) : null,
-                ageGroupId: age_group_id ? Number(age_group_id) : null,
-                gender: gender || null,
-                phone: phone || null,
-                city: city || null,
-                state: state || null,
-                feePaid: paid_amount ? Number(paid_amount) : 0,
-                paymentMode: payment_mode,
-                transactionNo: transaction_no,
-                status,
-                userId: syncedUserId || null,
-                defaultPassword: playerDefaultPassword || null,
-                isUpdate: false,
-            });
+            let emailNotification = null;
+            try {
+                emailNotification = await notifyPlayerAdmission({
+                    email,
+                    playerName: playerFullName,
+                    guardianName: father_name || mother_name || null,
+                    admissionNo,
+                    academyId: authUser?.academy_id || null,
+                    branchId: branch_id ? Number(branch_id) : null,
+                    programId: program_id ? Number(program_id) : null,
+                    batchId: batch_id ? Number(batch_id) : null,
+                    ageGroupId: age_group_id ? Number(age_group_id) : null,
+                    gender: gender || null,
+                    phone: phone || null,
+                    city: city || null,
+                    state: state || null,
+                    feePaid: paid_amount ? Number(paid_amount) : 0,
+                    paymentMode: payment_mode,
+                    transactionNo: transaction_no,
+                    status,
+                    userId: syncedUserId || null,
+                    defaultPassword: playerDefaultPassword || null,
+                    isUpdate: false,
+                });
+            } catch (emailErr) {
+                console.error("ADMISSION PLAYER EMAIL NOTIFY ERROR:", emailErr);
+            }
 
             return NextResponse.json(
                 {
@@ -1136,8 +1148,8 @@ export async function POST(request) {
             error
         );
 
-        /* Delete uploaded file if DB operation failed */
-        if (uploadedFile?.url) {
+        /* Delete uploaded file only if DB commit did not succeed */
+        if (!committed && uploadedFile?.url) {
             await deleteFileByUrl(
                 uploadedFile.url
             );
@@ -1171,6 +1183,7 @@ export async function PUT(request, context) {
         await pool.getConnection();
 
     let uploadedFile = null;
+    let committed = false;
 
     try {
         const { id } = await context.params;
@@ -1203,6 +1216,9 @@ export async function PUT(request, context) {
             );
         const program_id = toNumberOrNull(
             formData.get("program_id")
+        );
+        const batch_id = toNumberOrNull(
+            formData.get("batch_id")
         );
         const first_name =
             formData.get("first_name");
@@ -1263,7 +1279,10 @@ export async function PUT(request, context) {
                 formData.get("role_id")
             );
 
-
+        const date_of_joining =
+            toNullable(
+                formData.get("date_of_joining")
+            );
 
         const start_date =
             toNullable(
@@ -1633,7 +1652,7 @@ export async function PUT(request, context) {
                         connection,
                         userProgramId: newProgResult.insertId,
                         admissionPlayersId: playerId,
-                        programId,
+                        programId: program_id,
                         branchId: branch_id,
                         userId: user_id,
                         startDate: start_date,
@@ -1646,6 +1665,7 @@ export async function PUT(request, context) {
             }
 
             await connection.commit();
+            committed = true;
 
         } catch (transactionError) {
             await connection.rollback();
@@ -1767,29 +1787,34 @@ export async function PUT(request, context) {
         );
 
         const playerFullName = [first_name, last_name].filter(Boolean).join(" ").trim() || existingPlayer.admission_no;
-        const emailNotification = await notifyPlayerAdmission({
-            email,
-            previousEmail: existingPlayer.email,
-            playerName: playerFullName,
-            guardianName: father_name || mother_name || null,
-            admissionNo: existingPlayer.admission_no,
-            academyId: authUser?.academy_id || null,
-            branchId: branch_id ? Number(branch_id) : null,
-            programId: program_id ? Number(program_id) : null,
-            batchId: batch_id ? Number(batch_id) : null,
-            ageGroupId: age_group_id ? Number(age_group_id) : null,
-            gender: gender || null,
-            phone: phone || null,
-            city: city || null,
-            state: state || null,
-            feePaid: paid_amount ? Number(paid_amount) : 0,
-            paymentMode: payment_mode,
-            transactionNo: transaction_no,
-            status,
-            userId: rows[0]?.user_id || existingPlayer.user_id || null,
-            isUpdate: true,
-            updatedFields,
-        });
+        let emailNotification = null;
+        try {
+            emailNotification = await notifyPlayerAdmission({
+                email,
+                previousEmail: existingPlayer.email,
+                playerName: playerFullName,
+                guardianName: father_name || mother_name || null,
+                admissionNo: existingPlayer.admission_no,
+                academyId: null,
+                branchId: branch_id ? Number(branch_id) : null,
+                programId: program_id ? Number(program_id) : null,
+                batchId: batch_id ? Number(batch_id) : null,
+                ageGroupId: age_group_id ? Number(age_group_id) : null,
+                gender: gender || null,
+                phone: phone || null,
+                city: city || null,
+                state: state || null,
+                feePaid: paid_amount ? Number(paid_amount) : 0,
+                paymentMode: payment_mode,
+                transactionNo: transaction_no,
+                status,
+                userId: rows[0]?.user_id || existingPlayer.user_id || null,
+                isUpdate: true,
+                updatedFields,
+            });
+        } catch (emailErr) {
+            console.error("ADMISSION PLAYER UPDATE EMAIL NOTIFY ERROR:", emailErr);
+        }
 
         return NextResponse.json(
             {
@@ -1814,7 +1839,7 @@ export async function PUT(request, context) {
          * New file was uploaded but DB update failed.
          * Remove it so we don't leave orphan files.
          */
-        if (uploadedFile?.url) {
+        if (!committed && uploadedFile?.url) {
             await deleteFileByUrl(
                 uploadedFile.url
             );
