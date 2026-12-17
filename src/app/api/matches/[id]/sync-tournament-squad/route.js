@@ -29,7 +29,7 @@ export async function POST(request, { params }) {
 
         // 1. Fetch match
         const [mRows] = await connection.query(
-            `SELECT id, tournament_id, team_a_id, team_b_id, academy_id FROM cst_matches WHERE id = ? LIMIT 1`,
+            `SELECT id, tournament_id, team_a_id, team_b_id, academy_id, branch_id, match_fee FROM cst_matches WHERE id = ? LIMIT 1`,
             [matchId]
         );
 
@@ -88,6 +88,15 @@ export async function POST(request, { params }) {
             vcByTeam[Number(row.team_id)] = (Number(row.vc_count) || 0) > 0;
         }
 
+        const [teamTypeRows] = await connection.query(
+            `SELECT id, team_type FROM cst_teams WHERE id IN (?, ?)`,
+            [Number(m.team_a_id), Number(m.team_b_id)]
+        );
+        const teamTypeById = Object.fromEntries(
+            teamTypeRows.map((t) => [Number(t.id), String(t.team_type || "").trim()])
+        );
+        const matchDefaultFee = Number(m.match_fee ?? 0) || 0;
+
         for (const p of tournamentPlayers) {
             const [exists] = await connection.query(
                 `SELECT id FROM cst_match_players 
@@ -110,6 +119,9 @@ export async function POST(request, { params }) {
 
             if (!exists.length) {
                 const tid = Number(p.team_id);
+                const isExternalTeam = teamTypeById[tid] === "External";
+                const playerFee = isExternalTeam ? 0 : matchDefaultFee;
+                const playerPaymentStatus = isExternalTeam || playerFee === 0 ? "Paid" : "Pending";
                 const currentPlaying = playingByTeam[tid] || 0;
                 const canBePlaying11 = currentPlaying < 11;
                 const roleStr = String(p.player_role || "").toLowerCase();
@@ -121,7 +133,7 @@ export async function POST(request, { params }) {
                 if (isCaptain) captainByTeam[tid] = true;
                 if (isViceCaptain) vcByTeam[tid] = true;
 
-                await connection.query(
+                const [insResult] = await connection.query(
                     `INSERT INTO cst_match_players (
                         match_id,
                         team_id,
@@ -138,7 +150,7 @@ export async function POST(request, { params }) {
                         player_fee,
                         paid_amount,
                         payment_status
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, 0, 'Paid')`,
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, 0, ?)`,
                     [
                         matchId,
                         tid,
@@ -151,8 +163,41 @@ export async function POST(request, { params }) {
                         isCaptain ? 1 : 0,
                         isViceCaptain ? 1 : 0,
                         isKeeper ? 1 : 0,
+                        playerFee,
+                        playerPaymentStatus,
                     ]
                 );
+                if (!isExternalTeam && m.academy_id) {
+                    await connection.query(
+                        `INSERT INTO cst_fee_status (
+                            academy_id,
+                            branch_id,
+                            fee_type,
+                            tournament_id,
+                            match_id,
+                            match_player_id,
+                            user_id,
+                            outside_player_id,
+                            fee_amount,
+                            paid_amount,
+                            status,
+                            remarks,
+                            created_by
+                        ) VALUES (?, ?, 'Match Player', ?, ?, ?, ?, ?, ?, 0, ?, 'Match player fee', ?)`,
+                        [
+                            Number(m.academy_id),
+                            m.branch_id ? Number(m.branch_id) : null,
+                            m.tournament_id,
+                            matchId,
+                            insResult.insertId,
+                            p.user_id ? Number(p.user_id) : null,
+                            p.outside_player_id ? Number(p.outside_player_id) : null,
+                            playerFee,
+                            playerFee === 0 ? "Paid" : "Pending",
+                            authUser?.id || null,
+                        ]
+                    );
+                }
                 count++;
             }
         }

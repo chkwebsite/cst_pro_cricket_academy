@@ -157,6 +157,8 @@ export async function GET(request) {
         m.match_type,
         m.overs,
         m.match_fee,
+        (SELECT mt.match_fee FROM cst_match_teams mt WHERE mt.match_id = m.id AND mt.team_side = 'A' LIMIT 1) AS team_a_fee,
+        (SELECT mt.match_fee FROM cst_match_teams mt WHERE mt.match_id = m.id AND mt.team_side = 'B' LIMIT 1) AS team_b_fee,
         m.match_date,
         m.match_time,
         m.ground_id,

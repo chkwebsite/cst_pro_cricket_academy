@@ -163,6 +163,7 @@ async function validateMatchTeam(connection, matchId, teamId) {
             m.academy_id,
             m.branch_id,
             m.tournament_id,
+            m.match_fee,
             tournament.academy_id AS tournament_academy_id,
             tournament.branch_id AS tournament_branch_id
          FROM cst_matches m
@@ -199,7 +200,40 @@ async function validateMatchTeam(connection, matchId, teamId) {
         [teamId]
     );
 
-    return { valid: true, match, team: teams[0] || {} };
+    const [matchTeamRows] = await connection.execute(
+        `SELECT match_fee
+         FROM cst_match_teams
+         WHERE match_id = ? AND team_id = ?
+         LIMIT 1`,
+        [matchId, teamId]
+    );
+
+    let tournamentPlayerFee = 0;
+    if (match.tournament_id) {
+        const [tournFeeRows] = await connection.execute(
+            `SELECT ttp.player_fee
+             FROM cst_tournament_team_players ttp
+             JOIN cst_tournament_teams tt ON tt.id = ttp.tournament_team_id
+             WHERE tt.tournament_id = ?
+               AND tt.team_id = ?
+               AND ttp.player_fee > 0
+             LIMIT 1`,
+            [match.tournament_id, teamId]
+        );
+        tournamentPlayerFee = Number(tournFeeRows[0]?.player_fee ?? 0) || 0;
+    }
+
+    const matchTeamFee = Number(matchTeamRows[0]?.match_fee ?? 0) || 0;
+    const matchFee = Number(match.match_fee ?? 0) || 0;
+    const defaultPlayerFee = matchTeamFee > 0
+        ? matchTeamFee
+        : matchFee > 0
+        ? matchFee
+        : tournamentPlayerFee > 0
+        ? tournamentPlayerFee
+        : 0;
+
+    return { valid: true, match, team: teams[0] || {}, defaultPlayerFee };
 }
 
 function validateSelection(body) {
@@ -488,14 +522,23 @@ export async function POST(request) {
             errors.player_ref = player.message;
         }
 
-        const playerFee = body.player_fee === undefined ? 0 : Number(body.player_fee);
-        const paidAmount = body.paid_amount === undefined ? 0 : Number(body.paid_amount);
+        const hasExplicitPlayerFee =
+            body.player_fee !== undefined &&
+            body.player_fee !== null &&
+            String(body.player_fee).trim() !== "";
+        const requestedPlayerFee = hasExplicitPlayerFee ? Number(body.player_fee) : null;
+        const paidAmount =
+            body.paid_amount === undefined || body.paid_amount === null || String(body.paid_amount).trim() === ""
+                ? 0
+                : Number(body.paid_amount);
 
-        if (!Number.isFinite(playerFee) || playerFee < 0) {
+        if (requestedPlayerFee !== null && (!Number.isFinite(requestedPlayerFee) || requestedPlayerFee < 0)) {
             errors.player_fee = "Player fee must be zero or greater.";
         }
 
-        if (!Number.isFinite(paidAmount) || paidAmount < 0 || paidAmount > playerFee) {
+        if (!Number.isFinite(paidAmount) || paidAmount < 0) {
+            errors.paid_amount = "Paid amount must be zero or greater.";
+        } else if (requestedPlayerFee !== null && requestedPlayerFee > 0 && paidAmount > requestedPlayerFee) {
             errors.paid_amount = "Paid amount must be between zero and player fee.";
         }
 
@@ -580,7 +623,26 @@ export async function POST(request) {
                 { status: 400 }
             );
         }
-        const finalPlayerFee = isExternalTeam ? 0 : playerFee;
+        const allowZeroFee = toBoolean(body.allow_zero_fee);
+        const resolvedPlayerFee = isExternalTeam
+            ? 0
+            : requestedPlayerFee === null
+            ? matchTeam.defaultPlayerFee
+            : (requestedPlayerFee === 0 && !allowZeroFee && paidAmount === 0 && matchTeam.defaultPlayerFee > 0)
+            ? matchTeam.defaultPlayerFee
+            : requestedPlayerFee;
+        if (!isExternalTeam && paidAmount > resolvedPlayerFee) {
+            await connection.rollback();
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: "Paid amount must be between zero and player fee.",
+                    errors: { paid_amount: "Paid amount must be between zero and player fee." },
+                },
+                { status: 400 }
+            );
+        }
+        const finalPlayerFee = resolvedPlayerFee;
         const finalPaidAmount = isExternalTeam ? 0 : paidAmount;
         const finalPaymentStatus = isExternalTeam || finalPlayerFee === 0
             ? "Not Generated"

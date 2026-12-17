@@ -34,16 +34,34 @@ const EMPTY_FORM = {
     status: "1",
 };
 
+const resolveDefaultPlayerFee = (match, teamId) => {
+    if (!match || !teamId) return 0;
+    const isA = Number(teamId) === Number(match.team_a_id);
+    const isB = Number(teamId) === Number(match.team_b_id);
+    const sideFee = isA ? Number(match.team_a_fee) : isB ? Number(match.team_b_fee) : 0;
+    const matchFee = Number(match.match_fee);
+    const tournFee = Number(match.tournament_player_fee);
+    if (Number.isFinite(sideFee) && sideFee > 0) return sideFee;
+    if (Number.isFinite(matchFee) && matchFee > 0) return matchFee;
+    if (Number.isFinite(tournFee) && tournFee > 0) return tournFee;
+    return 0;
+};
+
 export default function MatchPlayerForm({ id = null, returnTo = "/next_panel/match-players" }) {
     const router = useRouter();
     const searchParams = useSearchParams();
     const isEdit = Boolean(id);
     const me = useCurrentUser();
 
+    const initialMatchId = searchParams.get("match_id") || "";
+    const initialTeamId = searchParams.get("team_id") || "";
+
     const [formData, setFormData] = useState({
         ...EMPTY_FORM,
-        match_id: searchParams.get("match_id") || "",
+        match_id: initialMatchId,
+        team_id: initialTeamId,
     });
+    const [feeManuallyEdited, setFeeManuallyEdited] = useState(false);
     const [matches, setMatches] = useState([]);
     const [matchExistingPlayers, setMatchExistingPlayers] = useState([]);
     const [matchExistingPlayersLoading, setMatchExistingPlayersLoading] = useState(false);
@@ -186,12 +204,26 @@ export default function MatchPlayerForm({ id = null, returnTo = "/next_panel/mat
                     rows = rows.filter((m) => !m.academy_id || Number(m.academy_id) === Number(me.academyId));
                 }
                 setMatches(rows);
+                if (!isEdit && initialMatchId && initialTeamId) {
+                    const matched = rows.find((m) => Number(m.id) === Number(initialMatchId));
+                    if (matched) {
+                        const tType = Number(initialTeamId) === Number(matched.team_a_id)
+                            ? matched.team_a_type
+                            : Number(initialTeamId) === Number(matched.team_b_id)
+                            ? matched.team_b_type
+                            : "";
+                        const autoFee = tType === "External" ? 0 : resolveDefaultPlayerFee(matched, initialTeamId);
+                        if (autoFee > 0) {
+                            setFormData((prev) => (Number(prev.player_fee) > 0 ? prev : { ...prev, player_fee: autoFee }));
+                        }
+                    }
+                }
             } catch (err) {
                 if (err.name !== "AbortError") setError(err.message);
             }
         })();
         return () => controller.abort();
-    }, [me.ready, me.role, me.academyId]);
+    }, [me.ready, me.role, me.academyId, isEdit, initialMatchId, initialTeamId]);
 
     useEffect(() => {
         if (!formData.match_id) return;
@@ -354,6 +386,12 @@ export default function MatchPlayerForm({ id = null, returnTo = "/next_panel/mat
             ? registeredPlayerOptions.find((player) => Number(player.user_id) === Number(value))
             : null;
 
+        if (name === "player_fee") {
+            setFeeManuallyEdited(true);
+        }
+        if (name === "match_id" || name === "team_id") {
+            setFeeManuallyEdited(false);
+        }
         if (name === "match_id") {
             setMatchExistingPlayers([]);
             setMatchExistingPlayersLoading(Boolean(value));
@@ -390,7 +428,13 @@ export default function MatchPlayerForm({ id = null, returnTo = "/next_panel/mat
 
         setFormData((prev) => {
             const next = { ...prev, [name]: type === "checkbox" ? checked : value };
-            if (name === "match_id") {
+            if (name === "player_fee") {
+            setFeeManuallyEdited(true);
+        }
+        if (name === "match_id" || name === "team_id") {
+            setFeeManuallyEdited(false);
+        }
+        if (name === "match_id") {
                 next.team_id = "";
                 next.player_ref = "";
                 next.jersey_no = "";
@@ -417,16 +461,8 @@ export default function MatchPlayerForm({ id = null, returnTo = "/next_panel/mat
                         next.player_source = "user_id";
                     }
                     if (value && currentMatch) {
-                        const matchFee = Number(currentMatch.match_fee);
-                        const tournFee = Number(currentMatch.tournament_player_fee);
-                        const autoFee = (Number.isFinite(matchFee) && matchFee > 0)
-                            ? matchFee
-                            : (Number.isFinite(tournFee) && tournFee > 0)
-                            ? tournFee
-                            : 0;
-                        if (autoFee > 0) {
-                            next.player_fee = autoFee;
-                        }
+                        const autoFee = resolveDefaultPlayerFee(currentMatch, value);
+                        next.player_fee = autoFee > 0 ? autoFee : 0;
                     }
                 }
             }
@@ -497,6 +533,9 @@ export default function MatchPlayerForm({ id = null, returnTo = "/next_panel/mat
                     [formData.player_source]: Number(ref),
                     jersey_no: formData.jersey_no.trim() || playerRecord?.jersey_no || playerRecord?.jersey_number || null,
                     player_fee: playerFee,
+                    ...(!isEdit && !isExternalTeam && feeManuallyEdited && playerFee === 0
+                        ? { allow_zero_fee: true }
+                        : {}),
                     ...(!isEdit ? {
                         paid_amount: paidAmount,
                         payment_mode: formData.payment_mode,

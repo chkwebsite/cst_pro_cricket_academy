@@ -93,6 +93,8 @@ export async function GET(request, { params }) {
             `
     SELECT
     m.*,
+        (SELECT mt.match_fee FROM cst_match_teams mt WHERE mt.match_id = m.id AND mt.team_side = 'A' LIMIT 1) AS team_a_fee,
+        (SELECT mt.match_fee FROM cst_match_teams mt WHERE mt.match_id = m.id AND mt.team_side = 'B' LIMIT 1) AS team_b_fee,
         a.academy_name,
         b.branch_name,
         t.tournament_name,
@@ -839,25 +841,53 @@ export async function PUT(request, { params }) {
             ]
         );
 
+        const syncMatchSideFee = async (side, teamId, effectiveFee) => {
+            if (effectiveFee === null || !Number.isFinite(effectiveFee) || effectiveFee < 0) return;
+            await connection.execute(
+                `UPDATE cst_match_teams SET match_fee = ? WHERE match_id = ? AND team_side = ?`,
+                [effectiveFee, matchId, side]
+            );
+            if (effectiveFee <= 0 || !Number(teamId)) return;
+            const [tRows] = await connection.execute(
+                `SELECT team_type FROM cst_teams WHERE id = ? LIMIT 1`,
+                [Number(teamId)]
+            );
+            if (String(tRows[0]?.team_type || "").trim() === "External") return;
+
+            await connection.execute(
+                `UPDATE cst_match_players
+                 SET player_fee = ?,
+                     payment_status = CASE WHEN COALESCE(paid_amount, 0) >= ? THEN 'Paid' WHEN COALESCE(paid_amount, 0) > 0 THEN 'Partial' ELSE 'Pending' END
+                 WHERE match_id = ?
+                   AND team_id = ?
+                   AND COALESCE(player_fee, 0) = 0
+                   AND COALESCE(paid_amount, 0) = 0`,
+                [effectiveFee, effectiveFee, matchId, Number(teamId)]
+            );
+            await connection.execute(
+                `UPDATE cst_fee_status
+                 SET fee_amount = ?,
+                     status = CASE WHEN status = 'Cancelled' THEN 'Cancelled' WHEN COALESCE(paid_amount, 0) >= ? THEN 'Paid' WHEN COALESCE(paid_amount, 0) > 0 THEN 'Partial' ELSE 'Pending' END
+                 WHERE match_id = ?
+                   AND fee_type = 'Match Player'
+                   AND COALESCE(fee_amount, 0) = 0
+                   AND COALESCE(paid_amount, 0) = 0
+                   AND match_player_id IN (
+                       SELECT id FROM cst_match_players WHERE match_id = ? AND team_id = ?
+                   )`,
+                [effectiveFee, effectiveFee, matchId, matchId, Number(teamId)]
+            );
+        };
+
         const effectiveFeeA = body.team_a_fee !== undefined && body.team_a_fee !== null && body.team_a_fee !== ""
             ? Number(body.team_a_fee)
             : (body.match_fee !== undefined && body.match_fee !== null && body.match_fee !== "" ? Number(body.match_fee) : null);
-        if (effectiveFeeA !== null && Number.isFinite(effectiveFeeA) && effectiveFeeA >= 0) {
-            await connection.execute(
-                `UPDATE cst_match_teams SET match_fee = ? WHERE match_id = ? AND team_side = 'A'`,
-                [effectiveFeeA, matchId]
-            );
-        }
+        await syncMatchSideFee("A", team_a_id, effectiveFeeA);
 
         const effectiveFeeB = body.team_b_fee !== undefined && body.team_b_fee !== null && body.team_b_fee !== ""
             ? Number(body.team_b_fee)
             : (body.match_fee !== undefined && body.match_fee !== null && body.match_fee !== "" ? Number(body.match_fee) : null);
-        if (effectiveFeeB !== null && Number.isFinite(effectiveFeeB) && effectiveFeeB >= 0) {
-            await connection.execute(
-                `UPDATE cst_match_teams SET match_fee = ? WHERE match_id = ? AND team_side = 'B'`,
-                [effectiveFeeB, matchId]
-            );
-        }
+        await syncMatchSideFee("B", team_b_id, effectiveFeeB);
 
         const [updatedRows] = await connection.execute(
             "SELECT * FROM cst_matches WHERE id = ?",
