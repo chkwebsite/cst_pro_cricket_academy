@@ -265,7 +265,40 @@ export default function MatchPlayerForm({ id = null, returnTo = "/next_panel/mat
                 const res = await fetch(`/api/team-players?${params.toString()}`, { signal: controller.signal });
                 const result = await res.json();
                 if (!res.ok || !result.success) throw new Error(result.message || "Unable to load this team's registered players");
-                setRegisteredPlayers(result.data || []);
+
+                const teamRows = Array.isArray(result.data) ? result.data.filter((p) => p.user_id) : [];
+                let combinedRows = teamRows;
+
+                // For External/non-Academy teams (or teams without roster rows), also show all academy registered players
+                // so users not in this match are selectable and already-selected match users appear disabled in red.
+                if (isExternalTeam || allowsExternalTeamPlayers || teamRows.length === 0) {
+                    try {
+                        const targetAcademyId = selectedMatch?.academy_id || (me.role !== "super_admin" ? me.academyId : "");
+                        const admParams = new URLSearchParams({ status: "1" });
+                        if (targetAcademyId) admParams.set("academy_id", String(targetAcademyId));
+                        const admRes = await fetch(`/api/admission-players?${admParams.toString()}`, { signal: controller.signal });
+                        const admJson = await admRes.json();
+                        if (admRes.ok && admJson.success && Array.isArray(admJson.data)) {
+                            const seenUserIds = new Set(teamRows.map((r) => Number(r.user_id)));
+                            const academyUsers = admJson.data
+                                .filter((p) => p.user_id && (!p.role_name || p.role_name.toLowerCase().includes("player")))
+                                .filter((p) => !seenUserIds.has(Number(p.user_id)))
+                                .map((p) => ({
+                                    id: `adm-${p.user_id}`,
+                                    user_id: p.user_id,
+                                    player_name: p.name || [p.first_name, p.last_name].filter(Boolean).join(" ").trim() || p.email || `User #${p.user_id}`,
+                                    player_email: p.email || "",
+                                    player_phone: p.phone || p.mobile || "",
+                                    jersey_no: p.jersey_no || "",
+                                }));
+                            combinedRows = [...teamRows, ...academyUsers];
+                        }
+                    } catch (admErr) {
+                        if (admErr?.name === "AbortError") throw admErr;
+                    }
+                }
+
+                setRegisteredPlayers(combinedRows);
                 setRegisteredPlayersTeamId(String(formData.team_id));
             } catch (err) {
                 if (err.name !== "AbortError") setError(err.message);
@@ -276,7 +309,7 @@ export default function MatchPlayerForm({ id = null, returnTo = "/next_panel/mat
 
         loadTeamPlayers();
         return () => controller.abort();
-    }, [formData.team_id, formData.player_source]);
+    }, [formData.team_id, formData.player_source, isExternalTeam, allowsExternalTeamPlayers, selectedMatch?.academy_id, me.role, me.academyId]);
 
     useEffect(() => {
         if (formData.player_source !== "outside_player_id") return;
@@ -774,6 +807,7 @@ export default function MatchPlayerForm({ id = null, returnTo = "/next_panel/mat
                                                     ? player.user_id
                                                     : player.id;
                                                 const alreadyPlaying = matchExistingPlayers.find((mp) =>
+                                                    Number(mp.status ?? 1) === 1 &&
                                                     Number(mp[formData.player_source]) === Number(playerId)
                                                 );
                                                 const checked = selectedPlayerIds.includes(String(playerId));
@@ -785,7 +819,7 @@ export default function MatchPlayerForm({ id = null, returnTo = "/next_panel/mat
                                                 return (
                                                     <label
                                                         key={player.id}
-                                                        className={`d-flex align-items-center gap-2 border rounded-2 px-2 py-2 ${alreadyPlaying ? "bg-light text-muted" : ""}`}
+                                                        className={`d-flex align-items-center gap-2 border rounded-2 px-2 py-2 ${alreadyPlaying ? "bg-danger-subtle bg-opacity-25 border-danger-subtle text-muted" : ""}`}
                                                     >
                                                         <input
                                                             className="form-check-input m-0"
@@ -804,8 +838,8 @@ export default function MatchPlayerForm({ id = null, returnTo = "/next_panel/mat
                                                             <span className="d-block">{playerLabel}</span>
                                                             {secondary && <small className="text-muted">{secondary}</small>}
                                                             {alreadyPlaying && (
-                                                                <small className="d-block text-danger">
-                                                                    Already in this match ({alreadyPlaying.team_name || "another team"})
+                                                                <small className="d-block text-danger fw-semibold">
+                                                                    Already selected in this match ({alreadyPlaying.team_name || "another team"})
                                                                 </small>
                                                             )}
                                                         </span>

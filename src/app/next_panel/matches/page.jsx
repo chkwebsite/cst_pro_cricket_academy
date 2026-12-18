@@ -1,8 +1,9 @@
 "use client";
 
-import { ArrowBigLeft, ArrowLeft, Ban, Edit, MapPin, Search, SearchSlash, Swords, Trophy, UsersRound } from "lucide-react";
+import { ArrowBigLeft, ArrowLeft, ArrowRight, Ban, Edit, MapPin, Search, SearchSlash, Swords, Trophy, UsersRound, X } from "lucide-react";
 import Link from "next/link";
 import { useState, useEffect } from "react";
+import { createPortal } from "react-dom";
 import GroundDetailsModal from "../components/GroundDetailsModal";
 import Pagination from "../components/Pagination";
 import { useUser } from "../components/UserContext";
@@ -97,7 +98,16 @@ export default function MatchesPage({
     const [page, setPage] = useState(1);
     const PAGE_SIZE = 10;
     const [groundDetailsId, setGroundDetailsId] = useState(null);
-    const [openPlayersMenuMatchId, setOpenPlayersMenuMatchId] = useState("");
+    const [openPlayersMatch, setOpenPlayersMatch] = useState(null);
+
+    useEffect(() => {
+        if (!openPlayersMatch) return;
+        const onKeyDown = (e) => {
+            if (e.key === "Escape") setOpenPlayersMatch(null);
+        };
+        window.addEventListener("keydown", onKeyDown);
+        return () => window.removeEventListener("keydown", onKeyDown);
+    }, [openPlayersMatch]);
 
     // Filters (all supported server-side by GET /api/matches)
     const [search, setSearch] = useState("");
@@ -418,51 +428,17 @@ export default function MatchesPage({
                                                 <td>
                                                     <div className="d-flex justify-content-start gap-2">
                                                         {!isUmpire && onOpenMatchPlayersForTeam && (
-                                                            <div className={`dropdown position-relative ${isLastMatchRow ? "dropup" : ""}`}>
-                                                                <button
-                                                                    type="button"
-                                                                    className="btn btn-outline-success"
-                                                                    onClick={() => setOpenPlayersMenuMatchId((current) => String(current) === String(item.id) ? "" : String(item.id))}
-                                                                    aria-label={`Choose a team to manage players for ${item.match_no || `Match #${item.id}`}`}
-                                                                    aria-haspopup="menu"
-                                                                    aria-expanded={String(openPlayersMenuMatchId) === String(item.id)}
-                                                                    title="Manage match players"
-                                                                >
-                                                                    <UsersRound size={16} />
-                                                                </button>
-                                                                {String(openPlayersMenuMatchId) === String(item.id) && (
-                                                                    <div
-                                                                        className="dropdown-menu show p-2"
-                                                                        role="menu"
-                                                                        style={{
-                                                                            minWidth: "220px",
-                                                                            top: isLastMatchRow ? "auto" : "100%",
-                                                                            bottom: isLastMatchRow ? "100%" : "auto",
-                                                                            marginBottom: isLastMatchRow ? "0.25rem" : undefined,
-                                                                        }}
-                                                                    >
-                                                                        <div className="dropdown-header">Choose a team</div>
-                                                                        {matchTeams.map((team) => (
-                                                                            <button
-                                                                                key={team.id}
-                                                                                type="button"
-                                                                                className="dropdown-item rounded-2"
-                                                                                role="menuitem"
-                                                                                onClick={() => {
-                                                                                    setOpenPlayersMenuMatchId("");
-                                                                                    onOpenMatchPlayersForTeam({
-                                                                                        matchId: item.id,
-                                                                                        teamId: team.id,
-                                                                                    });
-                                                                                }}
-                                                                            >
-                                                                                <span className="text-muted me-2">{team.label}</span>
-                                                                                {team.name}
-                                                                            </button>
-                                                                        ))}
-                                                                    </div>
-                                                                )}
-                                                            </div>
+                                                            <button
+                                                                type="button"
+                                                                className="btn btn-outline-success"
+                                                                onClick={() => setOpenPlayersMatch(item)}
+                                                                aria-label={`Choose a team to manage players for ${item.match_no || `Match #${item.id}`}`}
+                                                                aria-haspopup="dialog"
+                                                                aria-expanded={String(openPlayersMatch?.id || "") === String(item.id)}
+                                                                title="Manage match players"
+                                                            >
+                                                                <UsersRound size={16} />
+                                                            </button>
                                                         )}
                                                         <Link
                                                             href={`/next_panel/matches/${item.id}/scorecard`}
@@ -638,6 +614,110 @@ export default function MatchesPage({
                 </div>
             </div>
             {groundDetailsId && <GroundDetailsModal groundId={groundDetailsId} onClose={() => setGroundDetailsId(null)} />}
+            {openPlayersMatch && typeof document !== "undefined" && createPortal(
+                <>
+                    <div
+                        className="modal fade show d-block"
+                        tabIndex={-1}
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="manageMatchPlayersModalTitle"
+                        onClick={() => setOpenPlayersMatch(null)}
+                    >
+                        <div
+                            className="modal-dialog modal-dialog-centered external-team-player-dialog"
+                            style={{ maxWidth: "460px" }}
+                            onClick={(e) => e.stopPropagation()}
+                        >
+                            <div className="modal-content rounded-4 border-0 shadow-lg overflow-hidden" style={{ maxHeight: "calc(100dvh - 24px)" }}>
+                                <div className="modal-header border-bottom bg-light py-3 px-4">
+                                    <div>
+                                        <h6 className="modal-title fw-bold mb-0 text-dark d-flex align-items-center gap-2" id="manageMatchPlayersModalTitle">
+                                            <UsersRound size={18} className="text-success" />
+                                            <span>Manage Match Players</span>
+                                        </h6>
+                                        <small className="text-muted">
+                                            {openPlayersMatch.match_no ? `${openPlayersMatch.match_no} · ` : ""}
+                                            {openPlayersMatch.team_a_name || "Team A"} vs {openPlayersMatch.team_b_name || "Team B"}
+                                        </small>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        className="btn-close"
+                                        aria-label="Close"
+                                        onClick={() => setOpenPlayersMatch(null)}
+                                    />
+                                </div>
+                                <div className="modal-body p-3 p-sm-4">
+                                    <div className="small text-muted fw-semibold mb-3">
+                                        Choose a team to view or manage match squad players:
+                                    </div>
+                                    <div className="d-grid gap-2">
+                                        {[
+                                            {
+                                                id: openPlayersMatch.team_a_id,
+                                                name: openPlayersMatch.team_a_name,
+                                                type: openPlayersMatch.team_a_type,
+                                                label: "Team A",
+                                            },
+                                            {
+                                                id: openPlayersMatch.team_b_id,
+                                                name: openPlayersMatch.team_b_name,
+                                                type: openPlayersMatch.team_b_type,
+                                                label: "Team B",
+                                            },
+                                        ]
+                                            .filter((t) => t.id)
+                                            .map((team) => (
+                                                <button
+                                                    key={team.id}
+                                                    type="button"
+                                                    className="btn btn-outline-success text-start d-flex align-items-center justify-content-between gap-2 p-3 rounded-3"
+                                                    onClick={() => {
+                                                        const selectedMatchId = openPlayersMatch.id;
+                                                        setOpenPlayersMatch(null);
+                                                        onOpenMatchPlayersForTeam({
+                                                            matchId: selectedMatchId,
+                                                            teamId: team.id,
+                                                        });
+                                                    }}
+                                                >
+                                                    <div className="d-flex flex-column">
+                                                        <div className="d-flex align-items-center gap-2">
+                                                            <span className="badge bg-success-subtle text-success border border-success-subtle">
+                                                                {team.label}
+                                                            </span>
+                                                            {team.type && (
+                                                                <span className="badge bg-light text-secondary border">
+                                                                    {team.type}
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                        <span className="fw-bold text-dark mt-1">
+                                                            {team.name || team.label}
+                                                        </span>
+                                                    </div>
+                                                    <ArrowRight size={18} className="flex-shrink-0" />
+                                                </button>
+                                            ))}
+                                    </div>
+                                </div>
+                                <div className="modal-footer border-top bg-light py-2 px-4">
+                                    <button
+                                        type="button"
+                                        className="btn btn-sm btn-secondary d-inline-flex align-items-center gap-1"
+                                        onClick={() => setOpenPlayersMatch(null)}
+                                    >
+                                        <X size={14} /> Close
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div className="modal-backdrop fade show" />
+                </>,
+                document.body
+            )}
         </div>
     );
 }
