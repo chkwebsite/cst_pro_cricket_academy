@@ -2,7 +2,7 @@ import { createWebsiteMetadata } from "../components/lib/seo";
 
 export const metadata = createWebsiteMetadata({
   title: "My Ground & Turf Slot Bookings",
-  description: "View and manage your reserved cricket turf slots, match dates, and ground bookings in CST Cricket Academy MIS.",
+  description: "View and manage your reserved cricket turf slots, match dates, and ground bookings in CST Sports MIS.",
   path: "/my-bookings",
   canonical: false,
   robots: {

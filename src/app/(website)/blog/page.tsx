@@ -8,13 +8,24 @@ import {
 import BlogPreviewGrid from "../components/saas/BlogPreviewGrid";
 
 export const metadata = createWebsiteMetadata({
-  title: "Sports Academy Insights & Blog — Management, Fees & Digital Operations",
+  title: "Sports Academy Management Blog & Guides",
   description:
-    "Read expert guides on managing cricket academies digitally, tracking 12-month sports academy fees, automating attendance, and scaling multi-branch clubs in India.",
+    "Read practical guides on running a cricket academy digitally, tracking sports fees, automating player attendance, and managing multi-branch academies in India.",
   path: "/blog",
-  ogTitle: "Latest Insights for Sports Academy Owners | CST Sports Blog",
+  keywords: [
+    "Sports Academy Management Blog",
+    "Cricket Academy Operations Guide",
+    "How to Manage Sports Academy Fees",
+    "Cricket Academy Software India Guide",
+    "Multi Branch Academy Management Tips",
+    "Academy Attendance Best Practices",
+  ],
+  ogTitle: "Insights & Guides for Sports Academy Owners | CST Sports Blog",
   ogDescription:
-    "8 practical guides for sports academy owners, directors, and coaches on software, fees, attendance & growth.",
+    "Actionable articles on digital fee tracking, batch attendance, tournament workflows, and multi-branch cricket academy management.",
+  twitterTitle: "Sports Academy Management Blog | CST Sports MIS",
+  twitterDescription:
+    "Expert guides for sports academy owners, coaches, and sports club administrators in India.",
 });
 
 export default function BlogIndexPage() {

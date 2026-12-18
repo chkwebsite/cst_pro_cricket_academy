@@ -4,24 +4,24 @@ import CtaSection from "../components/home/CtaSection";
 import { createWebsiteMetadata } from "../components/lib/seo";
 
 export const metadata = createWebsiteMetadata({
-  title: "Associate Academies Directory | Cricket Academy Software India",
+  title: "Associate Cricket & Sports Academies Directory",
   description:
-    "Explore active cricket academies powered by CST Cricket Academy Management Software and Sports Academy Management System — India's trusted Sports Club Management Software network.",
+    "Browse verified partner academies and training centers powered by CST Sports MIS across India for digital player records, fee tracking, and tournaments.",
   path: "/academies",
   keywords: [
     "Associate Cricket Academies",
-    "Cricket Academy Directory",
-    "Registered Cricket Academies",
-    "CST Sports Associate Academies",
+    "Cricket Academy Directory India",
+    "Partner Sports Academies",
     "Cricket Coaching Centers India",
+    "Sports Academy Network",
+    "CST Sports Associate Academies",
   ],
-  ogTitle:
-    "Associate Academies Directory | Cricket Academy Management Software India",
+  ogTitle: "Associate Academies Directory | CST Sports MIS India",
   ogDescription:
-    "Browse cricket academies connected on CST Cricket Academy Software India — unified Sports Club Management Software & Sports Fee Management Software.",
-  twitterTitle: "Associate Cricket Academies | CST Cricket Academy Software India",
+    "Discover registered cricket and multi-sport academies managing operations digitally on the CST Sports platform.",
+  twitterTitle: "Associate Cricket Academies | CST Sports MIS",
   twitterDescription:
-    "Explore registered academies running on CST Sports Academy Management System.",
+    "Explore verified partner academies powered by CST Sports Academy Management Software.",
 });
 
 export default function AcademiesPage() {

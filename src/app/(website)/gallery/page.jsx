@@ -4,23 +4,23 @@ import CtaSection from "../components/home/CtaSection";
 import { createWebsiteMetadata } from "../components/lib/seo";
 
 export const metadata = createWebsiteMetadata({
-  title: "Academy Photo & Video Gallery | Cricket Academy Management Software",
+  title: "Cricket Academy Photo & Video Gallery",
   description:
-    "Browse match highlights, tournament albums, and net sessions organized inside CST Cricket Academy Management Software & Sports Academy Management System India.",
+    "Explore training session photos, match highlights, and tournament media albums organized by category inside CST Sports MIS.",
   path: "/gallery",
   keywords: [
     "Cricket Academy Gallery",
-    "Cricket Match Photos and Videos",
-    "Academy Gallery Management MIS",
+    "Match Photos and Videos",
+    "Academy Media Management",
     "Cricket Tournament Highlights",
-    "Cricket Training Media Albums",
+    "Cricket Training Photos",
   ],
-  ogTitle: "Academy Photo & Video Gallery | Cricket Academy Software India",
+  ogTitle: "Academy Photo & Video Gallery | CST Sports MIS",
   ogDescription:
-    "Explore training, match, and tournament albums managed via CST Sports Club Management Software & Cricket Academy Management Software.",
-  twitterTitle: "Academy Gallery | CST Cricket Academy Software India",
+    "Browse curated training, match-day, and championship albums published through CST Sports MIS.",
+  twitterTitle: "Academy Photo & Video Gallery | CST Sports MIS",
   twitterDescription:
-    "Match moments, net sessions, and albums managed inside CST Sports Academy Management System.",
+    "Training sessions, match highlights, and tournament photo albums on CST Sports.",
 });
 
 export default function GalleryPage() {

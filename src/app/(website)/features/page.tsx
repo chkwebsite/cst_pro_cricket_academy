@@ -9,13 +9,24 @@ import FeatureCardsGrid from "../components/saas/FeatureCardsGrid";
 import MisPreviewShowcase from "../components/saas/MisPreviewShowcase";
 
 export const metadata = createWebsiteMetadata({
-  title: "Sports Academy Management Software Features (15 Modules)",
+  title: "15 Academy Management Modules & Features",
   description:
-    "Explore all 15 modules inside CST Sports MIS: Player Management, Admissions, 12-Month Fee Matrix, Attendance, Coaches, Staff, Multi-Branch, Matches, Tournaments, Teams, Analytics & RBAC.",
+    "Explore 15 modules in CST Sports MIS: player admissions, 12-month sports fee management, batch attendance, coaches, branches, matches, and tournaments.",
   path: "/features",
-  ogTitle: "CST Sports MIS Features — Complete Sports Academy ERP",
+  keywords: [
+    "Sports Academy Management Software Features",
+    "Sports Fee Management Software",
+    "Player Management Software",
+    "Academy Attendance Software",
+    "Cricket Tournament Management Software",
+    "Sports Academy ERP",
+  ],
+  ogTitle: "CST Sports MIS Features — 15 Modules for Sports Academies",
   ogDescription:
-    "Detailed walkthrough of every implemented module in CST Sports MIS, with clear Coming Soon status where applicable.",
+    "Player records, admissions, 12-month fee matrix, attendance tracking, multi-branch isolation, matches, tournaments, and role-based access control.",
+  twitterTitle: "15 Sports Academy Management Features | CST Sports MIS",
+  twitterDescription:
+    "See every implemented module inside CST Sports MIS, from player onboarding and fee collection to live match scorecards.",
 });
 
 export default function FeaturesPage() {

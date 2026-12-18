@@ -1,8 +1,8 @@
 import { createWebsiteMetadata } from "../components/lib/seo";
 
 export const metadata = createWebsiteMetadata({
-  title: "Secure Checkout — Pro Shop",
-  description: "Complete your cricket equipment order securely with CST Cricket Academy MIS.",
+  title: "Secure Checkout — Pro Store",
+  description: "Complete your cricket equipment order securely on CST Sports.",
   path: "/checkout",
   canonical: false,
   robots: {

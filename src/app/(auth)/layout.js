@@ -7,18 +7,17 @@ import { mergeSeoKeywords } from "../(website)/components/lib/seo";
 export const metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://cstsports.in"),
   title: {
-    default: "Academy Portal Sign In & Registration | CST Cricket Academy Management Software",
-    template: "%s | CST Cricket Academy Management Software",
+    default: "Academy Portal Sign In & Registration | CST Sports MIS",
+    template: "%s | CST Sports MIS",
   },
   description:
-    "Sign in or register on CST Cricket Academy Management Software & Sports Academy Management System India — unified Sports Club Management Software and Sports Fee Management Software.",
+    "Sign in or register your sports academy on CST Sports MIS to manage players, admissions, fees, attendance, coaches, grounds, and matches.",
   keywords: mergeSeoKeywords([
-    "Cricket Academy MIS Login",
-    "Register Cricket Academy Online",
-    "Cricket Academy Management Portal",
+    "CST Sports Login",
+    "Register Sports Academy Online",
     "Academy Admin Sign In",
     "Player and Coach Portal",
-    "CST Cricket Academy MIS",
+    "Sports Academy Management Software",
   ]),
   icons: {
     icon: "/images/website/icon-512.png",

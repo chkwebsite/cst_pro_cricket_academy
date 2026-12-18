@@ -3,28 +3,24 @@ import GroundBookingSection from "../components/ground-booking/GroundBookingSect
 import { createWebsiteMetadata } from "../components/lib/seo";
 
 export const metadata = createWebsiteMetadata({
-  title: "Cricket Ground Slot Booking | Sports Club & Fee Management Software",
+  title: "Online Cricket Ground & Slot Booking",
   description:
-    "Online turf slot booking powered by CST Cricket Academy Management Software, Sports Club Management Software, and Sports Fee Management Software India — zero conflicts, real-time availability, and fee receipts.",
+    "Check live turf availability, reserve cricket ground slots online, prevent double bookings, and track slot fee receipts in CST Sports MIS.",
   path: "/ground-booking",
   keywords: [
+    "Online Cricket Ground Booking",
     "Cricket Ground Management Software",
     "Turf Pitch Slot Booking System",
-    "Online Cricket Ground Booking",
-    "Cricket Ground Availability Calendar",
-    "Cricket Net Practice Slot Management",
     "Ground Rental Fee Management",
-    "Corporate Cricket Ground Booking",
-    "Academy Ground Scheduling MIS",
+    "Cricket Net Practice Slot Booking",
+    "Academy Ground Scheduling",
   ],
-  ogTitle:
-    "Ground Booking & Slot Scheduling | Cricket Academy & Sports Club Management Software",
+  ogTitle: "Online Cricket Ground & Slot Booking | CST Sports MIS",
   ogDescription:
-    "Reserve turf slots, avoid conflicts & track ground fee receipts with CST Cricket Academy Software India & Sports Fee Management Software.",
-  twitterTitle:
-    "Cricket Ground Booking | Sports Academy Management System India",
+    "Real-time ground availability, conflict-free turf slot booking, and instant fee tracking for cricket academies and clubs.",
+  twitterTitle: "Cricket Ground & Slot Booking | CST Sports MIS",
   twitterDescription:
-    "Real-time ground slot booking integrated with Sports Club Management Software & Sports Fee Management Software.",
+    "Reserve turf pitches and manage ground rental bookings seamlessly with CST Sports MIS.",
 });
 
 export default function GroundBookingPage() {

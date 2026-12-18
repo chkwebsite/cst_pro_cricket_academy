@@ -2,25 +2,23 @@ import PricePage from "../price/page";
 import { createWebsiteMetadata } from "../components/lib/seo";
 
 export const metadata = createWebsiteMetadata({
-  title: "Cricket Academy Management Software & Sports Fee Management Pricing",
+  title: "Sports Academy Software Pricing & Plans",
   description:
-    "Compare subscription plans for CST Cricket Academy Software India — full-featured Cricket Academy Management Software, Sports Academy Management System, Sports Club Management Software, and Sports Fee Management Software with a 1-month free trial.",
+    "Compare monthly, quarterly, half-yearly, and yearly CST Sports MIS subscription plans for Indian cricket and sports academies, starting with a 1-month free trial.",
   path: "/pricing",
   canonical: "/price",
   keywords: [
     "Cricket Academy Software Pricing",
-    "Cricket Academy MIS Plans",
-    "Sports Academy SaaS Subscription",
-    "Cricket Academy Registration",
+    "Sports Academy Management Software Cost",
+    "Sports Fee Management Software Plans",
+    "CST Sports Subscription Plans",
   ],
-  ogTitle:
-    "Cricket Academy Management Software & Sports Club Pricing | CST Sports India",
+  ogTitle: "Pricing & Subscription Plans | CST Sports MIS India",
   ogDescription:
-    "Transparent SaaS pricing for Cricket Academy Software India, Sports Academy Management System, Sports Club Management Software & Sports Fee Management Software.",
-  twitterTitle:
-    "Cricket Academy & Sports Fee Management Software Pricing | CST Sports",
+    "Flexible monthly, quarterly, half-yearly, and yearly SaaS plans for growing and multi-branch sports academies with a 1-month free trial.",
+  twitterTitle: "CST Sports MIS Pricing — Plans & 1-Month Free Trial",
   twitterDescription:
-    "Start your Cricket Academy Management Software & Sports Academy Management System free trial today.",
+    "Compare Starter, Professional, and Enterprise academy management plans with transparent Indian billing.",
 });
 
 export default function PricingPage() {

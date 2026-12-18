@@ -4,20 +4,20 @@ import { RotateCcw, AlertCircle, CheckCircle2, Clock, HelpCircle } from "lucide-
 import { createWebsiteMetadata } from "../components/lib/seo";
 
 export const metadata = createWebsiteMetadata({
-    title: "Refund & Cancellation Policy | Sports Fee Management Software India",
-    description:
-        "Cancellation & refund policies for academy SaaS plans, turf ground bookings & fees inside CST Cricket Academy Management Software & Sports Fee Management Software India.",
-    path: "/refund-policy",
-    keywords: [
-        "Refund Policy",
-        "Cancellation Policy",
-        "Academy Subscription Refund",
-        "Ground Booking Refund",
-        "Coaching Fee Refund",
-    ],
-    ogTitle: "Refund Policy | CST Cricket Academy Management Software India",
-    ogDescription:
-        "Cancellation & refund terms for CST Sports Academy Management System, Sports Club Management Software & Sports Fee Management Software.",
+  title: "Refund & Cancellation Policy",
+  description:
+    "Read the CST Sports MIS refund and cancellation guidelines for academy software subscriptions, ground slot bookings, and coaching or store orders.",
+  path: "/refund-policy",
+  includeCoreKeywords: false,
+  keywords: [
+    "CST Sports Refund Policy",
+    "Academy Subscription Cancellation Policy",
+    "Ground Booking Refund Terms",
+    "Pro Shop Order Cancellation",
+  ],
+  ogTitle: "Refund & Cancellation Policy | CST Sports MIS",
+  ogDescription:
+    "Clear refund and cancellation rules for CST Sports MIS plans, ground bookings, and merchandise orders.",
 });
 
 export default function RefundPolicyPage() {

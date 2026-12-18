@@ -9,13 +9,24 @@ import MobileAppShowcaseSection from "../components/saas/MobileAppShowcaseSectio
 import { MOBILE_APP_SCREENS } from "../data/platformData";
 
 export const metadata = createWebsiteMetadata({
-  title: "CST Sports Flutter Mobile App — Academy Management in Your Pocket",
+  title: "Cricket Academy Mobile App (Android APK)",
   description:
-    "Explore all 7 modules of the CST Sports Flutter Android app: Login, Dashboard, Player Management, Attendance, Fee Details, Match Management & Tournament Management.",
+    "Manage attendance, fee receipts, player profiles, matches, and tournaments from anywhere with the CST Sports Flutter Android app for admins, coaches, and players.",
   path: "/mobile-app",
-  ogTitle: "CST Sports Mobile Application | Academy & Match Management on Android",
+  keywords: [
+    "Sports Academy Mobile App",
+    "Cricket Academy Android App",
+    "Academy Attendance App India",
+    "Sports Fee Collection App",
+    "Cricket Match Management App",
+    "CST Sports Flutter App",
+  ],
+  ogTitle: "CST Sports Mobile App — Academy & Match Tools on Android",
   ogDescription:
-    "Download the direct Android APK and explore pocket tools for Admins, Coaches, Staff & Players.",
+    "Download the CST Sports Android APK for instant attendance marking, fee receipts, match scheduling, player messaging, and tournament updates.",
+  twitterTitle: "CST Sports Android App for Academies & Players",
+  twitterDescription:
+    "Run your academy on the go with role-based mobile access for academy admins, coaches, staff, and registered players.",
 });
 
 export default function MobileAppPage() {

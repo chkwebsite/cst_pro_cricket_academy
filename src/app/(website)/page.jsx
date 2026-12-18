@@ -45,14 +45,24 @@ export const metadata = createWebsiteMetadata({
     absolute: "CST Sports – Sports Academy Management Software in India",
   },
   description:
-    "Manage your sports academy with CST Sports MIS. Simplify player management, admissions, fees, attendance, coaches, matches and tournaments with one powerful platform.",
+    "Manage your sports academy with CST Sports MIS. Simplify player admissions, fee collection, attendance, coaches, matches, and tournaments in one platform.",
   path: "/",
+  keywords: [
+    "Sports Academy Management Software",
+    "Cricket Academy Management Software",
+    "Sports Academy Management System",
+    "Cricket Academy Software India",
+    "Sports Club Management Software",
+    "Sports Fee Management Software",
+    "Sports MIS Software",
+    "Academy Attendance Software",
+  ],
   ogTitle: "CST Sports – Sports Academy Management Software in India",
   ogDescription:
-    "One powerful Sports Academy Management System to manage players, admissions, 12-month fees, attendance, coaches, grounds, matches, and tournaments.",
+    "All-in-one Sports Academy Management System to streamline players, admissions, 12-month fee matrix, attendance, coaches, grounds, matches, and tournaments.",
   twitterTitle: "CST Sports – Sports Academy Management Software in India",
   twitterDescription:
-    "Manage your sports academy digitally: players, fees, attendance, branches, matches & tournaments on CST Sports MIS.",
+    "Digital Cricket Academy Software India for player records, 12-month fee tracking, multi-branch operations, and tournament management.",
 });
 
 const SECURITY_ICONS = [KeyRound, Lock, Building2, Server, ShieldCheck, Database];

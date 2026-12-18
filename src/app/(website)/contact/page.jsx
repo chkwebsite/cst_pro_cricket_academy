@@ -11,13 +11,23 @@ import {
 import { COMPANY_CONTACT } from "../data/platformData";
 
 export const metadata = createWebsiteMetadata({
-  title: "Contact Us & Book a Free Demo | CST Sports MIS",
+  title: "Contact Us & Book a Free Live Demo",
   description:
-    "Book a free live demo of CST Sports MIS — Sports Academy Management Software in India. Reach our Gurugram office by phone, email, or lead enquiry form.",
+    "Schedule a personalized demo of CST Sports MIS for your cricket or sports academy. Contact our Gurugram team by phone, email, or the online demo enquiry form.",
   path: "/contact",
-  ogTitle: "Contact CST Sports & Book a Free SaaS Demo",
+  keywords: [
+    "Book Free Demo Sports Academy Software",
+    "CST Sports Contact India",
+    "Cricket Academy Software Demo",
+    "Sports Academy MIS Enquiry",
+    "Sports Club Software Support",
+  ],
+  ogTitle: "Contact CST Sports & Book a Free Software Demo",
   ogDescription:
-    "Submit your academy details to schedule a live product walkthrough of CST Sports MIS.",
+    "Book a live walkthrough of player admissions, 12-month fee matrix, attendance, and branch controls with the CST Sports team.",
+  twitterTitle: "Contact Us & Book a Free Demo | CST Sports MIS",
+  twitterDescription:
+    "Talk to our team in Gurugram or submit your academy details for a personalized CST Sports MIS walkthrough.",
 });
 
 export default function ContactPage() {

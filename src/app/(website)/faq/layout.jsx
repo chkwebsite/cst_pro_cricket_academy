@@ -5,13 +5,23 @@ import {
 import { SAAS_FAQS } from "../data/platformData";
 
 export const metadata = createWebsiteMetadata({
-  title: "Frequently Asked Questions (FAQs) | CST Sports MIS",
+  title: "Frequently Asked Questions (FAQs)",
   description:
-    "Answers to the top 10 questions about CST Sports MIS: Sports Academy Management Software registration, multi-branch support, fee tracking, mobile app, and security.",
+    "Get answers about CST Sports MIS setup, multi-branch academy management, 12-month fee tracking, role-based security, and booking a free demo.",
   path: "/faq",
-  ogTitle: "FAQs — CST Sports Academy Management Software",
+  keywords: [
+    "CST Sports MIS FAQs",
+    "Sports Academy Software Questions",
+    "Cricket Academy Software Setup",
+    "Sports Fee Management Software FAQ",
+    "Multi Branch Academy Software Help",
+  ],
+  ogTitle: "Frequently Asked Questions | CST Sports MIS",
   ogDescription:
-    "Accurate answers covering CST Sports MIS setup, pricing plans, mobile application, messaging, and data security.",
+    "Everything you need to know about academy registration, player fee collection, branch access, Android app, and data isolation.",
+  twitterTitle: "FAQs — Sports Academy Management Software | CST Sports MIS",
+  twitterDescription:
+    "Quick answers on onboarding, pricing, player communication, security, and the CST Sports mobile app.",
 });
 
 export default function FaqLayout({ children }) {

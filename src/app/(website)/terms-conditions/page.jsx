@@ -4,20 +4,20 @@ import { FileCheck, AlertTriangle, Shield, CheckCircle, Scale, Clock } from "luc
 import { createWebsiteMetadata } from "../components/lib/seo";
 
 export const metadata = createWebsiteMetadata({
-    title: "Terms & Conditions | Sports Academy Management System India",
-    description:
-        "Official terms governing CST Cricket Academy Software India, Sports Club Management Software, Sports Fee Management Software, SaaS subscriptions, ground bookings & orders.",
-    path: "/terms-conditions",
-    keywords: [
-        "Terms and Conditions",
-        "Cricket Academy MIS Terms of Service",
-        "SaaS Subscription Terms",
-        "Ground Booking Agreement",
-        "CST Sports Legal Terms",
-    ],
-    ogTitle: "Terms & Conditions | CST Cricket Academy Management Software",
-    ogDescription:
-        "Official terms & conditions for CST Sports Academy Management System & Cricket Academy Management Software India.",
+  title: "Terms & Conditions",
+  description:
+    "Review official terms and conditions governing CST Sports MIS subscriptions, academy accounts, online ground bookings, and Pro Store orders.",
+  path: "/terms-conditions",
+  includeCoreKeywords: false,
+  keywords: [
+    "CST Sports Terms and Conditions",
+    "Sports Academy SaaS Terms of Service",
+    "Subscription Usage Terms India",
+    "Ground Booking Terms CST Sports",
+  ],
+  ogTitle: "Terms & Conditions | CST Sports MIS",
+  ogDescription:
+    "Terms of service for using CST Sports MIS subscriptions, academy portals, ground bookings, and store features.",
 });
 
 export default function TermsConditionsPage() {

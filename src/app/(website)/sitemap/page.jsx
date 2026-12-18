@@ -13,10 +13,19 @@ import PageHeader from "../components/layout/PageHeader";
 import { createWebsiteMetadata } from "../components/lib/seo";
 
 export const metadata = createWebsiteMetadata({
-  title: "Site Map | Cricket Academy Management Software & Club System India",
+  title: "HTML Site Map & Page Directory",
   description:
-    "Browse every route of CST Cricket Academy Software India — Cricket Academy Management Software, Sports Academy Management System, Sports Club Management Software, and Sports Fee Management Software.",
+    "Navigate all public pages, SaaS features, academy solutions, guides, pricing, support resources, and policy links across CST Sports MIS.",
   path: "/sitemap",
+  includeCoreKeywords: false,
+  keywords: [
+    "CST Sports Sitemap",
+    "Sports Academy Platform Pages",
+    "CST Sports MIS Directory",
+  ],
+  ogTitle: "Site Map & Page Directory | CST Sports MIS",
+  ogDescription:
+    "Complete link directory for CST Sports MIS features, solutions, blog guides, academy tools, and policies.",
 });
 
 const SITEMAP_GROUPS = [

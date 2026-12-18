@@ -1,34 +1,24 @@
-import { mergeSeoKeywords } from "../../(website)/components/lib/seo";
+import { createWebsiteMetadata } from "../../(website)/components/lib/seo";
 
-export const metadata = {
-  title:
-    "Register Your Academy (Free Trial) | Cricket Academy Software India",
+export const metadata = createWebsiteMetadata({
+  title: "Register Your Academy — 1-Month Free Trial",
   description:
-    "Register your cricket academy on CST Sports — India's cloud Cricket Academy Management Software, Sports Academy Management System, Sports Club Management Software & Sports Fee Management Software.",
-  keywords: mergeSeoKeywords([
-    "Register Cricket Academy",
-    "Cricket Academy Free Trial Registration",
-    "Create Cricket Academy MIS",
-    "Cricket Academy Software Sign Up",
-    "CST Cricket Academy MIS",
-  ]),
-  alternates: {
-    canonical: "/register",
-  },
-  openGraph: {
-    title:
-      "Register Your Cricket Academy (Free Trial) | Cricket Academy Software India",
-    description:
-      "Start a 1-month free trial of CST Cricket Academy Management Software, Sports Academy Management System & Sports Fee Management Software.",
-    url: `${process.env.NEXT_PUBLIC_SITE_URL || "https://cstsports.in"}/register`,
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "Register Your Cricket Academy | Cricket Academy Software India",
-    description:
-      "Launch CST Cricket Academy Management Software, Sports Club & Sports Fee Management Software with a free trial.",
-  },
-};
+    "Register your cricket or sports academy on CST Sports MIS with a 1-month free trial. Manage players, admissions, fees, attendance, and branches in minutes.",
+  path: "/register",
+  keywords: [
+    "Register Cricket Academy Online",
+    "Sports Academy Software Free Trial",
+    "Create Academy Account CST Sports",
+    "Sports Academy Management Software Sign Up",
+    "Cricket Academy Registration India",
+  ],
+  ogTitle: "Register Your Sports Academy Free Trial | CST Sports MIS",
+  ogDescription:
+    "Launch your sports academy on CST Sports MIS with a 1-month free trial covering admissions, 12-month fees, attendance, and match tools.",
+  twitterTitle: "Register Your Academy Free Trial | CST Sports MIS",
+  twitterDescription:
+    "Start managing players, fees, attendance, coaches, and branches online with CST Sports MIS.",
+});
 
 export default function RegisterLayout({ children }) {
   return children;

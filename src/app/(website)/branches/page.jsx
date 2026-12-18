@@ -9,26 +9,24 @@ import BranchCtaSection from "../components/branches/BranchCtaSection";
 import { createWebsiteMetadata } from "../components/lib/seo";
 
 export const metadata = createWebsiteMetadata({
-  title: "Multi-Branch Sports Club & Cricket Academy Management Software",
+  title: "Multi-Branch Academy Campuses & Management",
   description:
-    "Explore training branches powered by CST Cricket Academy Management Software and Sports Club Management Software — multi-branch Sports Academy Management System with centralized Sports Fee Management Software in India.",
+    "Explore training branches managed through CST Sports MIS with branch-wise player rosters, batch schedules, fee collection, and centralized oversight.",
   path: "/branches",
   keywords: [
-    "Multi Branch Cricket Academy Management",
-    "Cricket Academy Branches",
-    "Cricket Training Centers",
-    "Academy Branch MIS Software",
-    "Cricket Academy Campus Directory",
-    "Multi Location Academy Operations",
+    "Multi Branch Academy Management",
+    "Cricket Academy Branches India",
+    "Sports Academy Campuses",
+    "Branch Wise Fee Tracking",
+    "Multi Location Sports Club Software",
+    "Academy Branch Control",
   ],
-  ogTitle:
-    "Multi-Branch Cricket Academy & Sports Club Management Software | CST Sports India",
+  ogTitle: "Multi-Branch Academy Network | CST Sports MIS",
   ogDescription:
-    "Manage multiple cricket academy campuses, turf pitches, batch schedules, and Sports Fee Management Software across India.",
-  twitterTitle:
-    "Multi-Branch Sports Academy Management System & Centers | CST Sports",
+    "Centralized control for multi-branch academies: branch-level admissions, staff roles, batch schedules, and fee reports.",
+  twitterTitle: "Multi-Branch Academy Management | CST Sports MIS",
   twitterDescription:
-    "Cricket Academy Software India for multi-branch academies, Sports Club Management Software & branch fee control.",
+    "View partner academy branches and multi-location sports club controls inside CST Sports MIS.",
 });
 
 export default function BranchesPage() {

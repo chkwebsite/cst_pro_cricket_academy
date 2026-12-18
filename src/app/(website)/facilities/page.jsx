@@ -20,27 +20,24 @@ import {
 import { createWebsiteMetadata } from "../components/lib/seo";
 
 export const metadata = createWebsiteMetadata({
-    title: "Facilities & Turf Infrastructure | Sports Club Management Software",
-    description:
-        "Manage turf wickets, bowling machines, floodlit grounds, and indoor nets with CST Sports Academy Management System, Cricket Academy Management Software, and Sports Club Management Software India.",
-    path: "/facilities",
-    keywords: [
-        "Cricket Ground and Facility Management",
-        "Turf Wickets Cricket Academy",
-        "Bowling Machine Practice Nets",
-        "Floodlight Cricket Ground Management",
-        "Video Analysis Cricket Coaching",
-        "Indoor Cricket Nets Software",
-        "Cricket Academy Infrastructure",
-    ],
-    ogTitle:
-        "Facilities & Turf Infrastructure | Cricket Academy Management Software India",
-    ogDescription:
-        "Curated turf wickets, bowling machines & floodlit facilities scheduled smoothly in CST Sports Club Management Software.",
-    twitterTitle:
-        "Cricket Facilities & Infrastructure | Sports Academy Management System",
-    twitterDescription:
-        "Turf wickets, bowling machines & facility scheduling inside CST Cricket Academy Software India.",
+  title: "Cricket Facilities, Turf Wickets & Indoor Nets",
+  description:
+    "Explore turf wickets, automated bowling machines, floodlit grounds, indoor nets, and video analysis facilities managed via CST Sports MIS.",
+  path: "/facilities",
+  keywords: [
+    "Cricket Academy Facilities",
+    "Turf Wickets and Indoor Nets",
+    "Bowling Machine Practice Nets",
+    "Floodlight Cricket Ground",
+    "Ground and Facility Management",
+    "Sports Club Management Software",
+  ],
+  ogTitle: "Cricket Facilities & Turf Infrastructure | CST Sports MIS",
+  ogDescription:
+    "Turf wickets, indoor nets, floodlit practice arenas, and facility slot scheduling managed inside CST Sports MIS.",
+  twitterTitle: "Cricket Facilities & Infrastructure | CST Sports MIS",
+  twitterDescription:
+    "Discover turf wickets, bowling machines, indoor nets, and floodlit grounds across CST partner academies.",
 });
 
 const FACILITIES_DATA = [

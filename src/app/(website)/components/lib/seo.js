@@ -2,7 +2,17 @@ export const SITE_URL = (
   process.env.NEXT_PUBLIC_SITE_URL || "https://cstsports.in"
 ).replace(/\/+$/, "");
 
-export const SITE_NAME = "CST Sports — Sports Academy Management Software";
+export const SITE_NAME = "CST Sports";
+export const BRAND_TITLE_SUFFIX = "CST Sports MIS";
+
+export const CORE_PILLAR_KEYWORDS = [
+  "Sports Academy Management Software",
+  "Cricket Academy Management Software",
+  "Sports Academy Management System",
+  "Cricket Academy Software India",
+  "Sports Club Management Software",
+  "Sports Fee Management Software",
+];
 
 export const PRIMARY_SEO_KEYWORDS = [
   "Sports Academy Management Software",
@@ -24,16 +34,27 @@ export const PRIMARY_SEO_KEYWORDS = [
   "Sports Training Management Software",
 ];
 
-export function mergeSeoKeywords(keywords = []) {
+export function mergeSeoKeywords(
+  keywords = [],
+  { includeCore = true, maxKeywords = 12 } = {}
+) {
   const seen = new Set();
   const merged = [];
-  for (const item of [...PRIMARY_SEO_KEYWORDS, ...(Array.isArray(keywords) ? keywords : [])]) {
+  const pageList = Array.isArray(keywords) ? keywords : [];
+  const source = includeCore
+    ? [...pageList, ...CORE_PILLAR_KEYWORDS]
+    : [...pageList];
+
+  for (const item of source) {
     const clean = typeof item === "string" ? item.trim() : "";
     if (!clean) continue;
     const key = clean.toLowerCase();
     if (!seen.has(key)) {
       seen.add(key);
       merged.push(clean);
+      if (maxKeywords > 0 && merged.length >= maxKeywords) {
+        break;
+      }
     }
   }
   return merged;
@@ -105,6 +126,8 @@ export function normalizeOgImage(image, fallbackAlt) {
  * @param {string} [options.path]
  * @param {string | boolean} [options.canonical]
  * @param {string[]} [options.keywords]
+ * @param {boolean} [options.includeCoreKeywords]
+ * @param {number} [options.maxKeywords]
  * @param {string | object | null} [options.image]
  * @param {string} [options.imageAlt]
  * @param {string} [options.ogTitle]
@@ -121,6 +144,8 @@ export function createWebsiteMetadata({
   path = "/",
   canonical = undefined,
   keywords = undefined,
+  includeCoreKeywords = undefined,
+  maxKeywords = 12,
   image = undefined,
   imageAlt = undefined,
   ogTitle = undefined,
@@ -135,13 +160,19 @@ export function createWebsiteMetadata({
   const plainTitle =
     typeof title === "string"
       ? title
-      : title?.absolute || title?.default || SITE_NAME;
+      : title?.absolute || title?.default || BRAND_TITLE_SUFFIX;
+  const hasBrandInTitle =
+    /cst sports/i.test(plainTitle) || plainTitle.includes("|");
   const resolvedOgTitle =
     ogTitle ||
-    (plainTitle.includes(SITE_NAME) ? plainTitle : `${plainTitle} | ${SITE_NAME}`);
+    (hasBrandInTitle ? plainTitle : `${plainTitle} | ${BRAND_TITLE_SUFFIX}`);
   const resolvedOgDescription = ogDescription || description;
   const images = normalizeOgImage(image, imageAlt || resolvedOgTitle);
   const twitterImages = images.map((img) => img.url);
+  const shouldIncludeCore =
+    typeof includeCoreKeywords === "boolean"
+      ? includeCoreKeywords
+      : !(robots && robots.index === false);
 
   const meta = {
     title,
@@ -163,10 +194,11 @@ export function createWebsiteMetadata({
     },
   };
 
-  const mergedKeywords = mergeSeoKeywords(keywords);
-  if (mergedKeywords.length > 0) {
-    meta.keywords = mergedKeywords;
-  }
+  const mergedKeywords = mergeSeoKeywords(keywords, {
+    includeCore: shouldIncludeCore,
+    maxKeywords,
+  });
+  meta.keywords = mergedKeywords.length > 0 ? mergedKeywords : [];
 
   if (canonical !== false) {
     meta.alternates = {

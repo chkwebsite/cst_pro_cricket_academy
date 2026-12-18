@@ -4,20 +4,20 @@ import { Truck, MapPin, PackageCheck, Clock, ShieldCheck } from "lucide-react";
 import { createWebsiteMetadata } from "../components/lib/seo";
 
 export const metadata = createWebsiteMetadata({
-    title: "Shipping Policy — Pro Shop | Sports Club Management Software India",
-    description:
-        "Delivery timelines & campus pickup options for pro shop orders managed through CST Cricket Academy Management Software & Sports Club Management Software India.",
-    path: "/shipping-policy",
-    keywords: [
-        "Shipping Policy",
-        "Cricket Gear Delivery",
-        "Express Cricket Shipping",
-        "Academy Branch Pickup",
-        "CST Cricket Academy Pro Shop",
-    ],
-    ogTitle: "Shipping & Delivery Policy | CST Cricket Academy Software India",
-    ogDescription:
-        "Shipping timelines & pickup guidelines for CST Sports Academy Management System Pro Shop.",
+  title: "Shipping & Delivery Policy — Pro Store",
+  description:
+    "Check dispatch timelines, shipping charges, and academy branch pickup options for cricket equipment ordered from the CST Sports Pro Store.",
+  path: "/shipping-policy",
+  includeCoreKeywords: false,
+  keywords: [
+    "CST Sports Shipping Policy",
+    "Pro Store Delivery Timelines",
+    "Cricket Gear Shipping India",
+    "Academy Branch Order Pickup",
+  ],
+  ogTitle: "Shipping & Delivery Policy | CST Sports Pro Store",
+  ogDescription:
+    "Delivery timelines, tracking updates, and academy pickup details for CST Sports Pro Store purchases.",
 });
 
 export default function ShippingPolicyPage() {

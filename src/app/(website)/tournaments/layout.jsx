@@ -1,27 +1,24 @@
 import { createWebsiteMetadata } from "../components/lib/seo";
 
 export const metadata = createWebsiteMetadata({
-  title:
-    "Tournament & Points Table Management | Sports Club Management Software",
+  title: "Cricket Tournament & Points Table Management",
   description:
-    "Run leagues, team registrations, pools, fixtures & NRR standings using CST Cricket Academy Management Software, Sports Academy Management System & Sports Club Management Software India.",
+    "Organize cricket tournaments with team registrations, group pools, automated fixtures, match fee tracking, and live NRR points tables in CST Sports MIS.",
   path: "/tournaments",
   keywords: [
     "Cricket Tournament Management Software",
     "Cricket League Management System",
     "Tournament Points Table and NRR",
-    "Cricket Team and Squad Registration",
-    "Tournament Fixture Generator",
-    "Inter Academy Cricket Championship",
+    "Tournament Fixture Software",
+    "Inter Academy Cricket Tournament",
+    "Cricket Team Registration System",
   ],
-  ogTitle:
-    "Tournament Management & NRR Standings | Cricket Academy Software India",
+  ogTitle: "Tournament & NRR Standings Software | CST Sports MIS",
   ogDescription:
-    "Organize tournaments, fixtures, match fees & live NRR leaderboards with CST Sports Academy Management System & Sports Fee Management Software.",
-  twitterTitle:
-    "Tournament Management | CST Sports Club Management Software India",
+    "Run seamless leagues and academy championships with team squads, pools, fixtures, and real-time NRR standings.",
+  twitterTitle: "Cricket Tournament Management | CST Sports MIS",
   twitterDescription:
-    "Team squads, group pools, fixtures & NRR standings in CST Cricket Academy Management Software.",
+    "Manage leagues, teams, fixtures, and points tables inside CST Sports MIS.",
 });
 
 export default function TournamentsLayout({ children }) {

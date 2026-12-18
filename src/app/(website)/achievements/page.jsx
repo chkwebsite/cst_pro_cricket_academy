@@ -16,26 +16,24 @@ import {
 import { createWebsiteMetadata } from "../components/lib/seo";
 
 export const metadata = createWebsiteMetadata({
-    title: "Player Achievements & Hall of Fame | Sports Academy Management System",
-    description:
-        "Track player selections, tournament trophies, and milestones inside our Cricket Academy Management Software & Sports Academy Management System built as Cricket Academy Software India trusts.",
-    path: "/achievements",
-    keywords: [
-        "Cricket Player Performance Tracking",
-        "Cricket Academy Achievements",
-        "Cricket Hall of Fame",
-        "State Level Cricket Selections",
-        "Tournament Trophy Records",
-        "Player Assessment and Stats",
-    ],
-    ogTitle:
-        "Player Achievements & Hall of Fame | Cricket Academy Management Software India",
-    ogDescription:
-        "Celebrate player selections and championship trophies tracked via CST Sports Academy Management System & Sports Club Management Software.",
-    twitterTitle:
-        "Player Performance & Hall of Fame | CST Cricket Academy Software India",
-    twitterDescription:
-        "State selections, championship trophies, and player performance tracked in CST Sports Academy Management System.",
+  title: "Academy Achievements & Player Milestones",
+  description:
+    "Celebrate state selections, championship trophies, centuries, and player milestones tracked through CST Sports Academy Management Software.",
+  path: "/achievements",
+  keywords: [
+    "Cricket Academy Achievements",
+    "Player Performance Tracking",
+    "Academy Hall of Fame",
+    "State Level Cricket Selections",
+    "Tournament Trophy Records",
+    "Cricket Player Stats Software",
+  ],
+  ogTitle: "Academy Achievements & Hall of Fame | CST Sports MIS",
+  ogDescription:
+    "Showcase championship wins, district and state player selections, and milestone performances.",
+  twitterTitle: "Player Achievements & Hall of Fame | CST Sports MIS",
+  twitterDescription:
+    "Track player selections, tournament trophies, and milestones inside CST Sports MIS.",
 });
 
 const STATS_DATA = [

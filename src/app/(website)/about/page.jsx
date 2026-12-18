@@ -22,26 +22,24 @@ import {
 import { createWebsiteMetadata } from "../components/lib/seo";
 
 export const metadata = createWebsiteMetadata({
-  title:
-    "About CST Sports — Cricket Academy Management Software India & Sports Academy Management System",
+  title: "About CST Sports — Cricket Academy Software India",
   description:
-    "Discover CST Sports — Cricket Academy Software India built as an all-in-one Cricket Academy Management Software, Sports Academy Management System, Sports Club Management Software, and Sports Fee Management Software.",
+    "Learn how CST Sports MIS helps Indian cricket and multi-sport academies replace paper registers with digital admissions, fee tracking, attendance, and matches.",
   path: "/about",
   keywords: [
-    "Sports Academy MIS Platform",
-    "Multi Tenant Cricket Academy SaaS",
-    "Player and Admission Management",
-    "12 Month Fee Collection Matrix",
-    "Batch and Attendance Engine",
-    "Ground Booking and Scorecard System",
-    "CST Sports Platform",
+    "About CST Sports",
+    "Sports Academy Digital Transformation",
+    "Cricket Academy Software India",
+    "Sports Academy Management System",
+    "Multi Branch Academy Software",
+    "Sports Training Management Software",
   ],
-  ogTitle:
-    "About CST Sports — Cricket Academy Management Software & Sports Academy Management System India",
+  ogTitle: "About CST Sports — Sports Academy Management Platform in India",
   ogDescription:
-    "Cricket Academy Software India unifying Sports Club Management Software, Sports Fee Management Software, player batches, ground bookings & match scorecards.",
+    "Built in India to help sports academy owners automate player admissions, 12-month fee collection, batch attendance, and multi-branch operations.",
+  twitterTitle: "About CST Sports — Cricket Academy Software India",
   twitterDescription:
-    "All-in-one Cricket Academy Management Software, Sports Academy Management System, Sports Club Management Software & Sports Fee Management Software in India.",
+    "Meet the team behind CST Sports MIS, empowering cricket academies and sports clubs with centralized digital management.",
 });
 
 const MODULE_PILLARS = [

@@ -12,13 +12,24 @@ import {
 } from "../data/platformData";
 
 export const metadata = createWebsiteMetadata({
-  title: "Solutions for Cricket Academies, Football Clubs & Multi-Sports",
+  title: "Solutions for Cricket & Multi-Sport Academies",
   description:
-    "Explore how CST Sports MIS powers Cricket Academies, Football Academies, Multi-Sports Academies, Sports Clubs, and Training Institutes across India.",
+    "Discover how CST Sports MIS serves cricket academies, football clubs, multi-sport institutes, and training centers with centralized fees, batches, and branches.",
   path: "/solutions",
-  ogTitle: "One Platform for Every Sports Academy | CST Sports MIS",
+  keywords: [
+    "Sports Club Management Software",
+    "Cricket Academy Management Software",
+    "Multi Sports Academy Software",
+    "Football Academy Management System",
+    "Sports Training Institute Software",
+    "Multi Branch Academy Management",
+  ],
+  ogTitle: "Sports Academy & Club Solutions | CST Sports MIS",
   ogDescription:
-    "Structured admissions, batch attendance, 12-month fee tracking, multi-branch isolation, and ground bookings tailored for sports academies and clubs.",
+    "Tailored workflows for cricket academies, multi-sport academies, and sports clubs needing branch isolation, fee automation, and ground scheduling.",
+  twitterTitle: "Academy & Sports Club Solutions | CST Sports MIS",
+  twitterDescription:
+    "One Sports Academy Management System built for single-ground coaching centers and multi-branch sports academies.",
 });
 
 export default function SolutionsPage() {

@@ -36,10 +36,10 @@ export async function generateMetadata({ params }) {
   const categoryName = product.category_name || "Cricket Gear";
   const desc = product.description
     ? product.description.replace(/<[^>]*>?/gm, "").slice(0, 160)
-    : `Buy ${productName} online at CST Cricket Academy MIS Pro Shop. Authentic quality cricket equipment.`;
+    : `Buy ${productName} online at the CST Sports Pro Store. Authentic cricket bats, protective kits, and training gear.`;
 
   return createWebsiteMetadata({
-    title: `${productName} — Pro Shop | Cricket Academy Software India`,
+    title: `${productName} — Pro Store`,
     description: desc,
     path: `/shop/${slug}`,
     image: product.primary_image || null,
@@ -48,9 +48,10 @@ export async function generateMetadata({ params }) {
       productName,
       categoryName,
       "Buy Cricket Gear Online",
-      "Cricket Equipment",
+      "CST Sports Pro Store",
+      "Cricket Equipment India",
     ],
-    ogTitle: `${productName} | CST Sports Club & Academy Pro Shop`,
+    ogTitle: `${productName} | CST Sports Pro Store`,
   });
 }
 
