@@ -27,6 +27,7 @@ import {
   SECURITY_PILLARS,
 } from "./data/platformData";
 import StatsSection from "./components/home/StatsSection";
+import AppDownloadButtons from "./components/app-download/AppDownloadButtons";
 import FeatureCardsGrid from "./components/saas/FeatureCardsGrid";
 import SolutionsCardsGrid from "./components/saas/SolutionsCardsGrid";
 import MisPreviewShowcase from "./components/saas/MisPreviewShowcase";
@@ -83,7 +84,7 @@ export default async function HomePage() {
                 One Powerful Platform to Manage Players, Admissions, Fees, Attendance, Coaches, Matches and Tournaments.
               </p>
 
-              <div className="d-flex flex-wrap gap-3 mb-4">
+              <div className="d-flex flex-wrap gap-3 mb-2">
                 <Link href="/contact#demo-form" className="saas-btn saas-btn--primary">
                   <span>Book a Free Demo</span>
                   <ArrowRight size={17} />
@@ -91,6 +92,10 @@ export default async function HomePage() {
                 <Link href="/features" className="saas-btn saas-btn--outlineLight">
                   <span>Explore Features</span>
                 </Link>
+              </div>
+
+              <div className="mb-3">
+                <AppDownloadButtons variant="hero" />
               </div>
 
               <div
