@@ -1,0 +1,415 @@
+:root {
+  --saas-navy: #10243A;
+  --saas-green: #073F3A;
+  --saas-orange: #FF6B35;
+  --saas-orange-hover: #E55520;
+  --saas-red: #DF1E36;
+  --saas-red-light: #FF4D5E;
+  --saas-bg: #F7F9FC;
+  --saas-white: #FFFFFF;
+  --saas-heading: #10243A;
+  --saas-body: #687487;
+  --saas-border: #E3EAF3;
+}
+
+html,
+body {
+  background-color: var(--saas-bg);
+  color: var(--saas-body);
+  overflow-x: clip;
+}
+
+.saas-section {
+  padding: 76px 0;
+  background-color: var(--saas-bg);
+  color: var(--saas-body);
+}
+
+.saas-section--white {
+  background-color: var(--saas-white);
+}
+
+.saas-section--dark {
+  background: linear-gradient(135deg, #10243A 0%, #073F3A 100%);
+  color: #FFFFFF;
+}
+
+.saas-container {
+  width: 100%;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 0 20px;
+}
+
+.saas-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  background: rgba(255, 107, 53, 0.12);
+  color: var(--saas-orange);
+  margin-bottom: 14px;
+}
+
+.saas-section--dark .saas-eyebrow {
+  background: rgba(255, 255, 255, 0.12);
+  color: #FFAD8F;
+}
+
+.saas-h1 {
+  font-family: var(--font-oswald), "Oswald", sans-serif;
+  font-size: clamp(2.1rem, 4.6vw, 3.6rem);
+  font-weight: 700;
+  line-height: 1.08;
+  letter-spacing: 0.025em;
+  color: var(--saas-heading);
+  text-transform: uppercase;
+  margin: 0 0 18px;
+}
+
+.saas-h1 em,
+.saas-h2 em,
+.saas-h3 em,
+.page-hero h1 em,
+.section-title em,
+.title em,
+.team-title em,
+.gallery-title em {
+  font-style: normal;
+  color: var(--saas-red);
+}
+
+.saas-section--dark .saas-h1,
+.saas-section--dark .saas-h2,
+.saas-section--dark .saas-h3 {
+  color: #FFFFFF;
+}
+
+.saas-section--dark .saas-h1 em,
+.saas-section--dark .saas-h2 em,
+.saas-section--dark .saas-h3 em,
+.page-hero h1 em,
+.section--dark .title em {
+  color: var(--saas-red-light);
+}
+
+.saas-h2 {
+  font-family: var(--font-oswald), "Oswald", sans-serif;
+  font-size: clamp(1.75rem, 3.2vw, 2.7rem);
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: 0.025em;
+  color: var(--saas-heading);
+  text-transform: uppercase;
+  margin: 0 0 14px;
+}
+
+.saas-h3 {
+  font-family: var(--font-oswald), "Oswald", sans-serif;
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.22;
+  letter-spacing: 0.02em;
+  color: var(--saas-heading);
+  text-transform: uppercase;
+  margin: 0 0 8px;
+}
+
+/* Unify legacy & inner page headings with the Oswald condensed uppercase system */
+.page-hero h1,
+.section-title,
+.title,
+.team-title,
+.gallery-title {
+  font-family: var(--font-oswald), "Oswald", sans-serif !important;
+  font-weight: 700 !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.025em !important;
+  line-height: 1.1 !important;
+}
+
+.page-hero {
+  padding: 84px 0 70px !important;
+}
+
+.section .title,
+.prose .title,
+.section-title {
+  color: var(--saas-navy);
+}
+
+.section--dark .title,
+.saas-section--dark .title {
+  color: #FFFFFF;
+}
+
+.saas-section table,
+.saas-section .table,
+.table-responsive .table {
+  min-width: 0;
+}
+
+.saas-section .table th {
+  background: #EBF1F8;
+  color: var(--saas-navy);
+  letter-spacing: 0.04em;
+}
+
+@media (max-width: 991.98px) {
+  body {
+    padding-bottom: 68px;
+  }
+}
+
+.saas-lead {
+  font-size: 16px;
+  line-height: 1.7;
+  color: var(--saas-body);
+  margin: 0;
+}
+
+.saas-section--dark .saas-lead {
+  color: #D2DCE8;
+}
+
+.saas-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 13px 24px;
+  min-height: 46px;
+  border-radius: 10px;
+  font-size: 14.5px;
+  font-weight: 700;
+  text-decoration: none;
+  border: 1.5px solid transparent;
+  cursor: pointer;
+  transition: transform 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.saas-btn:hover {
+  transform: translateY(-2px);
+}
+
+.saas-btn--primary {
+  background-color: var(--saas-orange);
+  color: #FFFFFF;
+  box-shadow: 0 10px 24px -8px rgba(255, 107, 53, 0.55);
+}
+
+.saas-btn--primary:hover {
+  background-color: var(--saas-orange-hover);
+  color: #FFFFFF;
+}
+
+.saas-btn--navy {
+  background-color: var(--saas-navy);
+  color: #FFFFFF;
+}
+
+.saas-btn--navy:hover {
+  background-color: #1A3757;
+  color: #FFFFFF;
+}
+
+.saas-btn--outline {
+  background-color: transparent;
+  border-color: #CBD5E1;
+  color: var(--saas-heading);
+}
+
+.saas-btn--outline:hover {
+  background-color: #F1F5F9;
+  color: var(--saas-navy);
+}
+
+.saas-btn--outlineLight {
+  background-color: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.32);
+  color: #FFFFFF;
+}
+
+.saas-btn--outlineLight:hover {
+  background-color: rgba(255, 255, 255, 0.16);
+  color: #FFFFFF;
+}
+
+.saas-card {
+  background: var(--saas-white);
+  border: 1px solid var(--saas-border);
+  border-radius: 16px;
+  padding: 24px;
+  box-shadow: 0 6px 24px -10px rgba(16, 36, 58, 0.08);
+  transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+}
+
+.saas-card:hover {
+  transform: translateY(-4px);
+  border-color: #CBD7E6;
+  box-shadow: 0 16px 34px -12px rgba(16, 36, 58, 0.14);
+}
+
+/* SaaS Header Overrides ensuring zero horizontal overflow across 320px-1440px */
+.saas-header-shell {
+  position: sticky;
+  top: 0;
+  z-index: 1000;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--saas-border);
+}
+
+.saas-header-shell.is-stuck {
+  box-shadow: 0 10px 28px -12px rgba(16, 36, 58, 0.16);
+}
+
+.saas-header-inner {
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 10px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.saas-desktop-nav {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.saas-desktop-nav a {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 8px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--saas-heading);
+  white-space: nowrap;
+  transition: background-color 0.18s ease, color 0.18s ease;
+}
+
+.saas-desktop-nav a:hover,
+.saas-desktop-nav a.is-active {
+  background-color: rgba(255, 107, 53, 0.1);
+  color: var(--saas-orange);
+}
+
+.saas-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.saas-hamburger {
+  display: none;
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  border: 1px solid var(--saas-border);
+  background: var(--saas-white);
+  color: var(--saas-navy);
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+@media (max-width: 1260px) {
+  .saas-desktop-nav {
+    display: none;
+  }
+
+  .saas-hamburger {
+    display: inline-flex;
+  }
+}
+
+@media (max-width: 640px) {
+  .saas-section {
+    padding: 56px 0;
+  }
+
+  .saas-header-demo-btn {
+    display: none !important;
+  }
+}
+
+/* 5-Column SaaS Footer */
+.saas-footer {
+  background: var(--saas-navy);
+  color: #D2DCE8;
+  padding: 72px 0 28px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.saas-footer-grid {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr 1fr 1fr 1.2fr;
+  gap: 32px;
+}
+
+.saas-footer-title {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: #FFFFFF;
+  margin-bottom: 16px;
+}
+
+.saas-footer-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.saas-footer-list a {
+  color: #B9C7D8;
+  font-size: 13.5px;
+  text-decoration: none;
+  transition: color 0.18s ease;
+}
+
+.saas-footer-list a:hover {
+  color: var(--saas-orange);
+}
+
+.saas-footer-bottom {
+  margin-top: 40px;
+  padding-top: 22px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  font-size: 13px;
+  color: #9FB0C4;
+}
+
+@media (max-width: 1024px) {
+  .saas-footer-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 575px) {
+  .saas-footer-grid {
+    grid-template-columns: 1fr;
+  }
+}

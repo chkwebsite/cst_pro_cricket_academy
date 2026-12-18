@@ -263,7 +263,7 @@ export default function ShopPage() {
                                 <span>CST Pro Store</span>
                             </div>
                             <h1 className={styles.heroTitle}>
-                                Official Cricket Gear &amp; Equipment
+                                Official Cricket Gear &amp; <em style={{ fontStyle: "normal", color: "#FF4D5E" }}>Equipment</em>
                             </h1>
                             <p className={styles.heroSubtitle}>
                                 Professional bats, balls, protective gear, training kits and official

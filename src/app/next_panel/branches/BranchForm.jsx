@@ -264,9 +264,18 @@ export default function BranchForm({
         }
     };
 
+    const otherBranchesCount = academyBranches.filter(
+        (b) => !isEdit || Number(b.id) !== Number(branchId || values.id)
+    ).length;
+    const branchLimitReached = Boolean(values.academy_id) && !branchesLoading && otherBranchesCount >= 2;
+
     const validateAll = () => {
         const errors = {};
-        if (!values.academy_id) errors.academy_id = "Please select an academy.";
+        if (!values.academy_id) {
+            errors.academy_id = "Please select an academy.";
+        } else if (branchLimitReached) {
+            errors.academy_id = "Maximum 2 branches allowed per academy (limit 2/2 reached).";
+        }
         if (!values.branch_name?.trim()) {
             errors.branch_name = "Branch name is required.";
         } else if (
@@ -332,7 +341,10 @@ export default function BranchForm({
 
     const handleBlur = (field) => () => {
         let err = null;
-        if (field === "academy_id" && !values.academy_id) err = "Please select an academy.";
+        if (field === "academy_id") {
+            if (!values.academy_id) err = "Please select an academy.";
+            else if (branchLimitReached) err = "Maximum 2 branches allowed per academy (limit 2/2 reached).";
+        }
         if (field === "branch_name") {
             if (!values.branch_name?.trim()) {
                 err = "Branch name is required.";
@@ -497,15 +509,20 @@ export default function BranchForm({
                     <FormError error={fieldErrors.academy_id} />
 
                     {values.academy_id ? (
-                        <div className="mt-2 p-2 bg-light rounded border">
+                        <div className={`mt-2 p-2 rounded border ${branchLimitReached ? "bg-danger-subtle border-danger" : "bg-light"}`}>
                             <div className="d-flex justify-content-between align-items-center mb-1">
-                                <span className="small fw-semibold text-secondary">
-                                    Existing Branches under Academy ({academyBranches.length})
+                                <span className={`small fw-semibold ${branchLimitReached ? "text-danger" : "text-secondary"}`}>
+                                    Existing Branches under Academy ({academyBranches.length} / 2 Max)
                                 </span>
                                 {branchesLoading && (
                                     <span className="spinner-border spinner-border-sm text-primary" style={{ width: 14, height: 14 }} />
                                 )}
                             </div>
+                            {branchLimitReached && (
+                                <div className="small fw-semibold text-danger mb-1">
+                                    Maximum 2 branches limit reached for this academy. You cannot create another branch under this Academy ID.
+                                </div>
+                            )}
                             {academyBranches.length === 0 && !branchesLoading ? (
                                 <div className="small text-muted">No branches created yet for this academy.</div>
                             ) : (

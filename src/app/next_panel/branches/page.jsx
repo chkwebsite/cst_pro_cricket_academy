@@ -143,9 +143,20 @@ export default function BranchesPage() {
                                 <p className="text-muted mb-0">Manage academy branches, location details, and directions.</p>
                             </div>
 
-                            <Link href="/next_panel/branches/new" className="btn btn-primary fw-semibold">
-                                <Plus size={16} className="me-2" /> New Branch
-                            </Link>
+                            {!isSuper && !search.trim() && !status && !loading && branches.length >= 2 ? (
+                                <button
+                                    type="button"
+                                    className="btn btn-secondary fw-semibold"
+                                    disabled
+                                    title="Maximum 2 branches allowed per academy"
+                                >
+                                    Max 2 Branches Reached (2/2)
+                                </button>
+                            ) : (
+                                <Link href="/next_panel/branches/new" className="btn btn-primary fw-semibold">
+                                    <Plus size={16} className="me-2" /> New Branch
+                                </Link>
+                            )}
                         </div>
                     </div>
                 </div>

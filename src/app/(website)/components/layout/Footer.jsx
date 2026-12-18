@@ -1,131 +1,221 @@
 import Link from "next/link";
 import AppDownloadButtons from "../app-download/AppDownloadButtons";
+import { COMPANY_CONTACT } from "../../data/platformData";
 
-export default function Footer({
-  academyName = "CST Cricket Academy & Sports MIS",
-  tagline = "Cloud Cricket Academy Management Software & Sports Academy Management System in India — unifying Sports Club Management Software, Sports Fee Management Software, coaching batches, turf ground bookings & live scorecards.",
-  address = "Maruti Kunj Road, Gurugram, Haryana, 122002",
-  phone = "+91 8285831503",
-  email = "chandankeshri100@gmail.com",
-}) {
+export default function Footer() {
   const currentYear = new Date().getFullYear();
 
   return (
-    <footer className="footer">
-      <div className="container">
-        <div className="footer__grid">
-          {/* Brand & Social */}
+    <footer className="saas-footer">
+      <div className="saas-container">
+        <div className="saas-footer-grid">
+          {/* Column 1: CST Sports Introduction & Logo */}
           <div>
-            <Link className="logo" href="/" aria-label="CST Cricket Academy Management Software home">
+            <Link
+              href="/"
+              aria-label="CST Sports MIS Home"
+              style={{ display: "inline-block", marginBottom: "14px" }}
+            >
               <div
                 style={{
-                  background: "rgba(255, 255, 255, 0.96)",
-                  padding: "8px 16px",
-                  borderRadius: "14px",
+                  background: "#FFFFFF",
+                  padding: "8px 14px",
+                  borderRadius: "12px",
                   display: "inline-flex",
                   alignItems: "center",
-                  boxShadow: "0 4px 14px rgba(0, 0, 0, 0.15)",
                 }}
               >
                 <img
                   src="/images/website/CSTCricketAcademyLogo.png"
-                  alt="CST Sports — Cricket Academy Software India & Sports Academy Management System"
+                  alt="CST Sports MIS — Sports Academy Management Software India"
+                  width={160}
+                  height={40}
                   style={{
-                    height: "44px",
+                    height: "40px",
                     width: "auto",
-                    maxWidth: "180px",
+                    maxWidth: "160px",
                     objectFit: "contain",
                     display: "block",
                   }}
                 />
               </div>
             </Link>
-            <p className="mt-3" style={{ color: "#a9c2c0", fontSize: "14px", lineHeight: "1.7" }}>
-              {tagline}
+
+            <p style={{ fontSize: "13.5px", lineHeight: "1.7", color: "#B9C7D8", margin: "0 0 16px" }}>
+              CST Sports MIS is a cloud-based Sports Academy Management Software &amp; Cricket Academy Management Software built in India to manage players, admissions, 12-month fees, attendance, coaches, grounds, matches, and tournaments.
             </p>
-            <div className="social mt-4">
-              <a href="#" aria-label="Facebook">
-                <svg viewBox="0 0 24 24"><path d="M14 8h3V4h-3a4 4 0 0 0-4 4v3H7v4h3v6h4v-6h3l1-4h-4V8z"/></svg>
+
+            <div className="d-flex gap-2 align-items-center mb-3">
+              <a
+                href="https://www.facebook.com"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="CST Sports on Facebook"
+                style={{
+                  width: "34px",
+                  height: "34px",
+                  borderRadius: "8px",
+                  background: "rgba(255,255,255,0.08)",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  color: "#FFFFFF",
+                }}
+              >
+                <i className="bi bi-facebook"></i>
               </a>
-              <a href="#" aria-label="Instagram">
-                <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r=".8"/></svg>
+              <a
+                href="https://www.instagram.com"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="CST Sports on Instagram"
+                style={{
+                  width: "34px",
+                  height: "34px",
+                  borderRadius: "8px",
+                  background: "rgba(255,255,255,0.08)",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  color: "#FFFFFF",
+                }}
+              >
+                <i className="bi bi-instagram"></i>
               </a>
-              <a href="#" aria-label="YouTube">
-                <svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="4"/><path d="m10 9 5 3-5 3z"/></svg>
+              <a
+                href="https://www.youtube.com"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="CST Sports on YouTube"
+                style={{
+                  width: "34px",
+                  height: "34px",
+                  borderRadius: "8px",
+                  background: "rgba(255,255,255,0.08)",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  color: "#FFFFFF",
+                }}
+              >
+                <i className="bi bi-youtube"></i>
               </a>
-              <a href="#" aria-label="X">
-                <svg viewBox="0 0 24 24"><path d="M4 4l16 16M20 4 4 20"/></svg>
+              <a
+                href="https://www.linkedin.com"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="CST Sports on LinkedIn"
+                style={{
+                  width: "34px",
+                  height: "34px",
+                  borderRadius: "8px",
+                  background: "rgba(255,255,255,0.08)",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  color: "#FFFFFF",
+                }}
+              >
+                <i className="bi bi-linkedin"></i>
               </a>
             </div>
-          </div>
 
-          {/* Explore */}
-          <div>
-            <h4>EXPLORE</h4>
-            <ul>
-              <li><Link href="/about">About Us</Link></li>
-              <li><Link href="/facilities">Facilities</Link></li>
-              <li><Link href="/achievements">Hall of Fame</Link></li>
-              <li><Link href="/tournaments">Tournaments</Link></li>
-              <li><Link href="/matches">Live Matches</Link></li>
-              <li><Link href="/shop">Pro Store</Link></li>
-              <li><Link href="/price">SaaS Subscription Plans</Link></li>
-              <li><Link href="/gallery">Photo Gallery</Link></li>
-            </ul>
-          </div>
-
-          {/* Policies & Legal */}
-          <div>
-            <h4>POLICIES &amp; LEGAL</h4>
-            <ul>
-              <li><Link href="/privacy-policy">Privacy Policy</Link></li>
-              <li><Link href="/terms-conditions">Terms &amp; Conditions</Link></li>
-              <li><Link href="/refund-policy">Refund &amp; Cancellation</Link></li>
-              <li><Link href="/shipping-policy">Shipping Policy</Link></li>
-              <li><Link href="/rules">Rules &amp; Regulations</Link></li>
-              <li><Link href="/sitemap">Site Map</Link></li>
-            </ul>
-          </div>
-
-          {/* Contact Academy */}
-          <div>
-            <h4>CONTACT ACADEMY</h4>
-            <ul>
-              <li>{address}</li>
-              <li><a href={`tel:${phone.replace(/[^0-9+]/g, "")}`}>{phone}</a></li>
-              <li><a href={`mailto:${email}`}>{email}</a></li>
-              <li style={{ color: "#5ee6d0" }}>Open 7 days · 6 AM – 8 PM</li>
-            </ul>
             <AppDownloadButtons variant="footer" />
           </div>
+
+          {/* Column 2: Quick Links */}
+          <div>
+            <div className="saas-footer-title">Quick Links</div>
+            <ul className="saas-footer-list">
+              <li><Link href="/">Home</Link></li>
+              <li><Link href="/about">About Us</Link></li>
+              <li><Link href="/price">Pricing Plans</Link></li>
+              <li><Link href="/mobile-app">Mobile App</Link></li>
+              <li><Link href="/reviews">Customer Reviews</Link></li>
+              <li><Link href="/blog">Insights &amp; Blog</Link></li>
+              <li><Link href="/faq">FAQs</Link></li>
+              <li><Link href="/contact">Contact Us</Link></li>
+            </ul>
+          </div>
+
+          {/* Column 3: Features */}
+          <div>
+            <div className="saas-footer-title">Features</div>
+            <ul className="saas-footer-list">
+              <li><Link href="/features#player-management">Player Management</Link></li>
+              <li><Link href="/features#admission-management">Admission Tracking</Link></li>
+              <li><Link href="/features#fee-management">12-Month Fee Software</Link></li>
+              <li><Link href="/features#attendance-management">Digital Attendance</Link></li>
+              <li><Link href="/features#coach-management">Coach &amp; Staff Portal</Link></li>
+              <li><Link href="/features#match-management">Match &amp; Scorecards</Link></li>
+              <li><Link href="/features#tournament-management">Tournament Standings</Link></li>
+              <li><Link href="/features#branch-management">Multi-Branch Control</Link></li>
+            </ul>
+          </div>
+
+          {/* Column 4: Solutions */}
+          <div>
+            <div className="saas-footer-title">Solutions</div>
+            <ul className="saas-footer-list">
+              <li><Link href="/solutions#cricket-academies">Cricket Academies</Link></li>
+              <li><Link href="/solutions#football-academies">Football Academies</Link></li>
+              <li><Link href="/solutions#multi-sports-academies">Multi-Sports Academies</Link></li>
+              <li><Link href="/solutions#sports-clubs">Sports Clubs</Link></li>
+              <li><Link href="/solutions#training-institutes">Training Institutes</Link></li>
+              <li><Link href="/academies">Registered Academies</Link></li>
+              <li><Link href="/branches">Active Branches</Link></li>
+              <li><Link href="/ground-booking">Ground Booking</Link></li>
+            </ul>
+          </div>
+
+          {/* Column 5: Contact Information */}
+          <div>
+            <div className="saas-footer-title">Contact Information</div>
+            <ul className="saas-footer-list">
+              <li style={{ fontSize: "13px", lineHeight: "1.6", color: "#B9C7D8" }}>
+                {COMPANY_CONTACT.address}
+              </li>
+              <li>
+                <a href={`tel:${COMPANY_CONTACT.phone.replace(/[^0-9+]/g, "")}`}>
+                  {COMPANY_CONTACT.phone}
+                </a>
+              </li>
+              <li>
+                <a href={`tel:${COMPANY_CONTACT.alternatePhone.replace(/[^0-9+]/g, "")}`}>
+                  {COMPANY_CONTACT.alternatePhone}
+                </a>
+              </li>
+              <li>
+                <a href={`mailto:${COMPANY_CONTACT.email}`}>{COMPANY_CONTACT.email}</a>
+              </li>
+              <li style={{ color: "#5EE6D0", fontSize: "12.5px" }}>
+                {COMPANY_CONTACT.hours}
+              </li>
+            </ul>
+          </div>
         </div>
 
-        <div
-          style={{
-            marginTop: "28px",
-            paddingTop: "16px",
-            borderTop: "1px solid rgba(255, 255, 255, 0.08)",
-            color: "#8fb1ae",
-            fontSize: "12.5px",
-            lineHeight: "1.6",
-          }}
-        >
-          Built as an integrated <strong style={{ color: "#cfe5e3" }}>Cricket Academy Management Software</strong>,{" "}
-          <strong style={{ color: "#cfe5e3" }}>Sports Academy Management System</strong>,{" "}
-          <strong style={{ color: "#cfe5e3" }}>Cricket Academy Software India</strong>,{" "}
-          <strong style={{ color: "#cfe5e3" }}>Sports Club Management Software</strong>, and{" "}
-          <strong style={{ color: "#cfe5e3" }}>Sports Fee Management Software</strong> for multi-branch academies and clubs.
-        </div>
-
-        <div className="footer__bottom">
-          <span>© {currentYear} {academyName}. All rights reserved.</span>
-          <span style={{ display: "flex", gap: "20px", flexWrap: "wrap" }}>
-            <Link href="/privacy-policy">Privacy</Link>
-            <Link href="/terms-conditions">Terms</Link>
-            <Link href="/refund-policy">Refunds</Link>
-            <Link href="/shipping-policy">Shipping</Link>
-            <Link href="/sitemap">Site Map</Link>
+        <div className="saas-footer-bottom">
+          <span>
+            © {currentYear} {COMPANY_CONTACT.brandName}. All rights reserved. Built as Sports Academy Management Software &amp; Cricket Academy Software India.
           </span>
+          <div style={{ display: "flex", gap: "18px", flexWrap: "wrap" }}>
+            <Link href="/privacy-policy" style={{ color: "#B9C7D8", textDecoration: "none" }}>
+              Privacy Policy
+            </Link>
+            <Link href="/terms-conditions" style={{ color: "#B9C7D8", textDecoration: "none" }}>
+              Terms &amp; Conditions
+            </Link>
+            <Link href="/refund-policy" style={{ color: "#B9C7D8", textDecoration: "none" }}>
+              Refund Policy
+            </Link>
+            <Link href="/contact" style={{ color: "#B9C7D8", textDecoration: "none" }}>
+              Contact Us
+            </Link>
+            <Link href="/sitemap" style={{ color: "#B9C7D8", textDecoration: "none" }}>
+              Site Map
+            </Link>
+          </div>
         </div>
       </div>
     </footer>

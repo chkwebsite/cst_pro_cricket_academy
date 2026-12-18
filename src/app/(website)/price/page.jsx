@@ -596,8 +596,8 @@ export default function PricePage() {
             >
               Frequently Asked Questions
             </span>
-            <h2 className="fw-bold mt-1 text-dark" style={{ fontSize: "1.9rem" }}>
-              Got Questions About Academy Subscriptions?
+            <h2 className="saas-h2 mt-1">
+              Got Questions About <em>Academy Subscriptions?</em>
             </h2>
           </div>
 

@@ -5,6 +5,7 @@ import "slick-carousel/slick/slick-theme.css";
 import "./website.css";
 import "./cst-theme.css";
 import "./cst-polish.css";
+import "./saas-theme.css";
 import { BootstrapJs } from "../components/utils/BootstrapClient";
 import GoogleTagManager from "../components/utils/GoogleTagManager";
 import { UserProvider } from "../next_panel/components/UserContext";
@@ -71,12 +72,11 @@ export const metadata = {
   metadataBase: new URL(siteUrl),
   applicationName: SITE_NAME,
   title: {
-    default:
-      "CST Cricket Academy Management Software | Sports Academy Management System India",
-    template: "%s | CST Cricket Academy Management Software",
+    default: "CST Sports – Sports Academy Management Software in India",
+    template: "%s | CST Sports MIS",
   },
   description:
-    "CST Sports offers India's cloud Cricket Academy Management Software & Sports Academy Management System. Run multi-branch coaching with Sports Club Management Software & Sports Fee Management Software for admissions, 12-month fee matrices, ground slots, matches & tournaments.",
+    "Manage your sports academy with CST Sports MIS. Simplify player management, admissions, fees, attendance, coaches, matches and tournaments with one powerful platform.",
   keywords: mergeSeoKeywords([
     "Cricket Academy MIS",
     "Cricket Academy Registration Online",

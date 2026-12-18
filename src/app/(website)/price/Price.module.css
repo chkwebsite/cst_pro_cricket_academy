@@ -47,16 +47,18 @@
 }
 
 .mainHeading {
-  font-size: 3rem;
-  font-weight: 800;
-  color: #071E26;
-  line-height: 1.15;
-  letter-spacing: -0.03em;
+  font-family: var(--font-oswald), "Oswald", sans-serif;
+  font-size: clamp(2.1rem, 4.4vw, 3.35rem);
+  font-weight: 700;
+  color: #10243A;
+  line-height: 1.1;
+  letter-spacing: 0.025em;
+  text-transform: uppercase;
   margin: 0 0 16px;
 }
 
 .highlightText {
-  color: #E51E3A;
+  color: #DF1E36;
 }
 
 .subHeading {

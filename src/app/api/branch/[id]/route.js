@@ -272,6 +272,37 @@ export async function PUT(request, { params }) {
 
 
         /* =========================================
+           MAX 2 BRANCHES PER ACADEMY VALIDATION
+           When moving branch to a different academy
+        ========================================= */
+
+        if (Number(academyIdNumber) !== Number(existingBranch.academy_id)) {
+            const [branchCountRows] = await connection.query(
+                `
+                SELECT COUNT(*) AS branch_count
+                FROM cst_branch
+                WHERE academy_id = ?
+                  AND is_deleted = 0
+                  AND id != ?
+                `,
+                [academyIdNumber, id]
+            );
+            if (Number(branchCountRows?.[0]?.branch_count || 0) >= 2) {
+                return NextResponse.json(
+                    {
+                        success: false,
+                        message: "Maximum 2 branches allowed per academy. Selected academy already has 2 branches.",
+                        errors: {
+                            academy_id: "Maximum 2 branches allowed per academy (limit 2/2 reached).",
+                        },
+                    },
+                    { status: 400 }
+                );
+            }
+        }
+
+
+        /* =========================================
            DUPLICATE BRANCH CODE
            Exclude current branch
         ========================================= */

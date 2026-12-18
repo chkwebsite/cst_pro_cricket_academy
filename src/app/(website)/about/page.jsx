@@ -338,13 +338,13 @@ export default function AboutPage() {
       </section>
 
       {/* Call to Action: Subscription Plans & Demo */}
-      <section className="section" style={{ background: "linear-gradient(135deg, #062f38 0%, #0a4a55 100%)", color: "#ffffff", padding: "75px 0" }}>
+      <section className="section section--dark" style={{ background: "linear-gradient(135deg, #062f38 0%, #0a4a55 100%)", color: "#ffffff", padding: "75px 0" }}>
         <div className="container text-center" data-reveal="zoom">
           <div className="d-inline-flex p-3 rounded-circle bg-white text-primary mb-3 shadow">
             <Sparkles size={28} />
           </div>
-          <h2 className="display-6 fw-bold text-white mb-2">
-            Ready to Digitize Your Sports Academy?
+          <h2 className="title text-white mb-2">
+            Ready to Digitize Your <em>Sports Academy?</em>
           </h2>
           <p className="text-white-50 mb-4" style={{ maxWidth: "620px", margin: "0 auto", fontSize: "1.05rem" }}>
             Join forward-thinking sports academies across India. Pick a flexible SaaS subscription plan or speak with our platform onboarding team today.

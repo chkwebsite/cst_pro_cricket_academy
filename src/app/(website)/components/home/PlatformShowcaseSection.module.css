@@ -1,0 +1,610 @@
+.wrapper {
+  width: 100%;
+  overflow-x: hidden;
+  font-family: "Inter", "Poppins", system-ui, -apple-system, sans-serif;
+}
+
+.container {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 20px;
+}
+
+/* Shared Typography */
+.eyebrow {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #e51e3a;
+  margin-bottom: 10px;
+}
+
+.centerHead {
+  text-align: center;
+  max-width: 680px;
+  margin: 0 auto 44px;
+}
+
+.h2 {
+  font-family: "Poppins", "Inter", sans-serif;
+  font-size: clamp(1.65rem, 3vw, 2.35rem);
+  font-weight: 800;
+  line-height: 1.18;
+  letter-spacing: -0.02em;
+  color: #0b1b2b;
+  margin: 0 0 12px;
+}
+
+.h2Light {
+  color: #ffffff;
+}
+
+.subtitle {
+  font-size: 15px;
+  line-height: 1.65;
+  color: #5b6878;
+  margin: 0;
+}
+
+.subtitleLight {
+  color: #b7c4d6;
+}
+
+.actionLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #e51e3a;
+  text-decoration: none;
+  transition: gap 0.2s ease, color 0.2s ease;
+}
+
+.actionLink:hover {
+  gap: 10px;
+  color: #b9142b;
+}
+
+/* Band 1: Platform Capabilities 3x2 Grid */
+.capabilitiesBand {
+  background: #ffffff;
+  padding: 76px 0;
+}
+
+.capGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.capCard {
+  position: relative;
+  background: #ffffff;
+  border: 1px solid #e7ecf3;
+  border-radius: 16px;
+  padding: 24px 22px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+  box-shadow: 0 4px 16px rgba(11, 27, 43, 0.03);
+}
+
+.capCard:hover {
+  transform: translateY(-4px);
+  border-color: #f3c4cc;
+  box-shadow: 0 14px 32px rgba(11, 27, 43, 0.08);
+}
+
+.capTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.capIconBox {
+  width: 42px;
+  height: 42px;
+  border-radius: 11px;
+  background: #fff0f2;
+  color: #e51e3a;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.capStep {
+  font-size: 11px;
+  font-weight: 700;
+  color: #cbd5e1;
+  letter-spacing: 0.06em;
+}
+
+.capTitle {
+  font-size: 16.5px;
+  font-weight: 700;
+  color: #0b1b2b;
+  margin: 0 0 8px;
+}
+
+.capDesc {
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: #5b6878;
+  margin: 0 0 18px;
+}
+
+/* Band 2: Split Story ("IN SYNC.") */
+.syncBand {
+  background: #f4f7fb;
+  padding: 76px 0;
+}
+
+.syncGrid {
+  display: grid;
+  grid-template-columns: 1.02fr 1fr;
+  gap: 52px;
+  align-items: center;
+}
+
+.syncMediaWrap {
+  position: relative;
+  padding-bottom: 18px;
+}
+
+.syncPhotoCard {
+  position: relative;
+  border-radius: 20px;
+  overflow: hidden;
+  aspect-ratio: 4 / 3;
+  box-shadow: 0 22px 44px rgba(11, 27, 43, 0.14);
+}
+
+.syncPhotoCard img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.syncPhotoOverlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(6, 20, 34, 0.08) 25%,
+    rgba(6, 20, 34, 0.82) 100%
+  );
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 28px;
+  color: #ffffff;
+}
+
+.syncPhotoMini {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #5ee6d0;
+  margin-bottom: 4px;
+}
+
+.syncPhotoHeading {
+  font-family: "Oswald", "Poppins", sans-serif;
+  font-size: 32px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1;
+}
+
+.syncFloatBadge {
+  position: absolute;
+  right: -12px;
+  bottom: 0;
+  background: #ffffff;
+  border: 1px solid #e7ecf3;
+  border-radius: 14px;
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-shadow: 0 12px 30px rgba(11, 27, 43, 0.12);
+}
+
+.syncFloatIcon {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: #fff0f2;
+  color: #e51e3a;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.syncCopy p {
+  font-size: 14.5px;
+  line-height: 1.7;
+  color: #4f5d6e;
+  margin: 0 0 14px;
+}
+
+.checkList {
+  list-style: none;
+  padding: 0;
+  margin: 18px 0 22px;
+  display: grid;
+  gap: 10px;
+}
+
+.checkList li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #10253a;
+}
+
+/* Band 3: Role Showcase Photo Cards */
+.rolesBand {
+  background: #ffffff;
+  padding: 76px 0;
+}
+
+.rolesGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.roleCard {
+  position: relative;
+  border-radius: 18px;
+  overflow: hidden;
+  min-height: 270px;
+  display: flex;
+  align-items: flex-end;
+  box-shadow: 0 12px 28px rgba(11, 27, 43, 0.1);
+}
+
+.roleCard img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.45s ease;
+}
+
+.roleCard:hover img {
+  transform: scale(1.06);
+}
+
+.roleOverlay {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  padding: 26px 22px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  background: linear-gradient(
+    180deg,
+    rgba(9, 20, 36, 0.25) 0%,
+    rgba(9, 20, 36, 0.88) 72%,
+    rgba(9, 20, 36, 0.96) 100%
+  );
+  color: #ffffff;
+}
+
+.roleTag {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: #ff94a2;
+  margin-bottom: 6px;
+}
+
+.roleTitle {
+  font-size: 19px;
+  font-weight: 700;
+  color: #ffffff;
+  margin: 0 0 8px;
+}
+
+.roleDesc {
+  font-size: 13px;
+  line-height: 1.55;
+  color: rgba(255, 255, 255, 0.82);
+  margin: 0 0 14px;
+}
+
+.roleLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #ffb3be;
+  text-decoration: none;
+}
+
+.roleLink:hover {
+  color: #ffffff;
+}
+
+/* Band 4: Dark Mobile App Banner */
+.mobileBand {
+  background: radial-gradient(circle at 85% 30%, #143252 0%, #0b1829 65%, #07111e 100%);
+  padding: 78px 0;
+  color: #ffffff;
+}
+
+.mobileGrid {
+  display: grid;
+  grid-template-columns: 1.05fr 0.95fr;
+  gap: 44px;
+  align-items: center;
+}
+
+.mobileChecks {
+  list-style: none;
+  padding: 0;
+  margin: 22px 0 28px;
+  display: grid;
+  gap: 10px;
+}
+
+.mobileChecks li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  color: #e2e8f0;
+}
+
+.mobileBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: #e51e3a;
+  color: #ffffff;
+  border: none;
+  border-radius: 10px;
+  padding: 13px 22px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 10px 24px rgba(229, 30, 58, 0.35);
+  transition: transform 0.2s ease, background 0.2s ease;
+}
+
+.mobileBtn:hover {
+  background: #c8152e;
+  transform: translateY(-2px);
+}
+
+.phonesStage {
+  position: relative;
+  min-height: 310px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.phoneBack {
+  width: 210px;
+  background: #f8fafc;
+  color: #0b1b2b;
+  border-radius: 26px;
+  padding: 18px 16px;
+  border: 5px solid #1e293b;
+  box-shadow: 0 24px 48px rgba(0, 0, 0, 0.4);
+  transform: rotate(-6deg) translateX(-44px) translateY(10px);
+}
+
+.phoneFront {
+  width: 230px;
+  background: #ffffff;
+  color: #0b1b2b;
+  border-radius: 28px;
+  padding: 20px 18px;
+  border: 6px solid #1e293b;
+  box-shadow: 0 28px 60px rgba(0, 0, 0, 0.5);
+  transform: rotate(4deg) translateX(48px) translateY(-6px);
+  z-index: 2;
+}
+
+.phoneMetric {
+  font-size: 28px;
+  font-weight: 800;
+  color: #0b1b2b;
+  margin: 10px 0 4px;
+}
+
+.phonePill {
+  background: #f1f5f9;
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin-top: 10px;
+  font-size: 12px;
+}
+
+.phonePillAccent {
+  background: #fff1f3;
+  border-left: 3px solid #e51e3a;
+}
+
+.phonePillTeal {
+  background: #ecfdf5;
+  border-left: 3px solid #10b981;
+}
+
+/* Band 5: Testimonials */
+.testimonialsBand {
+  background: #ffffff;
+  padding: 76px 0;
+}
+
+.testiGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.testiCard {
+  background: #ffffff;
+  border: 1px solid #e7ecf3;
+  border-radius: 16px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  box-shadow: 0 4px 16px rgba(11, 27, 43, 0.03);
+}
+
+.stars {
+  color: #f59e0b;
+  font-size: 14px;
+  letter-spacing: 2px;
+  margin-bottom: 12px;
+}
+
+.quote {
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: #3b495b;
+  margin: 0 0 18px;
+}
+
+.authorRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid #f1f5f9;
+}
+
+.avatarBadge {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #fff0f2;
+  color: #e51e3a;
+  font-size: 12px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Band 6: 2-Column Interactive FAQ */
+.faqBand {
+  background: #f4f7fb;
+  padding: 72px 0;
+}
+
+.faqGrid {
+  display: grid;
+  grid-template-columns: 0.9fr 1.25fr;
+  gap: 44px;
+  align-items: start;
+}
+
+.faqList {
+  display: grid;
+  gap: 12px;
+}
+
+.faqItem {
+  background: #ffffff;
+  border: 1px solid #e7ecf3;
+  border-radius: 12px;
+  overflow: hidden;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.faqItemOpen {
+  border-color: #f1bac3;
+  box-shadow: 0 8px 22px rgba(11, 27, 43, 0.05);
+}
+
+.faqBtn {
+  width: 100%;
+  background: transparent;
+  border: none;
+  padding: 16px 20px;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: #0b1b2b;
+  cursor: pointer;
+}
+
+.faqAnswer {
+  padding: 0 20px 16px;
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: #5b6878;
+}
+
+@media (max-width: 991px) {
+  .capGrid,
+  .rolesGrid,
+  .testiGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .syncGrid,
+  .mobileGrid,
+  .faqGrid {
+    grid-template-columns: 1fr;
+    gap: 32px;
+  }
+
+  .syncFloatBadge {
+    right: 12px;
+  }
+}
+
+@media (max-width: 640px) {
+  .capGrid,
+  .rolesGrid,
+  .testiGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .capabilitiesBand,
+  .syncBand,
+  .rolesBand,
+  .mobileBand,
+  .testimonialsBand,
+  .faqBand {
+    padding: 54px 0;
+  }
+
+  .phoneBack {
+    width: 175px;
+    transform: rotate(-5deg) translateX(-28px) translateY(8px);
+  }
+
+  .phoneFront {
+    width: 190px;
+    transform: rotate(3deg) translateX(28px) translateY(-6px);
+  }
+}

@@ -1,0 +1,386 @@
+export interface BlogArticle {
+  slug: string;
+  title: string;
+  metaTitle: string;
+  metaDescription: string;
+  category: string;
+  publishedAt: string;
+  readTime: string;
+  author: {
+    name: string;
+    role: string;
+  };
+  featuredImage: string;
+  imageAlt: string;
+  excerpt: string;
+  sections: {
+    heading: string;
+    paragraphs: string[];
+    bullets?: string[];
+  }[];
+  keywords: string[];
+}
+
+export const BLOG_ARTICLES: BlogArticle[] = [
+  {
+    slug: "how-to-manage-a-cricket-academy-digitally",
+    title: "How to Manage a Cricket Academy Digitally?",
+    metaTitle: "How to Manage a Cricket Academy Digitally | Complete MIS Guide",
+    metaDescription:
+      "Step-by-step guide to running a cricket academy digitally: online admissions, batch scheduling, attendance, 12-month fee tracking, ground bookings, and scorecards.",
+    category: "Operations Guide",
+    publishedAt: "2026-12-01",
+    readTime: "6 min read",
+    author: {
+      name: "CST Sports Editorial Team",
+      role: "Academy Operations Specialists",
+    },
+    featuredImage: "/assets/img/about-1.jpg",
+    imageAlt: "Coaching staff managing cricket players with digital academy tools",
+    excerpt:
+      "Transition from scattered paper notebooks and spreadsheets to a unified Sports Academy Management System for admissions, fees, batches, and matches.",
+    keywords: [
+      "How to Manage a Cricket Academy Digitally",
+      "Cricket Academy Management Software",
+      "Sports Academy Management System",
+    ],
+    sections: [
+      {
+        heading: "Why Paper Registers Slow Down Growing Cricket Academies",
+        paragraphs: [
+          "Most coaching centers begin with a paper admission book, a spreadsheet for monthly fees, and informal chat groups for schedule changes. Once an academy crosses 40 to 50 students or expands to a second pitch, manual processes start leaking revenue and creating parent confusion.",
+          "Coaches spend net-session time chasing attendance lists instead of correcting batting stances or bowling biomechanics, while academy directors lack clear monthly cashflow visibility.",
+        ],
+      },
+      {
+        heading: "5 Core Workflows to Digitize First",
+        paragraphs: [
+          "Moving your cricket academy online works best when every operational layer shares one database instead of using five disconnected tools:",
+        ],
+        bullets: [
+          "Online Student Enquiries & Digital Admissions with automatic admission numbers.",
+          "Structured Batch Scheduling separated by age groups (U-12, U-14, U-16, U-19, Open) and skill tracks.",
+          "One-Tap Batch Attendance from coaches' mobile devices.",
+          "A 12-Month Sports Fee Management matrix showing Paid, Partial, and Due balances cleanly.",
+          "Turf Ground Slot Allocation and live match scorecards linked to tournament tables.",
+        ],
+      },
+      {
+        heading: "Launching Without Disrupting Daily Training",
+        paragraphs: [
+          "With CST Sports MIS, academy owners register their organization online in minutes, set up batches and fee programs, and invite Branch Admins, Coaches, and Players to use both the web dashboard and the Android app.",
+        ],
+      },
+    ],
+  },
+  {
+    slug: "best-cricket-academy-management-software-in-india",
+    title: "Best Cricket Academy Management Software in India",
+    metaTitle: "Best Cricket Academy Management Software in India (2026 Buyer Guide)",
+    metaDescription:
+      "What to evaluate when choosing Cricket Academy Software in India: multi-branch support, GST-ready fee tracking, mobile attendance, and live match scorecards.",
+    category: "Software Buyer Guide",
+    publishedAt: "2026-12-03",
+    readTime: "7 min read",
+    author: {
+      name: "CST Sports Editorial Team",
+      role: "Sports SaaS Architecture Team",
+    },
+    featuredImage: "/images/website/program-high-performance.jpg",
+    imageAlt: "Cricket academy net practice evaluated with Cricket Academy Software India",
+    excerpt:
+      "Learn how to evaluate Cricket Academy Management Software in India across multi-branch tenant isolation, fee matrices, mobile access, and pricing.",
+    keywords: [
+      "Best Cricket Academy Management Software in India",
+      "Cricket Academy Software India",
+      "Sports Club Management Software",
+    ],
+    sections: [
+      {
+        heading: "Unique Needs of Indian Cricket Academies",
+        paragraphs: [
+          "Indian academies juggle high batch volumes across morning and evening shifts, flexible monthly/quarterly fee plans paid via UPI or cash, seasonal tournaments, and multi-campus expansion across cities.",
+          "Generic gym or school ERPs rarely understand cricket-specific concepts such as turf slot availability, umpire payments, match player fees, innings targets, and tournament Net Run Rate (NRR) tables.",
+        ],
+      },
+      {
+        heading: "Essential Evaluation Checklist",
+        paragraphs: [
+          "Before subscribing to any Cricket Academy Software in India, compare platforms against these non-negotiable capabilities:",
+        ],
+        bullets: [
+          "Native Cricket Modules: Match creation, playing XI squad check, bowling/batting scorecards, and tournament standings.",
+          "Multi-Branch Isolation: Clear permission boundaries between Academy Admin, Branch Admin, Coach, Accountant, and Player.",
+          "Transparent Fee & Payment Audits: Dedicated invoices, receipt tracking, and 12-month status matrices.",
+          "Mobile Companion App: Coaches need offline-resilient attendance and match updates on the ground.",
+        ],
+      },
+      {
+        heading: "Why CST Sports Built an End-to-End MIS",
+        paragraphs: [
+          "CST Sports combines web administration, multi-tenant SQL data isolation, transparent subscription plans starting with a 1-month free trial, and a Flutter Android app tailored for real ground conditions.",
+        ],
+      },
+    ],
+  },
+  {
+    slug: "how-to-manage-sports-academy-fees",
+    title: "How to Manage Sports Academy Fees?",
+    metaTitle: "How to Manage Sports Academy Fees Without Missed Dues",
+    metaDescription:
+      "Discover how Sports Fee Management Software solves missed collections, partial payments, match fees, and digital receipts using a 12-month fee matrix.",
+    category: "Finance & Billing",
+    publishedAt: "2026-12-05",
+    readTime: "5 min read",
+    author: {
+      name: "CST Sports Editorial Team",
+      role: "Sports Finance Systems Team",
+    },
+    featuredImage: "/images/website/program-small-group.jpg",
+    imageAlt: "Sports Fee Management Software tracking player fee status and receipts",
+    excerpt:
+      "Eliminate revenue leakage and awkward follow-ups with structured monthly fee matrices, match fee ledgers, and clear payment receipts.",
+    keywords: [
+      "How to Manage Sports Academy Fees",
+      "Sports Fee Management Software",
+      "Academy Fee Collection",
+    ],
+    sections: [
+      {
+        heading: "Where Fee Leakage Happens in Academies",
+        paragraphs: [
+          "Small coaching centers often lose 10% to 15% of collectible revenue annually—not because parents refuse to pay, but because partial payments, mid-month joiners, match fees, and branch transfers are hard to reconcile on paper.",
+        ],
+      },
+      {
+        heading: "Moving to a 12-Month Fee Matrix",
+        paragraphs: [
+          "A visual 12-Month Fee Collection Matrix gives Academy Admins and Accountants immediate clarity across every active player without opening dozens of spreadsheets:",
+        ],
+        bullets: [
+          "Color-coded Paid, Partial, Due, and Overdue monthly statuses per player.",
+          "Separation of recurring Monthly Coaching Program Fees from Tournament/Match Fees.",
+          "Mode-level reconciliation across Cash, UPI, and online receipts.",
+          "Read-only visibility for Coaches on overdue statuses without exposing sensitive accounting sheets.",
+        ],
+      },
+      {
+        heading: "Empowering Players & Parents with Clarity",
+        paragraphs: [
+          "When players log into their portal or mobile app, they see upcoming dues and completed payment receipts immediately—reducing billing disputes and accelerating on-time renewals.",
+        ],
+      },
+    ],
+  },
+  {
+    slug: "benefits-of-digital-attendance-management",
+    title: "Benefits of Digital Attendance Management",
+    metaTitle: "Benefits of Digital Attendance Management for Sports Academies",
+    metaDescription:
+      "Learn why switching from paper sheets to digital batch attendance improves coaching accountability, safety, staff discipline, and parent transparency.",
+    category: "Coaching & Operations",
+    publishedAt: "2026-12-07",
+    readTime: "5 min read",
+    author: {
+      name: "CST Sports Editorial Team",
+      role: "Coaching Workflow Specialists",
+    },
+    featuredImage: "/assets/img/about-3.jpg",
+    imageAlt: "Coach recording player attendance digitally during net training",
+    excerpt:
+      "Digital roll-call tracking helps coaches save session minutes, keeps parents informed, and links player participation to branch capacity.",
+    keywords: [
+      "Digital Attendance Management",
+      "Academy Attendance Software",
+      "Sports Academy Management System",
+    ],
+    sections: [
+      {
+        heading: "More Coaching Time, Less Roll-Call Friction",
+        paragraphs: [
+          "Calling names from printed sheets at 6:00 AM wastes valuable warm-up time and leaves attendance logs locked inside a coach's clipboard. Digital attendance takes seconds on mobile and updates the central dashboard instantly.",
+        ],
+      },
+      {
+        heading: "Tracking Both Students and Academy Staff",
+        paragraphs: [
+          "Reliable academies track attendance across two layers:",
+        ],
+        bullets: [
+          "Batch Player Attendance: Track Present, Absent, or Late status per training group.",
+          "Staff & Coach Attendance + Weekly Offs: Align payroll payouts and campus coverage cleanly.",
+          "Player Self-Visibility: Enrolled students check their own monthly attendance percentage directly inside their Player Dashboard.",
+        ],
+      },
+    ],
+  },
+  {
+    slug: "how-to-manage-multiple-cricket-academy-branches",
+    title: "How to Manage Multiple Cricket Academy Branches?",
+    metaTitle: "How to Manage Multiple Cricket Academy Branches From One Dashboard",
+    metaDescription:
+      "Best practices for expanding to multiple academy campuses using role-based access control, branch isolation, and consolidated MIS reporting.",
+    category: "Multi-Branch Growth",
+    publishedAt: "2026-12-09",
+    readTime: "6 min read",
+    author: {
+      name: "CST Sports Editorial Team",
+      role: "Enterprise Academy Solutions",
+    },
+    featuredImage: "/images/uploads/grounds/1790854770374-50134.png",
+    imageAlt: "Multiple cricket academy campuses coordinated on one dashboard",
+    excerpt:
+      "Scale from one ground to multi-city branches without losing financial control, coaching consistency, or data privacy.",
+    keywords: [
+      "Manage Multiple Cricket Academy Branches",
+      "Multi Branch Academy Management",
+      "Sports Club Management Software",
+    ],
+    sections: [
+      {
+        heading: "The Second-Branch Bottleneck",
+        paragraphs: [
+          "Opening a second or third training ground introduces immediate complexity: which students belong to which branch, who approved a fee discount, which coach covers morning batches, and which turf slots are open?",
+        ],
+      },
+      {
+        heading: "Tenant & Branch Isolation Explained",
+        paragraphs: [
+          "Using CST Sports multi-branch architecture lets your leadership operate centrally while keeping day-to-day workflows uncluttered:",
+        ],
+        bullets: [
+          "Assign Branch Admins scoped exclusively to their campus players, fees, and grounds.",
+          "Filter fee matrices, student enquiries, and Message Center broadcasts by branch.",
+          "Roll up financials and staff payroll across the entire organization for Academy Directors.",
+        ],
+      },
+    ],
+  },
+  {
+    slug: "why-sports-academies-need-management-software",
+    title: "Why Sports Academies Need Management Software?",
+    metaTitle: "Why Sports Academies Need Management Software in 2026",
+    metaDescription:
+      "Explore how Sports Academy Management Software eliminates manual chaos, builds parent trust, secures player data, and enables scalable growth.",
+    category: "Industry Trends",
+    publishedAt: "2026-12-11",
+    readTime: "5 min read",
+    author: {
+      name: "CST Sports Editorial Team",
+      role: "Sports Tech Strategy",
+    },
+    featuredImage: "/images/website/program-one-to-one.jpg",
+    imageAlt: "Academy administrator reviewing operations in Sports Management System",
+    excerpt:
+      "Parents expect modern transparency and academy owners need predictable revenue—here is why digital Sports MIS Software has become essential.",
+    keywords: [
+      "Why Sports Academies Need Management Software",
+      "Sports Academy Software",
+      "Sports MIS Software",
+    ],
+    sections: [
+      {
+        heading: "Rising Expectations from Parents & Players",
+        paragraphs: [
+          "Modern parents compare sports academies with progressive educational institutions. Transparent digital fee receipts, clean attendance history, structured schedules, and timely coach notices signal professionalism from day one.",
+        ],
+      },
+      {
+        heading: "Protecting Institutional Memory",
+        paragraphs: [
+          "When staff or coaches change, paper registers and personal chat threads often walk out the door. A cloud Sports Management System keeps player admissions, payment histories, and performance logs permanently safe under academy ownership.",
+        ],
+      },
+    ],
+  },
+  {
+    slug: "sports-academy-management-software-features",
+    title: "Sports Academy Management Software Features",
+    metaTitle: "15 Essential Sports Academy Management Software Features",
+    metaDescription:
+      "Complete breakdown of essential Sports Academy Management System modules: admissions, fees, attendance, coaches, grounds, matches, tournaments, and RBAC.",
+    category: "Product Education",
+    publishedAt: "2026-12-13",
+    readTime: "7 min read",
+    author: {
+      name: "CST Sports Editorial Team",
+      role: "Product Engineering Team",
+    },
+    featuredImage: "/assets/img/about-2.jpg",
+    imageAlt: "Sports Academy Management System modules from player admissions to billing",
+    excerpt:
+      "A comprehensive look at every software capability needed to digitize coaching centers, multi-branch academies, and sports clubs.",
+    keywords: [
+      "Sports Academy Management Software Features",
+      "Sports Academy ERP",
+      "Academy Management System",
+    ],
+    sections: [
+      {
+        heading: "Core Operational Pillars",
+        paragraphs: [
+          "Great academy software connects front-desk enquiries directly to coaching batches, billing, and match play—eliminating double data entry:",
+        ],
+        bullets: [
+          "Player & Admission CRM with follow-up workflows.",
+          "Coach, Staff & Weekly-Off Payroll Management.",
+          "12-Month Program & Match Fee Collection Software.",
+          "Turf & Ground Slot Booking with double-booking prevention.",
+          "Role-Based Access Control across Admins, Accountants, Coaches, Umpires, and Players.",
+        ],
+      },
+      {
+        heading: "Competitive & Communication Add-Ons",
+        paragraphs: [
+          "Beyond back-office admin, CST Sports powers live cricket match scorecards, tournament group NRR standings, an academy Pro Store, and targeted in-app player notifications.",
+        ],
+      },
+    ],
+  },
+  {
+    slug: "how-technology-improves-sports-academy-operations",
+    title: "How Technology Improves Sports Academy Operations?",
+    metaTitle: "How Technology Improves Sports Academy Operations & Player Outcomes",
+    metaDescription:
+      "See how cloud MIS platforms and mobile apps save administrative hours, accelerate fee collections, and align coaches, parents, and players.",
+    category: "Digital Transformation",
+    publishedAt: "2026-12-15",
+    readTime: "6 min read",
+    author: {
+      name: "CST Sports Editorial Team",
+      role: "Academy Success Team",
+    },
+    featuredImage: "/images/uploads/grounds/Untitled-1.jpg",
+    imageAlt: "Sports academy players thriving on technology-enabled ground operations",
+    excerpt:
+      "When technology handles scheduling, fee ledgers, and tournament scoring, coaches win back time to mentor champions.",
+    keywords: [
+      "How Technology Improves Sports Academy Operations",
+      "Sports Training Management Software",
+      "Cricket Match Management Software",
+    ],
+    sections: [
+      {
+        heading: "Aligning Every Stakeholder on One Source of Truth",
+        paragraphs: [
+          "When Directors, Branch Admins, Coaches, Accountants, and Players operate inside separate portals backed by one synchronized MySQL database, miscommunication drops dramatically.",
+        ],
+      },
+      {
+        heading: "Measurable Operational Improvements",
+        paragraphs: [
+          "Replacing manual registers with Sports Training Management Software transforms daily execution:",
+        ],
+        bullets: [
+          "Faster Student Onboarding: Convert walk-in enquiries into registered batch students in seconds.",
+          "Clearer Financial Audits: Track invoices, partial payments, and receipts without manual tallying.",
+          "Pocket Access Everywhere: Offline-capable Flutter mobile sync keeps attendance and match scoring moving even during poor stadium connectivity.",
+        ],
+      },
+    ],
+  },
+];
+
+export function getBlogBySlug(slug: string): BlogArticle | undefined {
+  return BLOG_ARTICLES.find((a) => a.slug === slug);
+}

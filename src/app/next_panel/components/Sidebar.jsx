@@ -19,6 +19,7 @@ import {
     Images,
     Layers,
     LayoutDashboard,
+    Mail,
     Menu,
     MessageSquare,
     Package,
@@ -119,6 +120,7 @@ const iconMap = {
     "subscription-history": Calendar,
     "subscription-reports": DollarSign,
     "message-center": MessageSquare,
+    "demo-leads": Mail,
 };
 
 function normalizePath(value) {
@@ -405,15 +407,39 @@ export default function Sidebar({ children }) {
                 let filtered = [];
 
                 if (role === ROLES.SUPER_ADMIN || userIsSuperAdmin) {
-                    // Super admin has all admin menus (excluding player-only views)
-                    filtered = allMenus.filter(
-                        (m) =>
-                            m.menu_key !== "player-messages" &&
-                            !String(m.menu_url || "").includes("/player-messages")
-                    );
+                    // Super admin has all admin menus (excluding player-only views and student enquiry menus)
+                    filtered = allMenus.filter((m) => {
+                        const key = String(m.menu_key || "").toLowerCase();
+                        const url = String(m.menu_url || "").toLowerCase();
+                        const name = String(m.menu_name || m.menu_title || "").toLowerCase();
+                        if (
+                            key === "player-messages" ||
+                            url.includes("/player-messages") ||
+                            key === "student-enquiries" ||
+                            key === "student-enquiries-flowup" ||
+                            url.includes("/student-enquiries") ||
+                            name === "student enquiries" ||
+                            name === "enquiry follow-ups"
+                        ) {
+                            return false;
+                        }
+                        return true;
+                    });
+                    if (!filtered.some((m) => normalizeMenuPath(m.menu_url) === "/next_panel/demo-leads" || m.menu_key === "demo-leads")) {
+                        filtered.push({
+                            id: 99971,
+                            parent_id: null,
+                            menu_key: "demo-leads",
+                            menu_name: "Demo Enquiries",
+                            menu_title: "Demo Enquiries",
+                            menu_url: "/next_panel/demo-leads",
+                            menu_icon: "demo-leads",
+                            menu_order: 8,
+                        });
+                    }
                 } else if (role === ROLES.ACADEMY_ADMIN) {
-                    // Academy Admin: Full operational modules, strictly excluding System Menus & external Academies master
-                    const systemKeys = new Set(["Menus", "Menu", "Menu-p", "Permissions", "Roles", "User roles", "Permissions_in", "Academies", "player-messages"]);
+                    // Academy Admin: Full operational modules, strictly excluding System Menus, external Academies master & Super Admin Enquiries
+                    const systemKeys = new Set(["Menus", "Menu", "Menu-p", "Permissions", "Roles", "User roles", "Permissions_in", "Academies", "player-messages", "Student Enquiries", "Enquiry Follow-ups", "Student Enquiries Flowup", "student-enquiries", "student-enquiries-flowup"]);
                     filtered = allMenus.filter((m) => {
                         if (systemKeys.has(m.menu_key) || systemKeys.has(m.menu_name)) return false;
                         if ([3, 10].includes(m.parent_id)) return false;
@@ -422,7 +448,9 @@ export default function Sidebar({ children }) {
                             m.menu_url.includes("/permissions") ||
                             m.menu_url.includes("/academies") ||
                             m.menu_url.includes("/player-dashboard") ||
-                            m.menu_url.includes("/player-messages")
+                            m.menu_url.includes("/player-messages") ||
+                            m.menu_url.includes("/student-enquiries") ||
+                            m.menu_url.includes("/demo-leads")
                         )) return false;
                         return true;
                     });
@@ -439,8 +467,8 @@ export default function Sidebar({ children }) {
                         });
                     }
                 } else if (role === ROLES.BRANCH_ADMIN) {
-                    // Branch Admin: Branch-level operations only, excluding Academy & Branch configuration & System Menus
-                    const branchExcludedKeys = new Set(["Menus", "Menu", "Menu-p", "Permissions", "Roles", "User roles", "Permissions_in", "Academies", "Branches", "player-messages"]);
+                    // Branch Admin: Branch-level operations only, excluding Academy & Branch configuration, System Menus & Super Admin Enquiries
+                    const branchExcludedKeys = new Set(["Menus", "Menu", "Menu-p", "Permissions", "Roles", "User roles", "Permissions_in", "Academies", "Branches", "player-messages", "Student Enquiries", "Enquiry Follow-ups", "Student Enquiries Flowup", "student-enquiries", "student-enquiries-flowup"]);
                     filtered = allMenus.filter((m) => {
                         if (branchExcludedKeys.has(m.menu_key) || branchExcludedKeys.has(m.menu_name)) return false;
                         if ([3, 10].includes(m.parent_id) || m.id === 7) return false;
@@ -450,7 +478,9 @@ export default function Sidebar({ children }) {
                             m.menu_url.includes("/academies") ||
                             m.menu_url.includes("/branches") ||
                             m.menu_url.includes("/player-dashboard") ||
-                            m.menu_url.includes("/player-messages")
+                            m.menu_url.includes("/player-messages") ||
+                            m.menu_url.includes("/student-enquiries") ||
+                            m.menu_url.includes("/demo-leads")
                         )) return false;
                         return true;
                     });
@@ -889,6 +919,36 @@ export default function Sidebar({ children }) {
                             m.menu_key !== "message-center" &&
                             !String(m.menu_url || "").includes("/message-center")
                     );
+                }
+
+                // Remove Student Enquiries & Enquiry Follow-ups from all roles (including Super Admin)
+                filtered = filtered.filter((m) => {
+                    const key = String(m.menu_key || "").toLowerCase();
+                    const url = String(m.menu_url || "").toLowerCase();
+                    const name = String(m.menu_name || m.menu_title || "").toLowerCase();
+                    return !(
+                        key === "student-enquiries" ||
+                        key === "student-enquiries-flowup" ||
+                        url.includes("/student-enquiries") ||
+                        name === "student enquiries" ||
+                        name === "enquiry follow-ups"
+                    );
+                });
+
+                // Restrict Demo Leads to Super Admin only
+                const canSeeDemoLeads = userIsSuperAdmin || role === ROLES.SUPER_ADMIN;
+                if (!canSeeDemoLeads) {
+                    filtered = filtered.filter((m) => {
+                        const key = String(m.menu_key || "").toLowerCase();
+                        const url = String(m.menu_url || "").toLowerCase();
+                        const name = String(m.menu_name || m.menu_title || "").toLowerCase();
+                        return !(
+                            key === "demo-leads" ||
+                            url.includes("/demo-leads") ||
+                            name === "demo leads" ||
+                            name === "demo enquiries"
+                        );
+                    });
                 }
 
                 // =====================================================

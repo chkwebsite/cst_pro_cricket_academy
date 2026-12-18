@@ -2,14 +2,26 @@ export const SITE_URL = (
   process.env.NEXT_PUBLIC_SITE_URL || "https://cstsports.in"
 ).replace(/\/+$/, "");
 
-export const SITE_NAME = "CST Cricket Academy Management Software (MIS)";
+export const SITE_NAME = "CST Sports — Sports Academy Management Software";
 
 export const PRIMARY_SEO_KEYWORDS = [
+  "Sports Academy Management Software",
+  "Sports Management System",
   "Cricket Academy Management Software",
-  "Sports Academy Management System",
-  "Cricket Academy Software India",
+  "Cricket Academy Software",
+  "Sports Academy Software",
+  "Sports MIS Software",
+  "Academy Management System",
   "Sports Club Management Software",
+  "Cricket Academy Software India",
+  "Player Management Software",
   "Sports Fee Management Software",
+  "Academy Attendance Software",
+  "Cricket Tournament Management Software",
+  "Cricket Match Management Software",
+  "Multi Branch Academy Management",
+  "Sports Academy ERP",
+  "Sports Training Management Software",
 ];
 
 export function mergeSeoKeywords(keywords = []) {
@@ -40,6 +52,19 @@ export const DEFAULT_OG_IMAGE = {
 export function normalizeWebsitePath(path = "/") {
   if (!path || path === "/") return "/";
   return path.startsWith("/") ? path : `/${path}`;
+}
+
+export function buildBreadcrumbSchema(items = []) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: items.map((item, idx) => ({
+      "@type": "ListItem",
+      position: idx + 1,
+      name: item.name,
+      item: buildAbsoluteUrl(item.path),
+    })),
+  };
 }
 
 export function buildAbsoluteUrl(path = "/") {
@@ -73,21 +98,37 @@ export function normalizeOgImage(image, fallbackAlt) {
  * Builds complete Next.js Metadata including Open Graph and Twitter Card tags.
  * Guarantees siteName, locale, type, url, and images are never dropped when
  * child routes override parent layout metadata (Next.js shallow-merges openGraph).
+ *
+ * @param {object} options
+ * @param {any} options.title
+ * @param {string} options.description
+ * @param {string} [options.path]
+ * @param {string | boolean} [options.canonical]
+ * @param {string[]} [options.keywords]
+ * @param {string | object | null} [options.image]
+ * @param {string} [options.imageAlt]
+ * @param {string} [options.ogTitle]
+ * @param {string} [options.ogDescription]
+ * @param {string} [options.twitterTitle]
+ * @param {string} [options.twitterDescription]
+ * @param {string} [options.type]
+ * @param {any} [options.robots]
+ * @returns {any}
  */
 export function createWebsiteMetadata({
   title,
   description,
   path = "/",
-  canonical,
-  keywords,
-  image,
-  imageAlt,
-  ogTitle,
-  ogDescription,
-  twitterTitle,
-  twitterDescription,
+  canonical = undefined,
+  keywords = undefined,
+  image = undefined,
+  imageAlt = undefined,
+  ogTitle = undefined,
+  ogDescription = undefined,
+  twitterTitle = undefined,
+  twitterDescription = undefined,
   type = "website",
-  robots,
+  robots = undefined,
 }) {
   const resolvedPath = normalizeWebsitePath(path);
   const fullUrl = buildAbsoluteUrl(resolvedPath);

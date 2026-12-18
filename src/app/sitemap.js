@@ -1,54 +1,72 @@
-export default async function sitemap() {
-  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://cstsports.in";
+import { BLOG_ARTICLES } from "./(website)/data/blogData";
 
-  const staticRoutes = [
+export default async function sitemap() {
+  const baseUrl = (
+    process.env.NEXT_PUBLIC_SITE_URL || "https://cstsports.in"
+  ).replace(/\/+$/, "");
+
+  const staticPaths = [
     "",
     "/about",
+    "/solutions",
+    "/features",
+    "/mobile-app",
     "/price",
     "/pricing",
+    "/reviews",
+    "/blog",
+    "/faq",
+    "/contact",
     "/register",
     "/login",
+    "/academies",
+    "/branches",
     "/programs",
     "/facilities",
     "/achievements",
     "/coaches",
-    "/branches",
     "/ground-booking",
-    "/my-bookings",
     "/tournaments",
     "/matches",
     "/gallery",
     "/shop",
-    "/contact",
     "/book-free-trial",
-    "/faq",
     "/rules",
     "/privacy-policy",
     "/terms-conditions",
     "/refund-policy",
     "/shipping-policy",
     "/sitemap",
-  ].map((route) => ({
+  ];
+
+  const nowIso = new Date().toISOString();
+
+  const staticRoutes = staticPaths.map((route) => ({
     url: `${baseUrl}${route}`,
-    lastModified: new Date().toISOString(),
+    lastModified: nowIso,
     changeFrequency:
-      route === ""
-        ? "daily"
-        : route === "/matches" || route === "/tournaments"
+      route === "" || route === "/matches" || route === "/tournaments"
         ? "daily"
         : "weekly",
     priority:
       route === ""
         ? 1.0
-        : route === "/price" ||
-          route === "/register" ||
-          route === "/programs" ||
-          route === "/ground-booking" ||
-          route === "/tournaments" ||
-          route === "/matches"
+        : route === "/features" ||
+          route === "/solutions" ||
+          route === "/price" ||
+          route === "/blog" ||
+          route === "/contact" ||
+          route === "/mobile-app"
         ? 0.9
         : 0.8,
   }));
 
-  return staticRoutes;
+  const blogRoutes = BLOG_ARTICLES.map((post) => ({
+    url: `${baseUrl}/blog/${post.slug}`,
+    lastModified: new Date(post.publishedAt).toISOString(),
+    changeFrequency: "monthly",
+    priority: 0.85,
+  }));
+
+  return [...staticRoutes, ...blogRoutes];
 }

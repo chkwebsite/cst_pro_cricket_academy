@@ -3,8 +3,10 @@
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Menu, X } from "lucide-react";
 import { useUser } from "@/app/next_panel/components/UserContext";
 import { useCart } from "../cart/CartContext";
+import { SAAS_NAV_LINKS } from "../../data/platformData";
 
 function getDisplayName(user) {
   if (!user) return "User";
@@ -16,157 +18,50 @@ function getDisplayName(user) {
   return "Account";
 }
 
-export default function Header({
-  phone = "+91 8285831503",
-  email = "chandankeshri100@gmail.com",
-}) {
+export default function Header() {
   const pathname = usePathname();
   const { user, isLoggedIn, logout } = useUser();
   const { itemCount, setDrawerOpen } = useCart();
   const [isSticky, setIsSticky] = useState(false);
-  const [headerHeight, setHeaderHeight] = useState(72);
   const [navOpen, setNavOpen] = useState(false);
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
-  const [openDesktopMenu, setOpenDesktopMenu] = useState(null); // "academy" | "matches" | null
-  const [openMobileSubmenu, setOpenMobileSubmenu] = useState(null);
   const [loggingOut, setLoggingOut] = useState(false);
   const userDropdownRef = useRef(null);
-  const desktopNavRef = useRef(null);
-  const dropdownTimeoutRef = useRef(null);
-  const headerRef = useRef(null);
 
   const displayName = getDisplayName(user);
 
-  // Dropdown hover & focus handlers with smooth debounce
-  const handleDropdownEnter = (menuKey) => {
-    if (dropdownTimeoutRef.current) {
-      clearTimeout(dropdownTimeoutRef.current);
-      dropdownTimeoutRef.current = null;
-    }
-    setOpenDesktopMenu(menuKey);
-  };
+  const closeNav = () => setNavOpen(false);
 
-  const handleDropdownLeave = () => {
-    if (dropdownTimeoutRef.current) {
-      clearTimeout(dropdownTimeoutRef.current);
-    }
-    dropdownTimeoutRef.current = setTimeout(() => {
-      setOpenDesktopMenu(null);
-    }, 150);
-  };
-
-  const closeDesktopDropdown = () => {
-    if (dropdownTimeoutRef.current) {
-      clearTimeout(dropdownTimeoutRef.current);
-      dropdownTimeoutRef.current = null;
-    }
-    setOpenDesktopMenu(null);
-    if (typeof document !== "undefined" && document.activeElement && typeof document.activeElement.blur === "function") {
-      document.activeElement.blur();
-    }
-  };
-
-  // Close desktop dropdown on outside click or Escape key
   useEffect(() => {
-    function handleGlobalClick(event) {
-      if (desktopNavRef.current && !desktopNavRef.current.contains(event.target)) {
-        closeDesktopDropdown();
-      }
-    }
-    function handleKeyDown(event) {
-      if (event.key === "Escape") {
-        closeDesktopDropdown();
-      }
-    }
-    if (openDesktopMenu) {
-      document.addEventListener("mousedown", handleGlobalClick);
-      document.addEventListener("keydown", handleKeyDown);
-    }
-    return () => {
-      document.removeEventListener("mousedown", handleGlobalClick);
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [openDesktopMenu]);
-
-  // Cleanup timeout on unmount
-  useEffect(() => {
-    return () => {
-      if (dropdownTimeoutRef.current) {
-        clearTimeout(dropdownTimeoutRef.current);
-      }
-    };
+    const onScroll = () => setIsSticky(window.scrollY > 12);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  // Close user dropdown on outside click
   useEffect(() => {
-    function handleClickOutside(event) {
-      if (userDropdownRef.current && !userDropdownRef.current.contains(event.target)) {
+    function handleOutside(e) {
+      if (userDropdownRef.current && !userDropdownRef.current.contains(e.target)) {
         setUserDropdownOpen(false);
       }
     }
     if (userDropdownOpen) {
-      document.addEventListener("mousedown", handleClickOutside);
+      document.addEventListener("mousedown", handleOutside);
     }
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-    };
+    return () => document.removeEventListener("mousedown", handleOutside);
   }, [userDropdownOpen]);
 
-  // Monitor scroll for fixed sticky header and measure height
   useEffect(() => {
-    const updateHeight = () => {
-      if (headerRef.current) {
-        setHeaderHeight(headerRef.current.offsetHeight || 72);
-      }
+    document.body.style.overflow = navOpen ? "hidden" : "";
+    const onKey = (e) => {
+      if (e.key === "Escape") setNavOpen(false);
     };
-    updateHeight();
-
-    const handleScroll = () => setIsSticky(window.scrollY > 30);
-    const resizeObserver = headerRef.current && typeof ResizeObserver !== "undefined"
-      ? new ResizeObserver(updateHeight)
-      : null;
-    if (resizeObserver && headerRef.current) resizeObserver.observe(headerRef.current);
-
-    window.addEventListener("scroll", handleScroll, { passive: true });
-    window.addEventListener("resize", updateHeight, { passive: true });
-    handleScroll();
-
+    window.addEventListener("keydown", onKey);
     return () => {
-      resizeObserver?.disconnect();
-      window.removeEventListener("scroll", handleScroll);
-      window.removeEventListener("resize", updateHeight);
+      document.body.style.overflow = "";
+      window.removeEventListener("keydown", onKey);
     };
-  }, []);
-
-  const [prevPath, setPrevPath] = useState(pathname);
-  if (prevPath !== pathname) {
-    setPrevPath(pathname);
-    setNavOpen(false);
-    setUserDropdownOpen(false);
-    setOpenMobileSubmenu(null);
-    setOpenDesktopMenu(null);
-  }
-
-  // Ensure active elements are blurred and timeout cleared when pathname changes
-  useEffect(() => {
-    if (dropdownTimeoutRef.current) {
-      clearTimeout(dropdownTimeoutRef.current);
-      dropdownTimeoutRef.current = null;
-    }
-    if (typeof document !== "undefined" && document.activeElement && typeof document.activeElement.blur === "function") {
-      document.activeElement.blur();
-    }
-  }, [pathname]);
-
-  const closeNav = () => {
-    setNavOpen(false);
-    setOpenMobileSubmenu(null);
-    closeDesktopDropdown();
-  };
-
-  const toggleMobileSubmenu = (menu) => {
-    setOpenMobileSubmenu((prev) => (prev === menu ? null : menu));
-  };
+  }, [navOpen]);
 
   const handleLogout = async (e) => {
     if (e) {
@@ -186,16 +81,13 @@ export default function Header({
     }
   };
 
-  const isAcademyActive =
-    pathname.startsWith("/about") ||
-    pathname.startsWith("/facilities") ||
-    pathname.startsWith("/achievements") ||
-    pathname.startsWith("/coaches") ||
-    pathname.startsWith("/gallery");
-
-  const isMatchesActive =
-    pathname.startsWith("/matches") ||
-    pathname.startsWith("/tournaments");
+  const isNavActive = (href) => {
+    if (href === "/") return pathname === "/";
+    if (href === "/price") {
+      return pathname.startsWith("/price") || pathname.startsWith("/pricing");
+    }
+    return pathname === href || pathname.startsWith(`${href}/`);
+  };
 
   return (
     <>
@@ -203,229 +95,65 @@ export default function Header({
         Skip to content
       </a>
 
-      {/* Top Bar */}
-      <div className="topbar">
-        <div className="container">
-          <div className="topbar__group">
-            <a href={`tel:${phone.replace(/[^0-9+]/g, "")}`}>{phone}</a>
-            <a href="tel:+919971109868">+91 9971109868</a>
-            <a href={`mailto:${email}`}>{email}</a>
-          </div>
-          <div className="topbar__group">
-            <Link href="/contact" onClick={closeDesktopDropdown}>Admissions</Link>
-            <Link href="/book-free-trial" onClick={closeDesktopDropdown}>Book a Free Trial</Link>
-            <Link href="/contact" onClick={closeDesktopDropdown}>Contact Us</Link>
-          </div>
-        </div>
-      </div>
-
-      {/* Main Sticky/Fixed Header Wrapper */}
-      <div
-        className="header-wrapper"
-        style={{ minHeight: `${headerHeight}px` }}
-      >
-        <header
-          ref={headerRef}
-          className={`header ${isSticky ? "is-stuck" : ""}`}
-        >
-        <div className="container header__inner">
+      <header className={`saas-header-shell ${isSticky ? "is-stuck" : ""}`}>
+        <div className="saas-header-inner">
           <Link
-            className="logo"
             href="/"
-            onClick={closeDesktopDropdown}
-            aria-label="CST Cricket Academy Management Software home"
+            className="d-inline-flex align-items-center text-decoration-none flex-shrink-0"
+            aria-label="CST Sports MIS Home"
           >
             <img
               src="/images/website/CSTCricketAcademyLogo.png"
-              alt="CST Sports — Cricket Academy Management Software & Sports Academy Management System India"
-              className="logo__img"
-              width={180}
-              height={46}
+              alt="CST Sports MIS — Sports Academy Management Software"
+              width={156}
+              height={42}
+              style={{
+                height: "42px",
+                width: "auto",
+                maxWidth: "156px",
+                objectFit: "contain",
+                display: "block",
+              }}
               fetchPriority="high"
             />
           </Link>
 
-          {/* Desktop Navigation */}
-          <ul className="nav" ref={desktopNavRef} aria-label="Main navigation">
-            <li>
-              <Link
-                href="/"
-                className={pathname === "/" ? "is-active" : ""}
-                onClick={closeDesktopDropdown}
-              >
-                Home
-              </Link>
-            </li>
-            <li
-              className={`has-dropdown ${isAcademyActive ? "is-active" : ""} ${openDesktopMenu === "academy" ? "is-open" : ""}`}
-              onMouseEnter={() => handleDropdownEnter("academy")}
-              onMouseLeave={handleDropdownLeave}
-              onFocus={() => handleDropdownEnter("academy")}
-              onBlur={(e) => {
-                if (!e.currentTarget.contains(e.relatedTarget)) {
-                  handleDropdownLeave();
-                }
-              }}
-            >
-              <button
-                type="button"
-                aria-haspopup="true"
-                aria-expanded={openDesktopMenu === "academy"}
-                onClick={() => {
-                  setOpenDesktopMenu((prev) => (prev === "academy" ? null : "academy"));
-                }}
-              >
-                Academy{" "}
-                <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-                  <path d="m2 4 4 4 4-4" />
-                </svg>
-              </button>
-              <div className="dropdown">
-                <Link
-                  href="/about"
-                  className={pathname === "/about" ? "is-active" : ""}
-                  onClick={closeDesktopDropdown}
-                >
-                  About Us
-                </Link>
-                <Link
-                  href="/facilities"
-                  className={pathname === "/facilities" ? "is-active" : ""}
-                  onClick={closeDesktopDropdown}
-                >
-                  Facilities &amp; Campus
-                </Link>
-                <Link
-                  href="/coaches"
-                  className={pathname === "/coaches" ? "is-active" : ""}
-                  onClick={closeDesktopDropdown}
-                >
-                  Coach Profiles
-                </Link>
-                <Link
-                  href="/achievements"
-                  className={pathname === "/achievements" ? "is-active" : ""}
-                  onClick={closeDesktopDropdown}
-                >
-                  Hall of Fame
-                </Link>
-                <Link
-                  href="/gallery"
-                  className={pathname === "/gallery" ? "is-active" : ""}
-                  onClick={closeDesktopDropdown}
-                >
-                  Gallery
-                </Link>
-              </div>
-            </li>
-            <li>
-              <Link
-                href="/price"
-                className={pathname.startsWith("/price") || pathname.startsWith("/pricing") ? "is-active" : ""}
-                onClick={closeDesktopDropdown}
-              >
-                Price
-              </Link>
-            </li>
-            <li>
-              <Link
-                href="/programs"
-                className={pathname.startsWith("/programs") ? "is-active" : ""}
-                onClick={closeDesktopDropdown}
-              >
-                Coaching
-              </Link>
-            </li>
-            <li
-              className={`has-dropdown ${isMatchesActive ? "is-active" : ""} ${openDesktopMenu === "matches" ? "is-open" : ""}`}
-              onMouseEnter={() => handleDropdownEnter("matches")}
-              onMouseLeave={handleDropdownLeave}
-              onFocus={() => handleDropdownEnter("matches")}
-              onBlur={(e) => {
-                if (!e.currentTarget.contains(e.relatedTarget)) {
-                  handleDropdownLeave();
-                }
-              }}
-            >
-              <button
-                type="button"
-                aria-haspopup="true"
-                aria-expanded={openDesktopMenu === "matches"}
-                onClick={() => {
-                  setOpenDesktopMenu((prev) => (prev === "matches" ? null : "matches"));
-                }}
-              >
-                Matches &amp; Events{" "}
-                <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-                  <path d="m2 4 4 4 4-4" />
-                </svg>
-              </button>
-              <div className="dropdown">
-                <Link
-                  href="/matches"
-                  className={pathname === "/matches" ? "is-active" : ""}
-                  onClick={closeDesktopDropdown}
-                >
-                  Live Matches &amp; Fixtures
-                </Link>
-                <Link
-                  href="/tournaments"
-                  className={pathname === "/tournaments" ? "is-active" : ""}
-                  onClick={closeDesktopDropdown}
-                >
-                  Tournaments &amp; Cups
-                </Link>
-              </div>
-            </li>
-            <li>
-              <Link
-                href="/branches"
-                className={pathname.startsWith("/branches") ? "is-active" : ""}
-                onClick={closeDesktopDropdown}
-              >
-                Branches
-              </Link>
-            </li>
-            <li>
-              <Link
-                href="/shop"
-                className={pathname.startsWith("/shop") ? "is-active" : ""}
-                onClick={closeDesktopDropdown}
-              >
-                Pro Store
-              </Link>
-            </li>
-          </ul>
+          <nav aria-label="Primary navigation">
+            <ul className="saas-desktop-nav">
+              {SAAS_NAV_LINKS.map((item) => (
+                <li key={item.href}>
+                  <Link
+                    href={item.href}
+                    className={isNavActive(item.href) ? "is-active" : ""}
+                  >
+                    {item.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
 
-          {/* Header Actions / CTA */}
-          <div className="header__cta">
-            {/* Pro Store Cart Button (Only shown when user is logged in) */}
+          <div className="saas-header-actions">
             {isLoggedIn && (
               <button
                 type="button"
-                className="btn btn--sm btn--outline position-relative"
-                style={{ padding: "8px 14px", minWidth: "44px" }}
+                className="btn btn-sm btn-outline-secondary position-relative"
+                style={{ borderRadius: "10px", padding: "7px 11px" }}
                 onClick={() => setDrawerOpen(true)}
                 aria-label="View Cart"
-                title="View Shopping Cart"
+                title="View Cart"
               >
-                <i className="bi bi-bag" style={{ fontSize: "1.1rem" }}></i>
+                <i className="bi bi-bag"></i>
                 {itemCount > 0 && (
                   <span
+                    className="badge rounded-pill"
                     style={{
                       position: "absolute",
-                      top: "-4px",
-                      right: "-4px",
-                      background: "var(--red)",
+                      top: "-6px",
+                      right: "-6px",
+                      background: "#FF6B35",
                       color: "#fff",
-                      borderRadius: "50%",
-                      fontSize: "0.7rem",
-                      fontWeight: 700,
-                      width: "18px",
-                      height: "18px",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
+                      fontSize: "10px",
                     }}
                   >
                     {itemCount}
@@ -434,20 +162,20 @@ export default function Header({
               </button>
             )}
 
-            {/* User Dropdown / Login */}
             {isLoggedIn ? (
               <div className="position-relative" ref={userDropdownRef}>
                 <button
                   type="button"
-                  className="btn btn--sm btn--navy d-flex align-items-center gap-2"
-                  onClick={() => setUserDropdownOpen(!userDropdownOpen)}
+                  className="saas-btn saas-btn--outline"
+                  style={{ minHeight: "38px", padding: "6px 12px", fontSize: "13px" }}
+                  onClick={() => setUserDropdownOpen((p) => !p)}
                   aria-expanded={userDropdownOpen}
                 >
                   <i className="bi bi-person-circle"></i>
-                  <span className="d-none d-md-inline text-truncate" style={{ maxWidth: "110px" }}>
+                  <span className="d-none d-sm-inline text-truncate" style={{ maxWidth: "96px" }}>
                     {displayName}
                   </span>
-                  <i className="bi bi-chevron-down" style={{ fontSize: "0.7rem" }}></i>
+                  <i className="bi bi-chevron-down" style={{ fontSize: "11px" }}></i>
                 </button>
 
                 {userDropdownOpen && (
@@ -456,49 +184,53 @@ export default function Header({
                       position: "absolute",
                       top: "calc(100% + 8px)",
                       right: 0,
-                      minWidth: "200px",
+                      minWidth: "205px",
                       background: "#fff",
-                      borderRadius: "18px",
-                      padding: "10px",
-                      boxShadow: "0 24px 48px -10px rgba(7,30,38,.35)",
-                      border: "1px solid var(--line)",
-                      zIndex: 1000,
+                      borderRadius: "14px",
+                      padding: "8px",
+                      boxShadow: "0 20px 44px -10px rgba(16,36,58,0.28)",
+                      border: "1px solid #E3EAF3",
+                      zIndex: 1050,
                     }}
                   >
-                    <div style={{ padding: "8px 14px", borderBottom: "1px solid var(--line)" }}>
-                      <p style={{ fontWeight: 700, fontSize: "14px", margin: 0 }}>{displayName}</p>
-                      <small style={{ color: "var(--muted)", fontSize: "12px" }}>{user?.email || "Signed In"}</small>
+                    <div style={{ padding: "8px 12px", borderBottom: "1px solid #F1F5F9" }}>
+                      <div style={{ fontWeight: 700, fontSize: "13px", color: "#142238" }}>
+                        {displayName}
+                      </div>
+                      <div style={{ fontSize: "11.5px", color: "#687487" }}>
+                        {user?.email || "Signed In"}
+                      </div>
                     </div>
                     {user?.role && (
                       <Link
                         href="/next_panel"
-                        className="dropdown-item"
-                        style={{ display: "block", padding: "10px 14px", fontSize: "14px", color: "var(--navy)", fontWeight: 600 }}
+                        className="dropdown-item rounded-2 py-2 px-3 fw-semibold"
+                        style={{ fontSize: "13.5px", color: "#10243A" }}
                         onClick={() => setUserDropdownOpen(false)}
                       >
-                        <i className="bi bi-speedometer2 me-2"></i>Admin Dashboard
+                        <i className="bi bi-speedometer2 me-2"></i>MIS Portal
                       </Link>
                     )}
                     <Link
                       href="/orders"
-                      className="dropdown-item"
-                      style={{ display: "block", padding: "10px 14px", fontSize: "14px", color: "var(--navy)" }}
+                      className="dropdown-item rounded-2 py-2 px-3"
+                      style={{ fontSize: "13.5px", color: "#10243A" }}
                       onClick={() => setUserDropdownOpen(false)}
                     >
                       <i className="bi bi-receipt me-2"></i>My Orders
                     </Link>
                     <Link
                       href="/profile"
-                      className="dropdown-item"
-                      style={{ display: "block", padding: "10px 14px", fontSize: "14px", color: "var(--navy)" }}
+                      className="dropdown-item rounded-2 py-2 px-3"
+                      style={{ fontSize: "13.5px", color: "#10243A" }}
                       onClick={() => setUserDropdownOpen(false)}
                     >
                       <i className="bi bi-person-badge me-2"></i>My Account
                     </Link>
                     <button
                       type="button"
-                      className="dropdown-item text-danger border-0 bg-transparent w-100 text-start"
-                      style={{ display: "block", padding: "10px 14px", fontSize: "14px", fontWeight: 600 }}
+                      className="dropdown-item rounded-2 py-2 px-3 text-danger border-0 bg-transparent w-100 text-start fw-semibold"
+                      style={{ fontSize: "13.5px" }}
                       onClick={handleLogout}
                       disabled={loggingOut}
                     >
@@ -509,222 +241,173 @@ export default function Header({
                 )}
               </div>
             ) : (
-              <Link className="login btn btn--sm btn--outline" href="/login" onClick={closeDesktopDropdown}>
+              <Link
+                href="/login"
+                className="saas-btn saas-btn--outline"
+                style={{ minHeight: "38px", padding: "6px 14px", fontSize: "13px" }}
+              >
                 Login
               </Link>
             )}
 
-            {/* Mobile Hamburger Button */}
-            <button
-              className={`menu-btn ${navOpen ? "is-open" : ""}`}
-              aria-label="Open menu"
-              aria-expanded={navOpen}
-              onClick={() => {
-                if (navOpen) {
-                  closeNav();
-                } else {
-                  setNavOpen(true);
-                }
-              }}
+            <Link
+              href="/contact#demo-form"
+              className="saas-btn saas-btn--primary saas-header-demo-btn"
+              style={{ minHeight: "38px", padding: "6px 15px", fontSize: "13px" }}
             >
-              <span></span>
-              <span></span>
-              <span></span>
+              Book a Free Demo
+            </Link>
+
+            <button
+              type="button"
+              className="saas-hamburger"
+              aria-label={navOpen ? "Close navigation menu" : "Open navigation menu"}
+              aria-expanded={navOpen}
+              onClick={() => setNavOpen((p) => !p)}
+            >
+              {navOpen ? <X size={20} /> : <Menu size={20} />}
             </button>
           </div>
         </div>
-        </header>
-      </div>
+      </header>
 
-      {/* Mobile Drawer & Scrim */}
-      <div
-        className={`scrim ${navOpen ? "is-open" : ""}`}
-        onClick={closeNav}
-        aria-hidden="true"
-      ></div>
-
-      <nav className={`mobile-nav ${navOpen ? "is-open" : ""}`} aria-label="Mobile navigation">
-        <Link
-          href="/"
-          className={pathname === "/" ? "is-active" : ""}
-          onClick={closeNav}
-        >
-          Home
-        </Link>
-
-        {/* Academy Submenu */}
-        <div className="mobile-nav__group">
-          <button
-            type="button"
-            className={`mobile-nav__toggle ${openMobileSubmenu === "academy" ? "is-open" : ""} ${isAcademyActive ? "is-active" : ""}`}
-            onClick={() => toggleMobileSubmenu("academy")}
-            aria-expanded={openMobileSubmenu === "academy"}
-            aria-controls="mobile-sub-academy"
+      {/* Mobile Navigation Drawer */}
+      {navOpen && (
+        <>
+          <div
+            onClick={closeNav}
+            aria-hidden="true"
+            style={{
+              position: "fixed",
+              inset: 0,
+              background: "rgba(16, 36, 58, 0.55)",
+              zIndex: 1090,
+            }}
+          />
+          <nav
+            aria-label="Mobile navigation"
+            style={{
+              position: "fixed",
+              top: 0,
+              right: 0,
+              bottom: 0,
+              width: "min(320px, 88vw)",
+              background: "#FFFFFF",
+              zIndex: 1100,
+              padding: "20px",
+              overflowY: "auto",
+              boxShadow: "-12px 0 36px rgba(16, 36, 58, 0.25)",
+              display: "flex",
+              flexDirection: "column",
+              justifyContent: "space-between",
+              gap: "20px",
+            }}
           >
-            <span>Academy</span>
-            <svg
-              viewBox="0 0 12 12"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              className="mobile-nav__arrow"
+            <div>
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  paddingBottom: "14px",
+                  borderBottom: "1px solid #E3EAF3",
+                  marginBottom: "12px",
+                }}
+              >
+                <span style={{ fontWeight: 800, fontSize: "15px", color: "#10243A" }}>
+                  CST Sports MIS
+                </span>
+                <button
+                  type="button"
+                  onClick={closeNav}
+                  aria-label="Close menu"
+                  style={{
+                    border: "1px solid #E3EAF3",
+                    background: "#F7F9FC",
+                    borderRadius: "8px",
+                    width: "34px",
+                    height: "34px",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    color: "#10243A",
+                  }}
+                >
+                  <X size={18} />
+                </button>
+              </div>
+
+              <div style={{ display: "grid", gap: "4px" }}>
+                {SAAS_NAV_LINKS.map((item) => (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={closeNav}
+                    style={{
+                      padding: "10px 12px",
+                      borderRadius: "10px",
+                      fontSize: "14.5px",
+                      fontWeight: 600,
+                      textDecoration: "none",
+                      color: isNavActive(item.href) ? "#FF6B35" : "#142238",
+                      background: isNavActive(item.href)
+                        ? "rgba(255, 107, 53, 0.1)"
+                        : "transparent",
+                    }}
+                  >
+                    {item.label}
+                  </Link>
+                ))}
+              </div>
+            </div>
+
+            <div
+              style={{
+                display: "grid",
+                gap: "10px",
+                paddingTop: "14px",
+                borderTop: "1px solid #E3EAF3",
+              }}
             >
-              <path d="m2 4 4 4 4-4" />
-            </svg>
-          </button>
-          {openMobileSubmenu === "academy" && (
-            <div id="mobile-sub-academy" className="mobile-nav__sub">
+              {isLoggedIn ? (
+                <>
+                  {user?.role && (
+                    <Link
+                      href="/next_panel"
+                      className="saas-btn saas-btn--navy w-100"
+                      onClick={closeNav}
+                    >
+                      Open MIS Portal
+                    </Link>
+                  )}
+                  <button
+                    type="button"
+                    className="saas-btn saas-btn--outline w-100 text-danger"
+                    onClick={handleLogout}
+                  >
+                    Sign Out ({displayName})
+                  </button>
+                </>
+              ) : (
+                <Link
+                  href="/login"
+                  className="saas-btn saas-btn--outline w-100"
+                  onClick={closeNav}
+                >
+                  Login to Portal
+                </Link>
+              )}
               <Link
-                className={`sub ${pathname === "/about" ? "is-active" : ""}`}
-                href="/about"
+                href="/contact#demo-form"
+                className="saas-btn saas-btn--primary w-100"
                 onClick={closeNav}
               >
-                About Us
-              </Link>
-              <Link
-                className={`sub ${pathname === "/facilities" ? "is-active" : ""}`}
-                href="/facilities"
-                onClick={closeNav}
-              >
-                Facilities &amp; Campus
-              </Link>
-              <Link
-                className={`sub ${pathname === "/coaches" ? "is-active" : ""}`}
-                href="/coaches"
-                onClick={closeNav}
-              >
-                Coach Profiles
-              </Link>
-              <Link
-                className={`sub ${pathname === "/achievements" ? "is-active" : ""}`}
-                href="/achievements"
-                onClick={closeNav}
-              >
-                Hall of Fame
-              </Link>
-              <Link
-                className={`sub ${pathname === "/gallery" ? "is-active" : ""}`}
-                href="/gallery"
-                onClick={closeNav}
-              >
-                Gallery
+                Book a Free Demo
               </Link>
             </div>
-          )}
-        </div>
-
-        <Link
-          href="/price"
-          className={pathname.startsWith("/price") || pathname.startsWith("/pricing") ? "is-active" : ""}
-          onClick={closeNav}
-        >
-          Price
-        </Link>
-
-        <Link
-          href="/programs"
-          className={pathname.startsWith("/programs") ? "is-active" : ""}
-          onClick={closeNav}
-        >
-          Coaching Programs
-        </Link>
-
-        {/* Matches & Events Submenu */}
-        <div className="mobile-nav__group">
-          <button
-            type="button"
-            className={`mobile-nav__toggle ${openMobileSubmenu === "matches" ? "is-open" : ""} ${isMatchesActive ? "is-active" : ""}`}
-            onClick={() => toggleMobileSubmenu("matches")}
-            aria-expanded={openMobileSubmenu === "matches"}
-            aria-controls="mobile-sub-matches"
-          >
-            <span>Matches &amp; Events</span>
-            <svg
-              viewBox="0 0 12 12"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              className="mobile-nav__arrow"
-            >
-              <path d="m2 4 4 4 4-4" />
-            </svg>
-          </button>
-          {openMobileSubmenu === "matches" && (
-            <div id="mobile-sub-matches" className="mobile-nav__sub">
-              <Link
-                className={`sub ${pathname === "/matches" ? "is-active" : ""}`}
-                href="/matches"
-                onClick={closeNav}
-              >
-                Live Matches &amp; Fixtures
-              </Link>
-              <Link
-                className={`sub ${pathname === "/tournaments" ? "is-active" : ""}`}
-                href="/tournaments"
-                onClick={closeNav}
-              >
-                Tournaments &amp; Cups
-              </Link>
-            </div>
-          )}
-        </div>
-
-        <Link
-          href="/branches"
-          className={pathname.startsWith("/branches") ? "is-active" : ""}
-          onClick={closeNav}
-        >
-          Branches
-        </Link>
-        <Link
-          href="/shop"
-          className={pathname.startsWith("/shop") ? "is-active" : ""}
-          onClick={closeNav}
-        >
-          Pro Store
-        </Link>
-        {isLoggedIn ? (
-          <>
-            {user?.role && (
-              <Link
-                href="/next_panel"
-                className={pathname.startsWith("/next_panel") ? "is-active" : ""}
-                onClick={closeNav}
-              >
-                Admin Dashboard
-              </Link>
-            )}
-            <Link
-              href="/orders"
-              className={pathname.startsWith("/orders") ? "is-active" : ""}
-              onClick={closeNav}
-            >
-              My Orders
-            </Link>
-            <Link
-              href="/profile"
-              className={pathname.startsWith("/profile") ? "is-active" : ""}
-              onClick={closeNav}
-            >
-              My Profile
-            </Link>
-            <button
-              type="button"
-              className="text-start text-danger border-0 bg-transparent py-3 fw-semibold"
-              style={{ fontSize: "17px" }}
-              onClick={handleLogout}
-            >
-              Logout ({displayName})
-            </button>
-          </>
-        ) : (
-          <Link href="/login" onClick={closeNav}>
-            Login
-          </Link>
-        )}
-      </nav>
+          </nav>
+        </>
+      )}
     </>
   );
 }
