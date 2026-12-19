@@ -66,8 +66,7 @@ export default function AppDownloadButtons({ variant = "hero" }) {
         download={APK_FILENAME}
         className={styles.heroAppBtnPrimary}
       >
-        <AndroidIcon size={17} />
-        <Download size={15} />
+        <AndroidIcon size={22} />
         <span>Download App</span>
       </a>
 
