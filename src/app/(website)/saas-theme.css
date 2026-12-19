@@ -177,6 +177,41 @@ body {
   color: #D2DCE8;
 }
 
+.saas-hero-cta-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.saas-hero-cta-group--center {
+  justify-content: center;
+}
+
+@media (max-width: 576px) {
+  .saas-hero-cta-group {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    width: 100%;
+  }
+
+  .saas-hero-cta-group .saas-btn {
+    width: 100%;
+    padding: 11px 10px;
+    min-height: 46px;
+    font-size: 13px;
+    gap: 6px;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 350px) {
+  .saas-hero-cta-group {
+    grid-template-columns: 1fr;
+  }
+}
+
 .saas-btn {
   display: inline-flex;
   align-items: center;

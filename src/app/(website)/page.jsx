@@ -98,10 +98,10 @@ export default async function HomePage() {
                 One Powerful Platform to Manage Players, Admissions, Fees, Attendance, Coaches, Matches and Tournaments.
               </p>
 
-              <div className="d-flex flex-wrap gap-3 mb-2">
+              <div className="saas-hero-cta-group mb-3">
                 <Link href="/contact#demo-form" className="saas-btn saas-btn--primary">
                   <span>Book a Free Demo</span>
-                  <ArrowRight size={17} />
+                  <ArrowRight size={16} />
                 </Link>
                 <Link href="/features" className="saas-btn saas-btn--outlineLight">
                   <span>Explore Features</span>
@@ -737,13 +737,13 @@ export default async function HomePage() {
           <p className="saas-lead mb-4">
             Start managing your academy smarter with CST Sports.
           </p>
-          <div className="d-flex flex-wrap justify-content-center gap-3">
+          <div className="saas-hero-cta-group saas-hero-cta-group--center">
             <Link href="/contact#demo-form" className="saas-btn saas-btn--primary">
               <span>Book a Free Demo</span>
-              <ArrowRight size={17} />
+              <ArrowRight size={16} />
             </Link>
             <Link href="/register" className="saas-btn saas-btn--outlineLight">
-              <span>Get Started (1-Month Free Trial)</span>
+              <span>1-Month Free Trial</span>
             </Link>
           </div>
         </div>

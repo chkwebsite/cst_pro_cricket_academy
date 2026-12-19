@@ -1,17 +1,17 @@
 .heroAppActions {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: stretch;
   gap: 12px;
-  margin-top: 16px;
+  margin-top: 14px;
 }
 
 .heroAppBtnPrimary {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 9px;
-  min-height: 44px;
+  gap: 8px;
+  min-height: 46px;
   padding: 10px 20px;
   border-radius: 999px;
   border: 1.5px solid rgba(94, 230, 208, 0.55);
@@ -19,6 +19,7 @@
   color: #ffffff;
   font-size: 14px;
   font-weight: 600;
+  white-space: nowrap;
   text-decoration: none;
   -webkit-backdrop-filter: blur(6px);
   backdrop-filter: blur(6px);
@@ -41,8 +42,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 9px;
-  min-height: 44px;
+  gap: 8px;
+  min-height: 46px;
   padding: 10px 20px;
   border-radius: 999px;
   border: 1.5px solid rgba(255, 255, 255, 0.28);
@@ -50,6 +51,7 @@
   color: #e8f7f5;
   font-size: 14px;
   font-weight: 600;
+  white-space: nowrap;
   transition: transform 0.25s cubic-bezier(0.22, 0.8, 0.24, 1),
     background 0.25s ease,
     border-color 0.25s ease,
@@ -393,18 +395,38 @@
 
 @media (max-width: 576px) {
   .heroAppActions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
+    width: 100%;
+    margin-top: 10px;
   }
 
   .heroAppBtnPrimary,
   .heroAppBtnSecondary {
-    flex: 1 1 160px;
-    font-size: 13.5px;
+    width: 100%;
+    min-height: 46px;
+    height: 100%;
+    padding: 10px 10px;
+    gap: 6px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+
+  .footerAppActions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
   }
 
   .footerAppBtnDownload,
   .footerAppBtnScan {
-    flex: 1 1 140px;
+    width: 100%;
+    min-height: 40px;
+    padding: 9px 10px;
+    font-size: 12px;
+    white-space: nowrap;
   }
 
   .modalBody {
@@ -414,5 +436,12 @@
   .qrFrame {
     width: 204px;
     height: 204px;
+  }
+}
+
+@media (max-width: 350px) {
+  .heroAppActions,
+  .footerAppActions {
+    grid-template-columns: 1fr;
   }
 }
