@@ -121,11 +121,6 @@ export const metadata = {
       "max-snippet": -1,
     },
   },
-  icons: {
-    icon: "/images/website/icon-512.png",
-    shortcut: "/images/website/icon-512.png",
-    apple: "/images/website/icon-512.png",
-  },
 };
 
 export const viewport = {
@@ -142,8 +137,6 @@ export default async function WebsiteLayout({ children }) {
   return (
     <html lang="en">
       <head>
-        <link rel="icon" type="image/png" href="/images/website/icon-512.png" />
-        <link rel="apple-touch-icon" href="/images/website/icon-512.png" />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link
