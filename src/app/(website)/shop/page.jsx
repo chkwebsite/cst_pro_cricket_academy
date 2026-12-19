@@ -167,7 +167,7 @@ export default function ShopPage() {
                     )}
 
                     {imgSrc ? (
-                        <img src={imgSrc} alt={p.product_name} className={styles.productImg} />
+                        <img src={imgSrc} alt={p.product_name} loading="lazy" decoding="async" className={styles.productImg} />
                     ) : (
                         <div className={styles.imagePlaceholder}>
                             <Package size={42} />

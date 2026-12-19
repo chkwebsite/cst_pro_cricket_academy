@@ -7,10 +7,10 @@ export const metadata = createWebsiteMetadata({
   path: "/tournaments",
   keywords: [
     "Cricket Tournament Management Software",
-    "Cricket League Management System",
+    "Cricket Match Management Software",
     "Tournament Points Table and NRR",
-    "Tournament Fixture Software",
-    "Inter Academy Cricket Tournament",
+    "Cricket Academy MIS",
+    "CST MIS",
     "Cricket Team Registration System",
   ],
   ogTitle: "Tournament & NRR Standings Software | CST Sports MIS",

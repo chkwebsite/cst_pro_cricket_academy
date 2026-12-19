@@ -684,7 +684,13 @@ export default function CheckoutPage() {
                                                     style={{ width: "38px", height: "38px" }}
                                                 >
                                                     {item.image ? (
-                                                        <img src={item.image} alt="" className="w-100 h-100 object-fit-cover" />
+                                                        <img
+                                                            src={item.image}
+                                                            alt={item.product_name || "Ordered product thumbnail"}
+                                                            loading="lazy"
+                                                            decoding="async"
+                                                            className="w-100 h-100 object-fit-cover"
+                                                        />
                                                     ) : (
                                                         <Package size={16} className="text-muted" />
                                                     )}

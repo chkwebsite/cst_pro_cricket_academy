@@ -6,33 +6,42 @@ export const SITE_NAME = "CST Sports";
 export const BRAND_TITLE_SUFFIX = "CST Sports MIS";
 
 export const CORE_PILLAR_KEYWORDS = [
-  "Sports Academy Management Software",
   "Cricket Academy Management Software",
-  "Sports Academy Management System",
-  "Cricket Academy Software India",
-  "Sports Club Management Software",
-  "Sports Fee Management Software",
+  "Sports Academy Management Software",
+  "Cricket Academy Management System",
+  "Cricket Academy MIS",
+  "Sports Management System",
+  "CST MIS",
 ];
 
 export const PRIMARY_SEO_KEYWORDS = [
-  "Sports Academy Management Software",
-  "Sports Management System",
   "Cricket Academy Management Software",
   "Cricket Academy Software",
-  "Sports Academy Software",
-  "Sports MIS Software",
-  "Academy Management System",
-  "Sports Club Management Software",
-  "Cricket Academy Software India",
-  "Player Management Software",
-  "Sports Fee Management Software",
-  "Academy Attendance Software",
-  "Cricket Tournament Management Software",
+  "Cricket Academy Management System",
+  "Cricket Academy MIS",
+  "Academy MIS",
+  "Cricket MIS",
+  "CST MIS",
+  "Sports Academy Management Software",
+  "Sports Management System",
+  "Cricket Academy Fee Management Software",
+  "Cricket Player Management Software",
+  "Cricket Coaching Management Software",
+  "Academy Fee Management Software",
+  "Cricket Attendance Management System",
   "Cricket Match Management Software",
-  "Multi Branch Academy Management",
-  "Sports Academy ERP",
-  "Sports Training Management Software",
+  "Cricket Tournament Management Software",
+  "Sports Academy ERP Software",
+  "Multi Branch Academy Management Software",
 ];
+
+export function getGoogleSiteVerificationCode() {
+  return String(
+    process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION ||
+      process.env.GOOGLE_SITE_VERIFICATION ||
+      ""
+  ).trim();
+}
 
 export function mergeSeoKeywords(
   keywords = [],

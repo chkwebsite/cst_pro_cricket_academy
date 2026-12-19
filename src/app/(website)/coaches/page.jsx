@@ -11,12 +11,12 @@ export const metadata = createWebsiteMetadata({
     "Meet certified coaches and see how CST Sports MIS streamlines coach profiles, batch allocations, attendance permissions, and academy staff coordination.",
   path: "/coaches",
   keywords: [
-    "Cricket Coach Management Software",
+    "Cricket Coaching Management Software",
     "Sports Academy Coaches Directory",
-    "Coach Batch Allocation System",
+    "Cricket Attendance Management System",
     "Academy Staff Management",
-    "BCCI Certified Cricket Coaches",
-    "Cricket Coaching Panel",
+    "Academy MIS",
+    "Cricket MIS",
   ],
   ogTitle: "Coach Profiles & Staff Management | CST Sports MIS",
   ogDescription:

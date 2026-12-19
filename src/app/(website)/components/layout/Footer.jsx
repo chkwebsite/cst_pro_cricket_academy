@@ -30,6 +30,8 @@ export default function Footer() {
                   alt="CST Sports MIS — Sports Academy Management Software India"
                   width={160}
                   height={40}
+                  loading="lazy"
+                  decoding="async"
                   style={{
                     height: "40px",
                     width: "auto",

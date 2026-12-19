@@ -7,11 +7,11 @@ export const metadata = createWebsiteMetadata({
   path: "/price",
   keywords: [
     "Cricket Academy Software Pricing",
-    "Sports Academy Management Software Cost",
-    "Sports Fee Management Software Plans",
-    "Cricket Academy Free Trial India",
-    "Multi Branch Academy Pricing",
-    "CST Sports Subscription Plans",
+    "Academy Fee Management Software",
+    "Cricket Academy Fee Management Software",
+    "Sports Academy ERP Software",
+    "Multi Branch Academy Management Software",
+    "CST MIS Pricing Plans",
   ],
   ogTitle: "Pricing & Subscription Plans | CST Sports MIS India",
   ogDescription:

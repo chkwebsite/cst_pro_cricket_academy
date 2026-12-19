@@ -23,7 +23,10 @@ export default function BlogPreviewGrid({
                 <img
                   src={post.featuredImage}
                   alt={post.imageAlt}
+                  width={400}
+                  height={250}
                   loading="lazy"
+                  decoding="async"
                   style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
                 />
               </Link>

@@ -42,27 +42,31 @@ export const dynamic = "force-dynamic";
 
 export const metadata = createWebsiteMetadata({
   title: {
-    absolute: "CST Sports – Sports Academy Management Software in India",
+    absolute: "CST Sports MIS – Cricket & Sports Academy Management Software",
   },
   description:
-    "Manage your sports academy with CST Sports MIS. Simplify player admissions, fee collection, attendance, coaches, matches, and tournaments in one platform.",
+    "CST Sports MIS is India's cloud Cricket Academy Management Software and Sports Management System for player admissions, fees, attendance, coaches, matches & tournaments.",
   path: "/",
   keywords: [
-    "Sports Academy Management Software",
     "Cricket Academy Management Software",
-    "Sports Academy Management System",
-    "Cricket Academy Software India",
-    "Sports Club Management Software",
-    "Sports Fee Management Software",
-    "Sports MIS Software",
-    "Academy Attendance Software",
+    "Cricket Academy Software",
+    "Cricket Academy Management System",
+    "Cricket Academy MIS",
+    "Academy MIS",
+    "Cricket MIS",
+    "CST MIS",
+    "Sports Academy Management Software",
+    "Sports Management System",
+    "Cricket Academy Fee Management Software",
+    "Cricket Player Management Software",
+    "Cricket Coaching Management Software",
   ],
-  ogTitle: "CST Sports – Sports Academy Management Software in India",
+  ogTitle: "CST Sports MIS – Cricket & Sports Academy Management Software",
   ogDescription:
-    "All-in-one Sports Academy Management System to streamline players, admissions, 12-month fee matrix, attendance, coaches, grounds, matches, and tournaments.",
-  twitterTitle: "CST Sports – Sports Academy Management Software in India",
+    "Manage your academy on CST Sports MIS: streamline player admissions, 12-month fee tracking, digital attendance, coaches, grounds, matches, and tournaments.",
+  twitterTitle: "CST Sports MIS – Cricket & Sports Academy Management Software",
   twitterDescription:
-    "Digital Cricket Academy Software India for player records, 12-month fee tracking, multi-branch operations, and tournament management.",
+    "Cloud Cricket Academy MIS and Sports Management System for Indian cricket and multi-sport academies.",
 });
 
 const SECURITY_ICONS = [KeyRound, Lock, Building2, Server, ShieldCheck, Database];
@@ -171,6 +175,8 @@ export default async function HomePage() {
                           alt="Cricket academy coaching operations synchronized with CST Sports MIS"
                           width={640}
                           height={480}
+                          fetchPriority="high"
+                          decoding="async"
                           style={{
                             width: "100%",
                             height: "100%",
@@ -255,7 +261,10 @@ export default async function HomePage() {
                 <img
                   src="/assets/img/about-1.jpg"
                   alt="CST Sports Academy Management Software guiding cricket academy coaching operations"
+                  width={800}
+                  height={536}
                   loading="lazy"
+                  decoding="async"
                   style={{ width: "100%", height: "auto", display: "block" }}
                 />
               </div>
@@ -335,10 +344,13 @@ export default async function HomePage() {
 
           <FeatureCardsGrid />
 
-          <div className="text-center mt-5">
+          <div className="d-flex flex-wrap justify-content-center gap-3 mt-5">
             <Link href="/features" className="saas-btn saas-btn--navy">
               <span>Explore Detailed Feature Specifications</span>
               <ArrowRight size={16} />
+            </Link>
+            <Link href="/price" className="saas-btn saas-btn--outline">
+              <span>Compare Subscription Plans</span>
             </Link>
           </div>
         </div>
@@ -424,12 +436,31 @@ export default async function HomePage() {
                   <h3 className="saas-h3">
                     Matches, Squads &amp; Tournament Standings
                   </h3>
-                  <p style={{ fontSize: "13.5px", color: "#687487", margin: 0, lineHeight: "1.65" }}>
+                    <p style={{ fontSize: "13.5px", color: "#687487", margin: 0, lineHeight: "1.65" }}>
                     Enforce 11-player squad validation before match scoring, track innings targets, and sync fixtures &amp; NRR points tables to the public website.
                   </p>
                 </div>
               </div>
             </div>
+          </div>
+
+          <div className="d-flex flex-wrap justify-content-center gap-3 mt-4">
+            <Link href="/matches" className="saas-btn saas-btn--outline">
+              <span>Live Match Scorecards</span>
+              <ArrowRight size={15} />
+            </Link>
+            <Link href="/tournaments" className="saas-btn saas-btn--outline">
+              <span>Tournaments &amp; NRR Tables</span>
+              <ArrowRight size={15} />
+            </Link>
+            <Link href="/ground-booking" className="saas-btn saas-btn--outline">
+              <span>Ground Slot Booking</span>
+              <ArrowRight size={15} />
+            </Link>
+            <Link href="/academies" className="saas-btn saas-btn--outline">
+              <span>Partner Academies</span>
+              <ArrowRight size={15} />
+            </Link>
           </div>
         </div>
       </section>
@@ -479,6 +510,17 @@ export default async function HomePage() {
                 </div>
               </div>
             ))}
+          </div>
+
+          <div className="text-center mt-4">
+            <Link
+              href="/branches"
+              className="d-inline-flex align-items-center gap-2 text-decoration-none fw-bold"
+              style={{ fontSize: "14px", color: "#FF6B35" }}
+            >
+              <span>Explore Multi-Branch Campuses &amp; Directory</span>
+              <ArrowRight size={15} />
+            </Link>
           </div>
         </div>
       </section>

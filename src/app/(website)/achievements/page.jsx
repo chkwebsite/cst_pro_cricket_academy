@@ -119,9 +119,9 @@ export default function AchievementsPage() {
                                 >
                                     Proven Track Record
                                 </span>
-                                <h1 className="fw-bold mb-2 text-white font-oswald text-uppercase display-5">
+                                <h2 className="fw-bold mb-2 text-white font-oswald text-uppercase display-5">
                                     Our Champions &amp; Rising Stars
-                                </h1>
+                                </h2>
                                 <p className="lead mb-0 text-white-50" style={{ maxWidth: "600px", fontSize: "1.05rem" }}>
                                     Behind every trophy is dedicated early morning practice, expert coach mentoring, and relentless hard work on our turf wickets.
                                 </p>
@@ -164,9 +164,9 @@ export default function AchievementsPage() {
                                 <span className="badge bg-warning-subtle text-warning-emphasis rounded-pill px-3 py-1 fw-bold text-uppercase small mb-1">
                                     Player Spotlight
                                 </span>
-                                <h3 className="fw-bold font-oswald text-uppercase text-dark mb-0">
+                                <h2 className="h3 fw-bold font-oswald text-uppercase text-dark mb-0">
                                     Recent State &amp; District Selections
-                                </h3>
+                                </h2>
                             </div>
                             <Link href="/programs" className="btn btn-outline-dark btn-sm rounded-pill px-3">
                                 View Coaching Programs
@@ -183,9 +183,9 @@ export default function AchievementsPage() {
                                                     <span className="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-3 py-1 small fw-bold mb-2">
                                                         {player.badge}
                                                     </span>
-                                                    <h4 className="fw-bold text-dark font-oswald text-uppercase mb-1">
+                                                    <h3 className="h4 fw-bold text-dark font-oswald text-uppercase mb-1">
                                                         {player.name}
-                                                    </h4>
+                                                    </h3>
                                                     <span className="text-muted small fw-semibold">
                                                         {player.role}
                                                     </span>
@@ -218,9 +218,9 @@ export default function AchievementsPage() {
                         <div className="d-flex align-items-center gap-2 mb-4">
                             <Trophy size={28} className="text-warning" />
                             <div>
-                                <h3 className="fw-bold font-oswald text-uppercase text-dark mb-0">
+                                <h2 className="h3 fw-bold font-oswald text-uppercase text-dark mb-0">
                                     Tournament Honors &amp; Cups
-                                </h3>
+                                </h2>
                                 <p className="text-muted small mb-0">Recent championships lifted by academy squads</p>
                             </div>
                         </div>
@@ -232,9 +232,9 @@ export default function AchievementsPage() {
                                         <span className="badge bg-white text-dark border rounded-pill px-2.5 py-1 extra-small mb-2 fw-semibold">
                                             {h.category}
                                         </span>
-                                        <h5 className="fw-bold font-oswald text-uppercase text-dark mb-1">
+                                        <h3 className="h5 fw-bold font-oswald text-uppercase text-dark mb-1">
                                             {h.title}
-                                        </h5>
+                                        </h3>
                                         <p className="text-muted small mb-0">
                                             {h.desc}
                                         </p>

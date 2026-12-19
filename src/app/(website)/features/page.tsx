@@ -14,12 +14,12 @@ export const metadata = createWebsiteMetadata({
     "Explore 15 modules in CST Sports MIS: player admissions, 12-month sports fee management, batch attendance, coaches, branches, matches, and tournaments.",
   path: "/features",
   keywords: [
-    "Sports Academy Management Software Features",
-    "Sports Fee Management Software",
-    "Player Management Software",
-    "Academy Attendance Software",
-    "Cricket Tournament Management Software",
-    "Sports Academy ERP",
+    "Sports Academy ERP Software",
+    "Cricket Player Management Software",
+    "Cricket Attendance Management System",
+    "Cricket Academy Fee Management Software",
+    "Cricket Coaching Management Software",
+    "Cricket Academy MIS",
   ],
   ogTitle: "CST Sports MIS Features — 15 Modules for Sports Academies",
   ogDescription:

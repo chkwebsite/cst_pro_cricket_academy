@@ -148,9 +148,9 @@ export default function FacilitiesPage() {
                                 >
                                     Infrastructure Excellence
                                 </span>
-                                <h1 className="facilities-feature__title fw-bold mb-2 text-white font-oswald text-uppercase display-5">
+                                <h2 className="facilities-feature__title fw-bold mb-2 text-white font-oswald text-uppercase display-5">
                                     World-Class Cricket Infrastructure
-                                </h1>
+                                </h2>
                                 <p className="facilities-feature__description lead mb-0 text-white-50" style={{ maxWidth: "600px", fontSize: "1.05rem" }}>
                                     Built to professional domestic standards. Everything a cricketer needs to develop elite technique, athletic fitness, and competitive match confidence.
                                 </p>
@@ -188,9 +188,9 @@ export default function FacilitiesPage() {
                                             </div>
 
                                             {/* Title */}
-                                            <h4 className="fw-bold font-oswald text-uppercase text-dark mb-2">
+                                            <h3 className="h4 fw-bold font-oswald text-uppercase text-dark mb-2">
                                                 {fac.title}
-                                            </h4>
+                                            </h3>
 
                                             {/* Description */}
                                             <p className="text-muted small mb-3" style={{ lineHeight: "1.6" }}>

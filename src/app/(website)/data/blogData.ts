@@ -41,8 +41,9 @@ export const BLOG_ARTICLES: BlogArticle[] = [
       "Transition from scattered paper notebooks and spreadsheets to a unified Sports Academy Management System for admissions, fees, batches, and matches.",
     keywords: [
       "How to Manage a Cricket Academy Digitally",
+      "Cricket Academy MIS",
+      "Academy MIS",
       "Cricket Academy Management Software",
-      "Sports Academy Management System",
     ],
     sections: [
       {
@@ -142,8 +143,9 @@ export const BLOG_ARTICLES: BlogArticle[] = [
       "Eliminate revenue leakage and awkward follow-ups with structured monthly fee matrices, match fee ledgers, and clear payment receipts.",
     keywords: [
       "How to Manage Sports Academy Fees",
+      "Academy Fee Management Software",
+      "Cricket Academy Fee Management Software",
       "Sports Fee Management Software",
-      "Academy Fee Collection",
     ],
     sections: [
       {
@@ -191,8 +193,9 @@ export const BLOG_ARTICLES: BlogArticle[] = [
       "Digital roll-call tracking helps coaches save session minutes, keeps parents informed, and links player participation to branch capacity.",
     keywords: [
       "Digital Attendance Management",
-      "Academy Attendance Software",
-      "Sports Academy Management System",
+      "Cricket Attendance Management System",
+      "Cricket Coaching Management Software",
+      "Academy MIS",
     ],
     sections: [
       {
@@ -233,8 +236,9 @@ export const BLOG_ARTICLES: BlogArticle[] = [
       "Scale from one ground to multi-city branches without losing financial control, coaching consistency, or data privacy.",
     keywords: [
       "Manage Multiple Cricket Academy Branches",
-      "Multi Branch Academy Management",
-      "Sports Club Management Software",
+      "Multi Branch Academy Management Software",
+      "Cricket MIS",
+      "CST MIS",
     ],
     sections: [
       {
@@ -312,8 +316,9 @@ export const BLOG_ARTICLES: BlogArticle[] = [
       "A comprehensive look at every software capability needed to digitize coaching centers, multi-branch academies, and sports clubs.",
     keywords: [
       "Sports Academy Management Software Features",
-      "Sports Academy ERP",
-      "Academy Management System",
+      "Sports Academy ERP Software",
+      "Cricket Player Management Software",
+      "Cricket Academy Management System",
     ],
     sections: [
       {

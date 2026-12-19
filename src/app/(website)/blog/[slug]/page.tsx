@@ -157,6 +157,10 @@ export default async function BlogDetailPage({
               <img
                 src={article.featuredImage}
                 alt={article.imageAlt}
+                width={920}
+                height={518}
+                fetchPriority="high"
+                decoding="async"
                 style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
               />
             </div>
@@ -218,6 +222,34 @@ export default async function BlogDetailPage({
                   )}
                 </section>
               ))}
+            </div>
+
+            {/* Contextual Platform Links */}
+            <div
+              className="mt-5 p-4 rounded-4"
+              style={{ background: "#F7F9FC", border: "1px solid #E3EAF3" }}
+            >
+              <h2 className="saas-h3 mb-2">Explore CST Sports MIS Modules</h2>
+              <p style={{ fontSize: "13.5px", color: "#687487", marginBottom: "14px" }}>
+                See how our cloud Cricket Academy Management Software handles daily workflows end to end:
+              </p>
+              <div className="d-flex flex-wrap gap-2">
+                <Link href="/features" className="btn btn-sm btn-outline-dark rounded-pill px-3">
+                  15 Software Modules
+                </Link>
+                <Link href="/solutions" className="btn btn-sm btn-outline-dark rounded-pill px-3">
+                  Academy &amp; Club Solutions
+                </Link>
+                <Link href="/price" className="btn btn-sm btn-outline-dark rounded-pill px-3">
+                  Plans &amp; 1-Month Free Trial
+                </Link>
+                <Link href="/mobile-app" className="btn btn-sm btn-outline-dark rounded-pill px-3">
+                  Flutter Android App
+                </Link>
+                <Link href="/contact#demo-form" className="btn btn-sm btn-dark rounded-pill px-3">
+                  Book a Free Live Demo
+                </Link>
+              </div>
             </div>
 
             {/* Social Sharing Box */}

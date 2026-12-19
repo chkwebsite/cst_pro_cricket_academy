@@ -536,7 +536,7 @@ export const SAAS_FAQS: FaqItem[] = [
   {
     category: "Platform",
     q: "What is CST Sports MIS?",
-    a: "CST Sports MIS is a cloud-based Sports Academy Management System and Cricket Academy Management Software built in India to manage players, admissions, 12-month fees, attendance, coaches, staff, branches, turf grounds, matches, and tournaments in one platform.",
+    a: "CST Sports MIS (CST MIS) is a cloud-based Cricket Academy Management Software and Sports Academy ERP Software built in India to manage players, admissions, 12-month fees, attendance, coaches, staff, branches, turf grounds, matches, and tournaments in one platform.",
   },
   {
     category: "Onboarding",
@@ -546,7 +546,7 @@ export const SAAS_FAQS: FaqItem[] = [
   {
     category: "Multi-Branch",
     q: "Can I manage multiple academy branches?",
-    a: "Yes. Academy Admins can create multiple branches, assign dedicated Branch Admins and Coaches per location, isolate branch player/fee data cleanly, and monitor consolidated academy operations from one dashboard.",
+    a: "Yes. As Multi Branch Academy Management Software, CST MIS lets Academy Admins create multiple branches, assign dedicated Branch Admins and Coaches per location, isolate branch player/fee data cleanly, and monitor consolidated operations from one dashboard.",
   },
   {
     category: "Operations",
@@ -556,7 +556,7 @@ export const SAAS_FAQS: FaqItem[] = [
   {
     category: "Billing & Fees",
     q: "Does CST Sports support online fee management?",
-    a: "Yes. CST Sports includes Sports Fee Management Software with a 12-Month Fee Collection Matrix, invoices, digital payment receipts (Cash, UPI, Online), match fee tracking, and ground booking payments.",
+    a: "Yes. CST Sports includes Academy Fee Management Software (Cricket Academy Fee Management Software) with a 12-Month Fee Collection Matrix, invoices, digital payment receipts (Cash, UPI, Online), match fee tracking, and ground booking payments.",
   },
   {
     category: "Messaging",

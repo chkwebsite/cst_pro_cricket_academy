@@ -22,7 +22,10 @@ export default function SolutionsCardsGrid({
                 <img
                   src={sol.image}
                   alt={sol.imageAlt}
+                  width={640}
+                  height={360}
                   loading="lazy"
+                  decoding="async"
                   style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
                 />
                 <span

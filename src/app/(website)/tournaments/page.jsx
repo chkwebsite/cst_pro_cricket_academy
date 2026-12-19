@@ -95,9 +95,9 @@ export default function TournamentsPage() {
                                 >
                                     CST Pro Cup Series
                                 </span>
-                                <h1 className="fw-bold mb-2 text-white font-oswald text-uppercase display-5">
+                                <h2 className="fw-bold mb-2 text-white font-oswald text-uppercase display-5">
                                     Official Tournaments &amp; Leagues
-                                </h1>
+                                </h2>
                                 <p className="lead mb-0 text-white-50" style={{ maxWidth: "600px", fontSize: "1.05rem" }}>
                                     Compete on international standard turf pitches with BCCI-accredited umpires, live ball-by-ball scorecards, and trophy presentations.
                                 </p>
@@ -170,7 +170,7 @@ export default function TournamentsPage() {
                     ) : filteredTournaments.length === 0 ? (
                         <div className="text-center py-5 bg-white rounded-4 border p-5 shadow-sm">
                             <Trophy size={56} className="text-muted opacity-40 mb-3" />
-                            <h4 className="fw-bold text-dark font-oswald text-uppercase">No Tournaments Found</h4>
+                            <h3 className="h4 fw-bold text-dark font-oswald text-uppercase">No Tournaments Found</h3>
                             <p className="text-muted small mb-3">
                                 No tournaments match the selected status filter right now.
                             </p>

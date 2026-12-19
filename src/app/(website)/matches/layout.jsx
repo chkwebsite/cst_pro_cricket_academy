@@ -7,11 +7,11 @@ export const metadata = createWebsiteMetadata({
   path: "/matches",
   keywords: [
     "Cricket Match Management Software",
+    "Cricket MIS",
     "Live Cricket Scorecard System",
-    "Cricket Fixtures and Results",
-    "Playing Squad Management",
+    "Cricket Player Management Software",
     "Umpire Assignment Software",
-    "Academy Match Tracker",
+    "Academy MIS",
   ],
   ogTitle: "Match Scheduling & Scorecards | CST Sports MIS",
   ogDescription:

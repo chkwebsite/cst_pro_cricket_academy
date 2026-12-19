@@ -125,6 +125,8 @@ export default function MobileAppShowcaseSection() {
                     alt="CST Sports Flutter App Icon"
                     width={32}
                     height={32}
+                    loading="lazy"
+                    decoding="async"
                     style={{ borderRadius: "8px" }}
                   />
                 </div>
