@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState, useMemo, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -14,6 +14,7 @@ import {
     Clock,
     UserCheck,
     ArrowRightLeft,
+    Search,
 } from "lucide-react";
 import { FormError } from "@/app/components/form";
 
@@ -26,6 +27,8 @@ export default function BatchPlayerForm({ id = null, initialBatchId = "" }) {
     // Form fields
     const [batchId, setBatchId] = useState(initialBatchId);
     const [userProgramId, setUserProgramId] = useState("");
+    const [selectedUserProgramIds, setSelectedUserProgramIds] = useState([]);
+    const [playerSearch, setPlayerSearch] = useState("");
     const [startDate, setStartDate] = useState(new Date().toISOString().slice(0, 10));
     const [endDate, setEndDate] = useState("");
     const [status, setStatus] = useState("Active");
@@ -34,6 +37,7 @@ export default function BatchPlayerForm({ id = null, initialBatchId = "" }) {
     // Lookups
     const [batches, setBatches] = useState([]);
     const [userPrograms, setUserPrograms] = useState([]);
+    const [activeBatchAssignments, setActiveBatchAssignments] = useState([]);
     const [existingAssignment, setExistingAssignment] = useState(null);
 
     // UI state
@@ -102,9 +106,11 @@ export default function BatchPlayerForm({ id = null, initialBatchId = "" }) {
         return batches.find((b) => Number(b.id) === Number(batchId)) || null;
     }, [batches, batchId]);
 
-    // 3. Load eligible player program enrollments matching the selected batch
+    // 3. Load eligible player program enrollments AND active assignments across ALL batches
     useEffect(() => {
-        if (!batchId || !selectedBatch) return;
+        if (!batchId || !selectedBatch) {
+            return;
+        }
 
         let cancelled = false;
         (async () => {
@@ -114,12 +120,36 @@ export default function BatchPlayerForm({ id = null, initialBatchId = "" }) {
                 params.set("branch_id", String(selectedBatch.branch_id));
                 params.set("program_id", String(selectedBatch.program_id));
                 params.set("status", "1");
-                params.set("limit", "100");
+                params.set("limit", "500");
 
-                const res = await fetch(`/api/user-programs?${params.toString()}`);
-                const json = await res.json();
-                if (!cancelled && res.ok && json.success) {
-                    setUserPrograms(json.data || []);
+                const bpParams = new URLSearchParams();
+                bpParams.set("status", "Active");
+                if (selectedBatch.academy_id) {
+                    bpParams.set("academy_id", String(selectedBatch.academy_id));
+                }
+
+                const [enrRes, bpRes] = await Promise.all([
+                    fetch(`/api/user-programs?${params.toString()}`),
+                    fetch(`/api/batch-players?${bpParams.toString()}`),
+                ]);
+
+                const [enrJson, bpJson] = await Promise.all([
+                    enrRes.json(),
+                    bpRes.json(),
+                ]);
+
+                if (!cancelled) {
+                    if (enrRes.ok && enrJson.success) {
+                        const validEnrollments = (enrJson.data || []).filter(
+                            (up) =>
+                                Number(up.player_status ?? 1) === 1 &&
+                                Number(up.player_is_deleted ?? 0) === 0
+                        );
+                        setUserPrograms(validEnrollments);
+                    }
+                    if (bpRes.ok && bpJson.success) {
+                        setActiveBatchAssignments(bpJson.data || []);
+                    }
                 }
             } catch (err) {
                 console.error("Enrollments fetch error:", err);
@@ -133,13 +163,133 @@ export default function BatchPlayerForm({ id = null, initialBatchId = "" }) {
         };
     }, [batchId, selectedBatch]);
 
+    const todayIso = useMemo(() => new Date().toISOString().slice(0, 10), []);
+
+    // Map each enrollment/player ID to any active batch assignment across ALL batches
+    const activeBatchLookup = useMemo(() => {
+        const byEnrollment = new Map();
+        const byAdmissionPlayer = new Map();
+        for (const bp of activeBatchAssignments) {
+            if (bp.status !== "Active") continue;
+            const end = bp.end_date ? String(bp.end_date).slice(0, 10) : "";
+            if (end && end < todayIso) continue;
+            if (bp.user_program_id) {
+                byEnrollment.set(Number(bp.user_program_id), bp);
+            }
+            if (bp.admission_players_id) {
+                byAdmissionPlayer.set(Number(bp.admission_players_id), bp);
+            }
+        }
+        return { byEnrollment, byAdmissionPlayer };
+    }, [activeBatchAssignments, todayIso]);
+
+    const getExistingBatchAssignment = useCallback(
+        (up) => {
+            if (!up) return null;
+            return (
+                activeBatchLookup.byEnrollment.get(Number(up.id)) ||
+                (up.admission_players_id
+                    ? activeBatchLookup.byAdmissionPlayer.get(Number(up.admission_players_id))
+                    : null) ||
+                null
+            );
+        },
+        [activeBatchLookup]
+    );
+
+    const currentBatchActiveCount = useMemo(() => {
+        if (!batchId) return 0;
+        return activeBatchAssignments.filter((bp) => {
+            if (Number(bp.batch_id) !== Number(batchId)) return false;
+            if (bp.status !== "Active") return false;
+            const end = bp.end_date ? String(bp.end_date).slice(0, 10) : "";
+            return !end || end >= todayIso;
+        }).length;
+    }, [activeBatchAssignments, batchId, todayIso]);
+
+    const remainingSeats = useMemo(() => {
+        if (!selectedBatch || !selectedBatch.max_players) return Infinity;
+        return Math.max(0, Number(selectedBatch.max_players) - currentBatchActiveCount);
+    }, [selectedBatch, currentBatchActiveCount]);
+
+    const filteredUserPrograms = useMemo(() => {
+        const q = playerSearch.trim().toLowerCase();
+        if (!q) return userPrograms;
+        return userPrograms.filter((up) => {
+            const fullName = `${up.first_name || ""} ${up.last_name || ""}`.toLowerCase();
+            const playerName = String(up.player_name || "").toLowerCase();
+            const admNo = String(up.admission_no || "").toLowerCase();
+            const phone = String(up.phone || "").toLowerCase();
+            return (
+                fullName.includes(q) ||
+                playerName.includes(q) ||
+                admNo.includes(q) ||
+                phone.includes(q)
+            );
+        });
+    }, [userPrograms, playerSearch]);
+
+    const availableVisibleIds = useMemo(() => {
+        return filteredUserPrograms
+            .filter((up) => !getExistingBatchAssignment(up))
+            .map((up) => String(up.id));
+    }, [filteredUserPrograms, getExistingBatchAssignment]);
+
+    const allAvailableVisibleSelected =
+        availableVisibleIds.length > 0 &&
+        availableVisibleIds.every((val) => selectedUserProgramIds.includes(val));
+
+    const togglePlayerSelection = (upIdStr) => {
+        setFieldErrors((prev) => {
+            const next = { ...prev };
+            delete next.user_program_id;
+            return next;
+        });
+        setSelectedUserProgramIds((prev) =>
+            prev.includes(upIdStr)
+                ? prev.filter((item) => item !== upIdStr)
+                : [...prev, upIdStr]
+        );
+    };
+
+    const handleSelectAllToggle = () => {
+        setFieldErrors((prev) => {
+            const next = { ...prev };
+            delete next.user_program_id;
+            return next;
+        });
+        if (allAvailableVisibleSelected) {
+            const visibleSet = new Set(availableVisibleIds);
+            setSelectedUserProgramIds((prev) => prev.filter((val) => !visibleSet.has(val)));
+        } else {
+            setSelectedUserProgramIds((prev) => [
+                ...new Set([...prev, ...availableVisibleIds]),
+            ]);
+        }
+    };
+
     const validateAll = () => {
         const errs = {};
         if (!batchId) {
             errs.batch_id = "Please select a training batch.";
         }
-        if (!userProgramId) {
-            errs.user_program_id = "Please select an enrolled player.";
+        if (isEdit) {
+            if (!userProgramId) {
+                errs.user_program_id = "Please select an enrolled player.";
+            }
+        } else {
+            if (selectedUserProgramIds.length === 0) {
+                errs.user_program_id = "Please select at least one enrolled player.";
+            } else if (
+                status === "Active" &&
+                Number.isFinite(remainingSeats) &&
+                selectedUserProgramIds.length > remainingSeats
+            ) {
+                errs.user_program_id =
+                    remainingSeats === 0
+                        ? "This batch is full. No seats are available."
+                        : `Only ${remainingSeats} seat${remainingSeats === 1 ? "" : "s"} remaining in this batch, but you selected ${selectedUserProgramIds.length} players.`;
+            }
         }
         if (!startDate) {
             errs.start_date = "Please enter assignment start date.";
@@ -167,7 +317,12 @@ export default function BatchPlayerForm({ id = null, initialBatchId = "" }) {
     const handleBlur = (field) => () => {
         let err = null;
         if (field === "batch_id" && !batchId) err = "Please select a training batch.";
-        if (field === "user_program_id" && !userProgramId) err = "Please select an enrolled player.";
+        if (field === "user_program_id") {
+            if (isEdit && !userProgramId) err = "Please select an enrolled player.";
+            if (!isEdit && selectedUserProgramIds.length === 0) {
+                err = "Please select at least one enrolled player.";
+            }
+        }
         if (field === "start_date" && !startDate) err = "Please enter assignment start date.";
         if (field === "end_date" && endDate && startDate && endDate < startDate) {
             err = "End date cannot be earlier than start date.";
@@ -197,19 +352,27 @@ export default function BatchPlayerForm({ id = null, initialBatchId = "" }) {
 
         setLoading(true);
         try {
-            const payload = {
-                batch_id: Number(batchId),
-                user_program_id: Number(userProgramId),
-                start_date: startDate,
-                end_date: endDate || null,
-                status,
-                remarks: remarks.trim() || null,
-            };
+            const payload = isEdit
+                ? {
+                      id,
+                      batch_id: Number(batchId),
+                      user_program_id: Number(userProgramId),
+                      start_date: startDate,
+                      end_date: endDate || null,
+                      status,
+                      remarks: remarks.trim() || null,
+                  }
+                : {
+                      batch_id: Number(batchId),
+                      user_program_ids: selectedUserProgramIds.map((val) => Number(val)),
+                      start_date: startDate,
+                      end_date: endDate || null,
+                      status,
+                      remarks: remarks.trim() || null,
+                  };
 
             const url = isEdit ? `/api/batch-players/${id}` : "/api/batch-players";
             const method = isEdit ? "PUT" : "POST";
-
-            if (isEdit) payload.id = id;
 
             const res = await fetch(url, {
                 method,
@@ -231,7 +394,13 @@ export default function BatchPlayerForm({ id = null, initialBatchId = "" }) {
                 throw new Error(json.message || "Failed to save player batch assignment.");
             }
 
-            setSuccessMsg(isEdit ? "Assignment updated successfully!" : "Player assigned to batch successfully!");
+            const countMsg =
+                !isEdit && selectedUserProgramIds.length > 1
+                    ? `${selectedUserProgramIds.length} players assigned to batch successfully!`
+                    : isEdit
+                    ? "Assignment updated successfully!"
+                    : "Player assigned to batch successfully!";
+            setSuccessMsg(countMsg);
             setTimeout(() => {
                 router.push(batchId ? `/next_panel/batches/${batchId}` : "/next_panel/batch-players");
             }, 800);
@@ -255,7 +424,7 @@ export default function BatchPlayerForm({ id = null, initialBatchId = "" }) {
         <div className="card border-0 shadow-sm">
             <div className="card-header bg-white py-3 border-bottom d-flex align-items-center justify-content-between">
                 <div>
-                    <h5 className="mb-0 fw-bold">{isEdit ? "Edit Player Batch Assignment" : "Assign Player to Training Batch"}</h5>
+                    <h5 className="mb-0 fw-bold">{isEdit ? "Edit Player Batch Assignment" : "Assign Players to Training Batch"}</h5>
                     <small className="text-muted">
                         Enroll registered players into their designated timing slot and coaching batch.
                     </small>
@@ -296,8 +465,17 @@ export default function BatchPlayerForm({ id = null, initialBatchId = "" }) {
                             className={`form-select ${fieldErrors.batch_id ? "is-invalid border-danger" : ""}`}
                             value={batchId}
                             onChange={(e) => {
-                                setBatchId(e.target.value);
-                                if (!isEdit) setUserProgramId("");
+                                const nextVal = e.target.value;
+                                setBatchId(nextVal);
+                                if (!nextVal) {
+                                    setUserPrograms([]);
+                                    setActiveBatchAssignments([]);
+                                }
+                                if (!isEdit) {
+                                    setUserProgramId("");
+                                    setSelectedUserProgramIds([]);
+                                    setPlayerSearch("");
+                                }
                                 if (fieldErrors.batch_id) {
                                     setFieldErrors((prev) => {
                                         const next = { ...prev };
@@ -326,11 +504,40 @@ export default function BatchPlayerForm({ id = null, initialBatchId = "" }) {
                         )}
                     </div>
 
-                    {/* Row 2: Enrolled Player Selection */}
+                    {/* Row 2: Enrolled Players Multi-Selection */}
                     <div className="mb-3">
-                        <label className="form-label fw-semibold" htmlFor="user_program_id">
-                            Enrolled Player (Matching Branch & Program) <span className="text-danger">*</span>
-                        </label>
+                        <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                            <label className="form-label fw-semibold mb-0" htmlFor="user_program_id">
+                                {isEdit ? "Enrolled Player" : "Enrolled Players (Matching Branch & Program)"}{" "}
+                                <span className="text-danger">*</span>
+                            </label>
+                            {!isEdit && selectedBatch && (
+                                <div className="d-flex flex-wrap align-items-center gap-2">
+                                    <span
+                                        className={`badge ${
+                                            remainingSeats === 0
+                                                ? "bg-danger-subtle text-danger border border-danger-subtle"
+                                                : "bg-light text-dark border"
+                                        }`}
+                                    >
+                                        Seats: {currentBatchActiveCount}/{selectedBatch.max_players} filled
+                                        {Number.isFinite(remainingSeats) ? ` (${remainingSeats} left)` : ""}
+                                    </span>
+                                    <span className="badge bg-primary-subtle text-primary border border-primary-subtle">
+                                        {selectedUserProgramIds.length} selected
+                                    </span>
+                                    {availableVisibleIds.length > 0 && (
+                                        <button
+                                            type="button"
+                                            className="btn btn-outline-primary btn-sm py-0 px-2"
+                                            onClick={handleSelectAllToggle}
+                                        >
+                                            {allAvailableVisibleSelected ? "Clear All" : "Select All Available"}
+                                        </button>
+                                    )}
+                                </div>
+                            )}
+                        </div>
                         {isEdit && existingAssignment ? (
                             <div className="input-group">
                                 <input
@@ -346,43 +553,155 @@ export default function BatchPlayerForm({ id = null, initialBatchId = "" }) {
                                 </span>
                             </div>
                         ) : (
-                            <select
+                            <div
                                 id="user_program_id"
-                                name="user_program_id"
-                                className={`form-select ${fieldErrors.user_program_id ? "is-invalid border-danger" : ""}`}
-                                value={userProgramId}
-                                onChange={(e) => {
-                                    setUserProgramId(e.target.value);
-                                    if (fieldErrors.user_program_id) {
-                                        setFieldErrors((prev) => {
-                                            const next = { ...prev };
-                                            delete next.user_program_id;
-                                            return next;
-                                        });
-                                    }
-                                }}
-                                onBlur={handleBlur("user_program_id")}
-                                disabled={!batchId || loadingEnrollments}
+                                tabIndex={-1}
+                                className={`border rounded-3 p-3 bg-light bg-opacity-25 ${
+                                    fieldErrors.user_program_id ? "border-danger" : ""
+                                }`}
                             >
-                                <option value="">
-                                    {loadingEnrollments
-                                        ? "Loading eligible players..."
-                                        : !batchId
-                                        ? "-- Please select a batch first --"
-                                        : userPrograms.length === 0
-                                        ? "No active player enrollments found for this program & branch"
-                                        : "-- Select Enrolled Player --"}
-                                </option>
-                                {userPrograms.map((up) => (
-                                    <option key={up.id} value={up.id}>
-                                        {up.first_name} {up.last_name} ({up.admission_no}) — Phone: {up.phone || "N/A"} [{up.program_name}]
-                                    </option>
-                                ))}
-                            </select>
+                                {!batchId ? (
+                                    <div className="text-muted small py-2">
+                                        Please select a training batch first to load eligible enrolled players.
+                                    </div>
+                                ) : loadingEnrollments ? (
+                                    <div className="d-flex align-items-center gap-2 text-muted small py-2">
+                                        <span className="spinner-border spinner-border-sm" role="status" />
+                                        <span>Loading eligible enrolled players...</span>
+                                    </div>
+                                ) : userPrograms.length === 0 ? (
+                                    <div className="text-muted small py-2">
+                                        No active player enrollments found for this program &amp; branch.
+                                    </div>
+                                ) : (
+                                    <>
+                                        <div className="input-group input-group-sm mb-2">
+                                            <span className="input-group-text bg-white">
+                                                <Search size={14} className="text-muted" />
+                                            </span>
+                                            <input
+                                                type="text"
+                                                className="form-control"
+                                                placeholder="Search player name, admission no, or phone..."
+                                                value={playerSearch}
+                                                onChange={(e) => setPlayerSearch(e.target.value)}
+                                            />
+                                            {playerSearch && (
+                                                <button
+                                                    type="button"
+                                                    className="btn btn-outline-secondary"
+                                                    onClick={() => setPlayerSearch("")}
+                                                >
+                                                    Clear
+                                                </button>
+                                            )}
+                                        </div>
+
+                                        {filteredUserPrograms.length === 0 ? (
+                                            <div className="text-muted small py-2">
+                                                No matching enrolled players found for &ldquo;{playerSearch}&rdquo;.
+                                            </div>
+                                        ) : (
+                                            <div
+                                                className="d-flex flex-column gap-2"
+                                                style={{ maxHeight: 300, overflowY: "auto" }}
+                                            >
+                                                {filteredUserPrograms.map((up) => {
+                                                    const existingBatch = getExistingBatchAssignment(up);
+                                                    const isAlreadyInBatch = Boolean(existingBatch);
+                                                    const isSameBatch =
+                                                        isAlreadyInBatch &&
+                                                        Number(existingBatch.batch_id) === Number(batchId);
+                                                    const upIdStr = String(up.id);
+                                                    const isChecked =
+                                                        !isAlreadyInBatch &&
+                                                        selectedUserProgramIds.includes(upIdStr);
+                                                    const displayName =
+                                                        [up.first_name, up.last_name]
+                                                            .filter(Boolean)
+                                                            .join(" ")
+                                                            .trim() ||
+                                                        up.player_name ||
+                                                        `Enrollment #${up.id}`;
+                                                    const batchTitle = existingBatch
+                                                        ? existingBatch.batch_code
+                                                            ? `${existingBatch.batch_name} (${existingBatch.batch_code})`
+                                                            : existingBatch.batch_name
+                                                        : "";
+
+                                                    return (
+                                                        <label
+                                                            key={up.id}
+                                                            className={`d-flex align-items-center justify-content-between gap-2 border rounded-2 px-3 py-2 mb-0 ${
+                                                                isAlreadyInBatch
+                                                                    ? "bg-danger-subtle bg-opacity-25 border-danger-subtle text-muted"
+                                                                    : isChecked
+                                                                    ? "bg-primary-subtle bg-opacity-10 border-primary"
+                                                                    : "bg-white"
+                                                            }`}
+                                                            style={{
+                                                                cursor: isAlreadyInBatch
+                                                                    ? "not-allowed"
+                                                                    : "pointer",
+                                                            }}
+                                                        >
+                                                            <div className="d-flex align-items-center gap-2 flex-grow-1">
+                                                                <input
+                                                                    type="checkbox"
+                                                                    className="form-check-input m-0 flex-shrink-0"
+                                                                    checked={isChecked}
+                                                                    disabled={isAlreadyInBatch || loading}
+                                                                    onChange={() =>
+                                                                        togglePlayerSelection(upIdStr)
+                                                                    }
+                                                                />
+                                                                <div className="flex-grow-1">
+                                                                    <div
+                                                                        className={`fw-semibold ${
+                                                                            isAlreadyInBatch
+                                                                                ? "text-muted"
+                                                                                : "text-dark"
+                                                                        }`}
+                                                                    >
+                                                                        {displayName}{" "}
+                                                                        {up.admission_no && (
+                                                                            <span className="text-muted fw-normal small">
+                                                                                ({up.admission_no})
+                                                                            </span>
+                                                                        )}
+                                                                    </div>
+                                                                    <div className="text-muted small">
+                                                                        Phone: {up.phone || "N/A"} •{" "}
+                                                                        {up.program_name}
+                                                                    </div>
+                                                                    {isAlreadyInBatch && (
+                                                                        <div className="text-danger fw-semibold small mt-1">
+                                                                            {isSameBatch
+                                                                                ? `Already added in this batch (${batchTitle})`
+                                                                                : `Already added in batch: ${batchTitle}`}
+                                                                        </div>
+                                                                    )}
+                                                                </div>
+                                                            </div>
+                                                            {isAlreadyInBatch && (
+                                                                <span className="badge bg-danger text-white flex-shrink-0">
+                                                                    {isSameBatch
+                                                                        ? "In This Batch"
+                                                                        : "In Batch"}
+                                                                </span>
+                                                            )}
+                                                        </label>
+                                                    );
+                                                })}
+                                            </div>
+                                        )}
+                                    </>
+                                )}
+                            </div>
                         )}
                         <FormError error={fieldErrors.user_program_id} />
                         <div className="form-text" style={{ fontSize: "var(--fs-sm)" }}>
-                            Only players with active enrollment in the same Academy, Branch, and Program are eligible.
+                            Only active players in the same Academy, Branch, and Program are listed. Players already active in any batch appear marked and disabled.
                         </div>
                         {selectedBatch && Number(selectedBatch.program_id) === 1 && (
                             <div className="alert alert-info py-2 px-3 mt-2 mb-0 d-flex align-items-center gap-2 small">
@@ -516,7 +835,13 @@ export default function BatchPlayerForm({ id = null, initialBatchId = "" }) {
                             ) : (
                                 <>
                                     <Save size={16} />
-                                    <span>{isEdit ? "Update Assignment" : "Assign Player"}</span>
+                                    <span>
+                                        {isEdit
+                                            ? "Update Assignment"
+                                            : selectedUserProgramIds.length > 1
+                                            ? `Assign ${selectedUserProgramIds.length} Players`
+                                            : "Assign Players"}
+                                    </span>
                                 </>
                             )}
                         </button>

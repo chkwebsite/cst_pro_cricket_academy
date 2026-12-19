@@ -208,7 +208,7 @@ export async function GET(request) {
     }
 }
 
-// POST: Assign player to a batch
+// POST: Assign single or multiple players to a batch
 export async function POST(request) {
     let connection;
 
@@ -227,18 +227,28 @@ export async function POST(request) {
         const {
             batch_id,
             user_program_id,
+            user_program_ids,
             start_date,
             end_date = null,
             status = "Active",
             remarks = null,
         } = body;
 
+        const isBulk = Array.isArray(user_program_ids) && user_program_ids.length > 0;
+        const targetIds = [
+            ...new Set(
+                (isBulk ? user_program_ids : user_program_id ? [user_program_id] : [])
+                    .map((val) => Number(val))
+                    .filter((num) => Number.isInteger(num) && num > 0)
+            ),
+        ];
+
         const errors = {};
         if (!batch_id) {
             errors.batch_id = "Training batch is required.";
         }
-        if (!user_program_id) {
-            errors.user_program_id = "Enrolled player is required.";
+        if (targetIds.length === 0) {
+            errors.user_program_id = "Select at least one enrolled player.";
         }
         if (!start_date) {
             errors.start_date = "Start date is required.";
@@ -271,16 +281,18 @@ export async function POST(request) {
 
         if (batches.length === 0) {
             await connection.rollback();
-            return NextResponse.json({
-                success: false,
-                message: "Active batch not found",
-                errors: { batch_id: "Active batch not found." }
-            }, { status: 404 });
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: "Active batch not found",
+                    errors: { batch_id: "Active batch not found." },
+                },
+                { status: 404 }
+            );
         }
 
         const batch = batches[0];
 
-        // Tenant authorization check on batch
         if (!isAuthorizedForBatch(authUser, batch)) {
             await connection.rollback();
             return NextResponse.json(
@@ -289,7 +301,9 @@ export async function POST(request) {
             );
         }
 
-        // Verify enrollment belongs to the same branch/program and authorized academy
+        const placeholders = targetIds.map(() => "?").join(",");
+
+        // Verify all selected enrollments belong to the same branch/program/academy and are active
         const [enrollments] = await connection.query(
             `SELECT
                 up.id,
@@ -301,82 +315,126 @@ export async function POST(request) {
                 up.end_date,
                 up.status AS enrollment_status,
                 up.is_deleted AS enrollment_is_deleted,
+                ap.first_name,
+                ap.last_name,
+                ap.admission_no,
                 ap.status AS player_status,
                 ap.is_deleted AS player_is_deleted,
                 p.academy_id AS program_academy_id
              FROM cst_user_programs up
              INNER JOIN cst_admission_players ap ON ap.id = up.admission_players_id
              INNER JOIN cst_programs p ON p.id = up.program_id
-             WHERE up.id = ?
+             WHERE up.id IN (${placeholders})
              FOR UPDATE`,
-            [user_program_id]
+            targetIds
         );
 
-        if (enrollments.length === 0) {
-            await connection.rollback();
-            return NextResponse.json(
-                {
-                    success: false,
-                    message: "Player program enrollment not found",
-                    errors: { user_program_id: "Player program enrollment not found." }
-                },
-                { status: 404 }
-            );
+        const enrollmentById = new Map(enrollments.map((row) => [Number(row.id), row]));
+        for (const reqId of targetIds) {
+            const enrollment = enrollmentById.get(reqId);
+            if (!enrollment) {
+                await connection.rollback();
+                return NextResponse.json(
+                    {
+                        success: false,
+                        message: "Player program enrollment not found",
+                        errors: { user_program_id: "Player program enrollment not found." },
+                    },
+                    { status: 404 }
+                );
+            }
+            const playerLabel =
+                [enrollment.first_name, enrollment.last_name].filter(Boolean).join(" ").trim() ||
+                enrollment.admission_no ||
+                `Enrollment #${reqId}`;
+
+            if (
+                Number(enrollment.enrollment_is_deleted) === 1 ||
+                Number(enrollment.enrollment_status) !== 1 ||
+                Number(enrollment.player_is_deleted) === 1 ||
+                Number(enrollment.player_status) !== 1
+            ) {
+                await connection.rollback();
+                return NextResponse.json(
+                    {
+                        success: false,
+                        message: `${playerLabel}: Player or enrollment is inactive`,
+                        errors: { user_program_id: `${playerLabel}: Player or enrollment is inactive.` },
+                    },
+                    { status: 400 }
+                );
+            }
+
+            if (
+                Number(enrollment.program_id) !== Number(batch.program_id) ||
+                Number(enrollment.branch_id) !== Number(batch.branch_id) ||
+                Number(enrollment.program_academy_id) !== Number(batch.academy_id)
+            ) {
+                await connection.rollback();
+                return NextResponse.json(
+                    {
+                        success: false,
+                        message: `${playerLabel}: Enrollment and batch must belong to the same academy, branch and program`,
+                        errors: {
+                            user_program_id: `${playerLabel}: Enrollment and batch must belong to the same academy, branch and program.`,
+                        },
+                    },
+                    { status: 400 }
+                );
+            }
         }
 
-        const enrollment = enrollments[0];
-
-        if (
-            Number(enrollment.enrollment_is_deleted) === 1 ||
-            Number(enrollment.enrollment_status) !== 1 ||
-            Number(enrollment.player_is_deleted) === 1 ||
-            Number(enrollment.player_status) !== 1
-        ) {
-            await connection.rollback();
-            return NextResponse.json(
-                {
-                    success: false,
-                    message: "Player or enrollment is inactive",
-                    errors: { user_program_id: "Player or enrollment is inactive." }
-                },
-                { status: 400 }
-            );
+        // Check whether any selected player/enrollment already has an active batch assignment in ANY batch
+        const admissionPlayerIds = [
+            ...new Set(
+                enrollments
+                    .map((row) => Number(row.admission_players_id))
+                    .filter((num) => Number.isInteger(num) && num > 0)
+            ),
+        ];
+        let existingSql = `
+            SELECT
+                bp.id,
+                bp.batch_id,
+                bp.user_program_id,
+                up.admission_players_id,
+                b.batch_name,
+                b.batch_code,
+                ap.first_name,
+                ap.last_name
+             FROM cst_batch_players bp
+             INNER JOIN cst_batches b ON b.id = bp.batch_id
+             INNER JOIN cst_user_programs up ON up.id = bp.user_program_id
+             INNER JOIN cst_admission_players ap ON ap.id = up.admission_players_id
+             WHERE bp.status = 'Active'
+               AND (bp.end_date IS NULL OR bp.end_date >= ?)
+               AND (bp.user_program_id IN (${placeholders})`;
+        const existingParams = [start_date, ...targetIds];
+        if (admissionPlayerIds.length > 0) {
+            existingSql += ` OR up.admission_players_id IN (${admissionPlayerIds.map(() => "?").join(",")})`;
+            existingParams.push(...admissionPlayerIds);
         }
+        existingSql += `) LIMIT 1 FOR UPDATE`;
 
-        if (
-            Number(enrollment.program_id) !== Number(batch.program_id) ||
-            Number(enrollment.branch_id) !== Number(batch.branch_id) ||
-            Number(enrollment.program_academy_id) !== Number(batch.academy_id)
-        ) {
-            await connection.rollback();
-            return NextResponse.json(
-                {
-                    success: false,
-                    message: "Player enrollment and batch must belong to the same academy, branch and program",
-                    errors: { user_program_id: "Player enrollment and batch must belong to the same academy, branch and program." }
-                },
-                { status: 400 }
-            );
-        }
-
-        // Check for another active assignment for the same enrollment
-        const [existingAssignments] = await connection.query(
-            `SELECT id, batch_id
-             FROM cst_batch_players
-             WHERE user_program_id = ? AND status = 'Active' AND (end_date IS NULL OR end_date >= ?)
-             LIMIT 1
-             FOR UPDATE`,
-            [user_program_id, start_date]
-        );
+        const [existingAssignments] = await connection.query(existingSql, existingParams);
 
         if (existingAssignments.length > 0) {
+            const conflict = existingAssignments[0];
+            const conflictName =
+                [conflict.first_name, conflict.last_name].filter(Boolean).join(" ").trim() ||
+                "Selected player";
+            const conflictBatch = conflict.batch_code
+                ? `${conflict.batch_name} (${conflict.batch_code})`
+                : conflict.batch_name;
             await connection.rollback();
             return NextResponse.json(
                 {
                     success: false,
-                    message: "This enrollment already has an active batch assignment. Transfer it before assigning another batch.",
-                    errors: { user_program_id: "This enrollment already has an active batch assignment. Transfer it before assigning another batch." },
-                    data: existingAssignments[0],
+                    message: `${conflictName} is already added in batch "${conflictBatch}". Transfer or remove before assigning another batch.`,
+                    errors: {
+                        user_program_id: `${conflictName} is already added in batch "${conflictBatch}".`,
+                    },
+                    data: conflict,
                 },
                 { status: 409 }
             );
@@ -390,65 +448,88 @@ export async function POST(request) {
                 [batch_id]
             );
 
-            if (Number(counts[0].total) >= Number(batch.max_players)) {
+            const currentActive = Number(counts[0].total || 0);
+            const maxPlayers = Number(batch.max_players || 0);
+            const remainingSeats = Math.max(0, maxPlayers - currentActive);
+
+            if (targetIds.length > remainingSeats) {
                 await connection.rollback();
+                const capacityMsg =
+                    remainingSeats === 0
+                        ? "Batch is full. No seats are available."
+                        : `Only ${remainingSeats} seat${remainingSeats === 1 ? "" : "s"} remaining in ${batch.batch_name} (${currentActive}/${maxPlayers} filled), cannot add ${targetIds.length} players.`;
                 return NextResponse.json(
                     {
                         success: false,
-                        message: "Batch is full. No seats are available.",
-                        errors: { batch_id: "Batch is full. No seats are available." }
+                        message: capacityMsg,
+                        errors: { batch_id: capacityMsg },
                     },
                     { status: 409 }
                 );
             }
         }
 
-        const [result] = await connection.query(
-            `INSERT INTO cst_batch_players (
-                batch_id,
-                user_program_id,
+        // Preload first active coach once if 1:1 sync needed
+        let batchCoachId = null;
+        if (Number(batch.program_id) === 1 || enrollments.some((e) => Number(e.program_id) === 1)) {
+            const [bCoaches] = await connection.query(
+                `SELECT coach_user_id FROM cst_batch_coaches WHERE batch_id = ? AND status = 1 AND is_deleted = 0 ORDER BY id ASC LIMIT 1`,
+                [batch_id]
+            );
+            if (bCoaches.length > 0) {
+                batchCoachId = bCoaches[0].coach_user_id;
+            }
+        }
+
+        const trainingDays = batch.training_days
+            ? (Array.isArray(batch.training_days) ? batch.training_days.join(",") : String(batch.training_days))
+            : "Monday,Wednesday,Friday";
+        const sTime = batch.start_time ? String(batch.start_time).slice(0, 8) : "07:00:00";
+        const eTime = batch.end_time ? String(batch.end_time).slice(0, 8) : "08:00:00";
+
+        const insertedRows = [];
+        for (const reqId of targetIds) {
+            const enrollment = enrollmentById.get(reqId);
+            const [result] = await connection.query(
+                `INSERT INTO cst_batch_players (
+                    batch_id,
+                    user_program_id,
+                    start_date,
+                    end_date,
+                    status,
+                    remarks
+                ) VALUES (?, ?, ?, ?, ?, ?)`,
+                [batch_id, reqId, start_date, end_date, status, remarks]
+            );
+
+            insertedRows.push({
+                id: result.insertId,
+                batch_id: Number(batch_id),
+                user_program_id: reqId,
                 start_date,
                 end_date,
                 status,
-                remarks
-            ) VALUES (?, ?, ?, ?, ?, ?)`,
-            [batch_id, user_program_id, start_date, end_date, status, remarks]
-        );
+            });
 
-        // Auto-sync into cst_individual_training if batch or enrollment is program_id 1 (One-on-One 1:1)
-        if (Number(batch.program_id) === 1 || Number(enrollment.program_id) === 1) {
-            try {
-                let batchCoachId = null;
-                const [bCoaches] = await connection.query(
-                    `SELECT coach_user_id FROM cst_batch_coaches WHERE batch_id = ? AND status = 1 AND is_deleted = 0 ORDER BY id ASC LIMIT 1`,
-                    [batch_id]
-                );
-                if (bCoaches.length > 0) {
-                    batchCoachId = bCoaches[0].coach_user_id;
+            if (Number(batch.program_id) === 1 || Number(enrollment.program_id) === 1) {
+                try {
+                    await syncIndividualTrainingOnEnrollment({
+                        connection,
+                        academyId: batch.academy_id,
+                        branchId: batch.branch_id,
+                        userProgramId: reqId,
+                        startDate: start_date,
+                        endDate: end_date,
+                        coachUserId: batchCoachId,
+                        trainingDays,
+                        startTime: sTime,
+                        endTime: eTime,
+                        status: status === "Active" ? "Active" : "On Hold",
+                        remarks: `Auto-updated from batch ${batch.batch_name || ""} (${batch.batch_code || ""})`,
+                    });
+                } catch (itErr) {
+                    console.error("Batch player individual training auto-sync error:", itErr);
                 }
-
-                const trainingDays = batch.training_days
-                    ? (Array.isArray(batch.training_days) ? batch.training_days.join(",") : String(batch.training_days))
-                    : "Monday,Wednesday,Friday";
-                const sTime = batch.start_time ? String(batch.start_time).slice(0, 8) : "07:00:00";
-                const eTime = batch.end_time ? String(batch.end_time).slice(0, 8) : "08:00:00";
-
-                await syncIndividualTrainingOnEnrollment({
-                    connection,
-                    academyId: batch.academy_id,
-                    branchId: batch.branch_id,
-                    userProgramId: user_program_id,
-                    startDate: start_date,
-                    endDate: end_date,
-                    coachUserId: batchCoachId,
-                    trainingDays,
-                    startTime: sTime,
-                    endTime: eTime,
-                    status: status === "Active" ? "Active" : "On Hold",
-                    remarks: `Auto-updated from batch ${batch.batch_name || ""} (${batch.batch_code || ""})`,
-                });
-            } catch (itErr) {
-                console.error("Batch player individual training auto-sync error:", itErr);
             }
         }
 
@@ -457,15 +538,12 @@ export async function POST(request) {
         return NextResponse.json(
             {
                 success: true,
-                message: "Player assigned to batch successfully",
-                data: {
-                    id: result.insertId,
-                    batch_id,
-                    user_program_id,
-                    start_date,
-                    end_date,
-                    status,
-                },
+                message:
+                    insertedRows.length === 1
+                        ? "Player assigned to batch successfully"
+                        : `${insertedRows.length} players assigned to batch successfully`,
+                added_count: insertedRows.length,
+                data: isBulk ? insertedRows : insertedRows[0],
             },
             { status: 201 }
         );

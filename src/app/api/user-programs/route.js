@@ -26,7 +26,7 @@ export async function GET(request) {
         const search = searchParams.get("search");
 
         const page = Math.max(Number(searchParams.get("page") || 1), 1);
-        const limit = Math.min(Math.max(Number(searchParams.get("limit") || 20), 1), 100);
+        const limit = Math.min(Math.max(Number(searchParams.get("limit") || 20), 1), 500);
         const offset = (page - 1) * limit;
 
         connection = await pool.getConnection();
@@ -88,6 +88,12 @@ export async function GET(request) {
         if (admission_players_id) {
             where += ` AND up.admission_players_id = ? `;
             values.push(Number(admission_players_id));
+        }
+
+        // PROGRAM FILTER
+        if (program_id) {
+            where += ` AND up.program_id = ? `;
+            values.push(Number(program_id));
         }
 
         // STATUS FILTER
@@ -177,6 +183,10 @@ export async function GET(request) {
                 p.kit_fee,
                 p.academy_id,
                 ap.admission_no,
+                ap.phone,
+                ap.email,
+                ap.status AS player_status,
+                ap.is_deleted AS player_is_deleted,
                 CONCAT_WS(' ', ap.first_name, ap.last_name) AS player_name,
                 b.branch_name
 
