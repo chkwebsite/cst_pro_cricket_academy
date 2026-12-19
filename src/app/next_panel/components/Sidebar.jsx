@@ -121,6 +121,7 @@ const iconMap = {
     "subscription-reports": DollarSign,
     "message-center": MessageSquare,
     "demo-leads": Mail,
+    "login-logs": ShieldCheck,
 };
 
 function normalizePath(value) {
@@ -437,6 +438,18 @@ export default function Sidebar({ children }) {
                             menu_order: 8,
                         });
                     }
+                    if (!filtered.some((m) => normalizeMenuPath(m.menu_url) === "/next_panel/login-logs" || m.menu_key === "login-logs")) {
+                        filtered.push({
+                            id: 99972,
+                            parent_id: null,
+                            menu_key: "login-logs",
+                            menu_name: "Login Audit Logs",
+                            menu_title: "Login Audit Logs",
+                            menu_url: "/next_panel/login-logs",
+                            menu_icon: "login-logs",
+                            menu_order: 9,
+                        });
+                    }
                 } else if (role === ROLES.ACADEMY_ADMIN) {
                     // Academy Admin: Full operational modules, strictly excluding System Menus, external Academies master & Super Admin Enquiries
                     const systemKeys = new Set(["Menus", "Menu", "Menu-p", "Permissions", "Roles", "User roles", "Permissions_in", "Academies", "player-messages", "Student Enquiries", "Enquiry Follow-ups", "Student Enquiries Flowup", "student-enquiries", "student-enquiries-flowup"]);
@@ -464,6 +477,18 @@ export default function Sidebar({ children }) {
                             menu_url: "/next_panel/message-center",
                             menu_icon: "message-center",
                             menu_order: 9,
+                        });
+                    }
+                    if (!filtered.some((m) => normalizeMenuPath(m.menu_url) === "/next_panel/login-logs" || m.menu_key === "login-logs")) {
+                        filtered.push({
+                            id: 99972,
+                            parent_id: null,
+                            menu_key: "login-logs",
+                            menu_name: "Login Audit Logs",
+                            menu_title: "Login Audit Logs",
+                            menu_url: "/next_panel/login-logs",
+                            menu_icon: "login-logs",
+                            menu_order: 10,
                         });
                     }
                 } else if (role === ROLES.BRANCH_ADMIN) {
@@ -494,6 +519,18 @@ export default function Sidebar({ children }) {
                             menu_url: "/next_panel/message-center",
                             menu_icon: "message-center",
                             menu_order: 9,
+                        });
+                    }
+                    if (!filtered.some((m) => normalizeMenuPath(m.menu_url) === "/next_panel/login-logs" || m.menu_key === "login-logs")) {
+                        filtered.push({
+                            id: 99972,
+                            parent_id: null,
+                            menu_key: "login-logs",
+                            menu_name: "Login Audit Logs",
+                            menu_title: "Login Audit Logs",
+                            menu_url: "/next_panel/login-logs",
+                            menu_icon: "login-logs",
+                            menu_order: 10,
                         });
                     }
                 } else if (role === ROLES.ACCOUNTANT) {
@@ -947,6 +984,24 @@ export default function Sidebar({ children }) {
                             url.includes("/demo-leads") ||
                             name === "demo leads" ||
                             name === "demo enquiries"
+                        );
+                    });
+                }
+
+                // Restrict Login Audit Logs to Super Admin and Academy Admin
+                const canSeeLoginLogs =
+                    userIsSuperAdmin ||
+                    role === ROLES.SUPER_ADMIN ||
+                    role === ROLES.ACADEMY_ADMIN;
+                if (!canSeeLoginLogs) {
+                    filtered = filtered.filter((m) => {
+                        const key = String(m.menu_key || "").toLowerCase();
+                        const url = String(m.menu_url || "").toLowerCase();
+                        const name = String(m.menu_name || m.menu_title || "").toLowerCase();
+                        return !(
+                            key === "login-logs" ||
+                            url.includes("/login-logs") ||
+                            name === "login audit logs"
                         );
                     });
                 }

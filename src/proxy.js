@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import jwt from "jsonwebtoken";
 import { ROLE_ALLOWED_ROUTES } from "@/app/components/lib/rbac-rules";
+import { getJwtSecret } from "@/app/components/lib/jwt-config";
 
 const PANEL_PREFIX = "/next_panel";
 const LOGIN_PATH = "/login";
@@ -23,21 +24,31 @@ const MANAGEMENT_MODULES = {
 
 // Rate limiter for authentication and password reset endpoints
 const rateLimitMap = new Map();
-const RATE_LIMIT_WINDOW_MS = 60 * 1000;
-const MAX_AUTH_ATTEMPTS = 20;
+const LOGIN_FLOOD_WINDOW_MS = 60 * 1000;
+const MAX_LOGIN_FLOOD_PER_IP = 120; // Shared Wi-Fi safe ceiling; failed-only limits run inside login routes
+const OTP_REQUEST_WINDOW_MS = 10 * 60 * 1000;
+const MAX_OTP_REQUESTS_PER_IP = 5;
+const OTP_VERIFY_WINDOW_MS = 10 * 60 * 1000;
+const MAX_OTP_VERIFY_PER_IP = 10;
 
-function isRateLimited(ip, endpoint) {
-    const key = `${ip}:${endpoint}`;
+function checkProxyRateLimit(ip, bucketKey, windowMs, maxAttempts) {
+    const key = `${ip}:${bucketKey}`;
     const now = Date.now();
     const entry = rateLimitMap.get(key);
 
     if (!entry || now > entry.resetAt) {
-        rateLimitMap.set(key, { count: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
-        return false;
+        rateLimitMap.set(key, { count: 1, resetAt: now + windowMs });
+        return { limited: false, retryAfterSeconds: 0 };
     }
 
     entry.count += 1;
-    return entry.count > MAX_AUTH_ATTEMPTS;
+    if (entry.count > maxAttempts) {
+        return {
+            limited: true,
+            retryAfterSeconds: Math.max(1, Math.ceil((entry.resetAt - now) / 1000)),
+        };
+    }
+    return { limited: false, retryAfterSeconds: 0 };
 }
 
 if (typeof setInterval !== "undefined") {
@@ -118,6 +129,7 @@ const ADMIN_ONLY_APIS = [
     "/api/staff-salary",
     "/api/staff-salary-payments",
     "/api/staff-salary-transactions",
+    "/api/auth/login-logs",
 ];
 
 // Resource APIs where GET is public/viewable, but modifications (POST, PUT, PATCH, DELETE) require admin auth
@@ -168,10 +180,7 @@ export function proxy(request) {
     let payload = null;
     if (token) {
         try {
-            payload = jwt.verify(
-                token,
-                process.env.JWT_SECRET || "cricketAcademy_2026@Admin#Panel$Role%Secure123"
-            );
+            payload = jwt.verify(token, getJwtSecret());
         } catch {
             payload = null;
         }
@@ -182,23 +191,57 @@ export function proxy(request) {
     // =========================================================
     if (isApiRequest) {
         // A. Rate Limiting on authentication & password reset endpoints
-        if (
-            pathname.startsWith("/api/auth/login") ||
-            pathname.startsWith("/api/public-auth/login") ||
+        const forwarded = request.headers.get("x-forwarded-for");
+        const ip = (forwarded ? forwarded.split(",")[0].trim() : null) || request.headers.get("x-real-ip") || "127.0.0.1";
+
+        if (pathname.startsWith("/api/auth/forgot-password/request-code")) {
+            const rl = checkProxyRateLimit(ip, "otp-request", OTP_REQUEST_WINDOW_MS, MAX_OTP_REQUESTS_PER_IP);
+            if (rl.limited) {
+                const res = NextResponse.json(
+                    {
+                        success: false,
+                        message: `Too many OTP requests. Please wait ${Math.ceil(rl.retryAfterSeconds / 60)} minute(s) before trying again.`,
+                        retryAfterSeconds: rl.retryAfterSeconds,
+                    },
+                    { status: 429 }
+                );
+                res.headers.set("Retry-After", String(rl.retryAfterSeconds));
+                return applySecurityHeaders(res);
+            }
+        } else if (
+            pathname.startsWith("/api/auth/forgot-password/verify-code") ||
+            pathname.startsWith("/api/auth/forgot-password/reset-password") ||
             pathname.startsWith("/api/auth/forgot-password")
         ) {
-            const forwarded = request.headers.get("x-forwarded-for");
-            const ip = (forwarded ? forwarded.split(",")[0].trim() : null) || request.headers.get("x-real-ip") || "127.0.0.1";
-            if (isRateLimited(ip, pathname)) {
-                return applySecurityHeaders(
-                    NextResponse.json(
-                        {
-                            success: false,
-                            message: "Too many attempts. Please slow down and try again in 1 minute.",
-                        },
-                        { status: 429 }
-                    )
+            const rl = checkProxyRateLimit(ip, "otp-verify", OTP_VERIFY_WINDOW_MS, MAX_OTP_VERIFY_PER_IP);
+            if (rl.limited) {
+                const res = NextResponse.json(
+                    {
+                        success: false,
+                        message: "Too many verification attempts. Please wait a few minutes and try again.",
+                        retryAfterSeconds: rl.retryAfterSeconds,
+                    },
+                    { status: 429 }
                 );
+                res.headers.set("Retry-After", String(rl.retryAfterSeconds));
+                return applySecurityHeaders(res);
+            }
+        } else if (
+            pathname.startsWith("/api/auth/login") ||
+            pathname.startsWith("/api/public-auth/login")
+        ) {
+            const rl = checkProxyRateLimit(ip, "login-flood", LOGIN_FLOOD_WINDOW_MS, MAX_LOGIN_FLOOD_PER_IP);
+            if (rl.limited) {
+                const res = NextResponse.json(
+                    {
+                        success: false,
+                        message: "Too many login requests from this network. Please slow down and try again shortly.",
+                        retryAfterSeconds: rl.retryAfterSeconds,
+                    },
+                    { status: 429 }
+                );
+                res.headers.set("Retry-After", String(rl.retryAfterSeconds));
+                return applySecurityHeaders(res);
             }
         }
 
@@ -236,6 +279,7 @@ export function proxy(request) {
                 "/api/staff-salary",
                 "/api/staff-salary-payments",
                 "/api/staff-salary-transactions",
+                "/api/auth/login-logs",
             ];
             const isWeeklyOffMutation =
                 (pathname === "/api/user-weekly-off" || pathname.startsWith("/api/user-weekly-off/")) &&
@@ -348,6 +392,7 @@ export function proxy(request) {
                 `${PANEL_PREFIX}/roles`,
                 `${PANEL_PREFIX}/role-permissions`,
                 `${PANEL_PREFIX}/user-roles`,
+                `${PANEL_PREFIX}/login-logs`,
             ];
             const isForbidden = forbiddenForBranchAdmin.some((f) => matchesMenuPath(pathname, f));
             if (isForbidden) {
@@ -421,6 +466,7 @@ export function proxy(request) {
                 `${PANEL_PREFIX}/staff-salary-payments`,
                 `${PANEL_PREFIX}/staff-salary-transactions`,
                 `${PANEL_PREFIX}/message-center`,
+                `${PANEL_PREFIX}/login-logs`,
             ];
             const isForbidden = forbiddenForManagement.some((f) => matchesMenuPath(pathname, f));
             if (isForbidden) {

@@ -2,6 +2,20 @@ import { NextResponse } from "next/server";
 import jwt from "jsonwebtoken";
 import bcrypt from "bcryptjs";
 import db from "@/app/components/lib/db";
+import { getPublicJwtSecret } from "@/app/components/lib/jwt-config";
+import {
+    checkFailedLoginRateLimit,
+    clearFailedIdentifierAttempt,
+    ensureAuthSecuritySchema,
+    formatWaitDuration,
+    getClientIp,
+    getUserLockStatus,
+    logLoginAuditEvent,
+    performDummyPasswordCheck,
+    recordDbFailedLogin,
+    recordFailedRateLimitAttempt,
+    resetDbLoginLockout,
+} from "@/app/components/lib/auth-security";
 
 export const runtime = "nodejs";
 
@@ -24,6 +38,31 @@ export async function POST(request) {
             );
         }
 
+        const jwtSecret = getPublicJwtSecret();
+        await ensureAuthSecuritySchema();
+
+        const clientIp = getClientIp(request);
+        const rateLimitCheck = checkFailedLoginRateLimit(clientIp, "public", login);
+        if (rateLimitCheck.blocked) {
+            await logLoginAuditEvent({
+                request,
+                scope: "public",
+                identifierTried: login,
+                status: "blocked",
+                reason: rateLimitCheck.reason || "RATE_LIMITED",
+            });
+            const res = NextResponse.json(
+                {
+                    success: false,
+                    message: `Too many failed login attempts. Please wait ${formatWaitDuration(rateLimitCheck.retryAfterSeconds)} and try again.`,
+                    retryAfterSeconds: rateLimitCheck.retryAfterSeconds,
+                },
+                { status: 429 }
+            );
+            res.headers.set("Retry-After", String(rateLimitCheck.retryAfterSeconds));
+            return res;
+        }
+
         const cleanLogin = login.replace(/[^0-9]/g, "");
 
         const [users] = await db.query(
@@ -35,6 +74,29 @@ export async function POST(request) {
         );
 
         if (users.length === 0) {
+            await performDummyPasswordCheck(password);
+            const rl = recordFailedRateLimitAttempt(clientIp, "public", login);
+            await logLoginAuditEvent({
+                request,
+                scope: "public",
+                identifierTried: login,
+                status: rl.pairLocked ? "locked" : "failed",
+                reason: rl.pairLocked ? "IP_IDENTIFIER_LOCKED" : "USER_NOT_FOUND",
+            });
+
+            if (rl.pairLocked) {
+                const res = NextResponse.json(
+                    {
+                        success: false,
+                        message: `Too many failed login attempts. Please wait ${formatWaitDuration(rl.retryAfterSeconds)} and try again.`,
+                        retryAfterSeconds: rl.retryAfterSeconds,
+                    },
+                    { status: 429 }
+                );
+                res.headers.set("Retry-After", String(rl.retryAfterSeconds));
+                return res;
+            }
+
             return NextResponse.json(
                 { success: false, message: "Invalid email/mobile number or password." },
                 { status: 401 }
@@ -43,26 +105,101 @@ export async function POST(request) {
 
         const user = users[0];
 
-        if (Number(user.is_deleted) === 1) {
+        const lockState = await getUserLockStatus("cst_public_users", user.id);
+        if (lockState.locked) {
+            await logLoginAuditEvent({
+                request,
+                scope: "public",
+                userId: user.id,
+                userType: user.user_type || "Public User",
+                identifierTried: login,
+                status: "locked",
+                reason: "ACCOUNT_LOCKED",
+            });
+            const res = NextResponse.json(
+                {
+                    success: false,
+                    message: `Account temporarily locked due to multiple failed login attempts. Please wait ${formatWaitDuration(lockState.retryAfterSeconds)} and try again.`,
+                    retryAfterSeconds: lockState.retryAfterSeconds,
+                },
+                { status: 429 }
+            );
+            res.headers.set("Retry-After", String(lockState.retryAfterSeconds));
+            return res;
+        }
+
+        const isMatch = await bcrypt.compare(password, user.password);
+        if (!isMatch) {
+            const dbFail = await recordDbFailedLogin("cst_public_users", user.id);
+            const rl = recordFailedRateLimitAttempt(clientIp, "public", login);
+            const isLocked = dbFail.lockedNow || rl.pairLocked;
+            const retryAfterSeconds = Math.max(dbFail.retryAfterSeconds || 0, rl.retryAfterSeconds || 0);
+
+            await logLoginAuditEvent({
+                request,
+                scope: "public",
+                userId: user.id,
+                userType: user.user_type || "Public User",
+                identifierTried: login,
+                status: isLocked ? "locked" : "failed",
+                reason: isLocked ? "ACCOUNT_LOCKED" : "INVALID_PASSWORD",
+            });
+
+            if (isLocked) {
+                const res = NextResponse.json(
+                    {
+                        success: false,
+                        message: `Too many failed login attempts. Your account is temporarily locked for ${formatWaitDuration(retryAfterSeconds)}.`,
+                        retryAfterSeconds,
+                    },
+                    { status: 429 }
+                );
+                res.headers.set("Retry-After", String(retryAfterSeconds));
+                return res;
+            }
+
             return NextResponse.json(
-                { success: false, message: "This account has been deactivated." },
-                { status: 403 }
+                { success: false, message: "Invalid email/mobile number or password." },
+                { status: 401 }
+            );
+        }
+
+        if (Number(user.is_deleted) === 1) {
+            await logLoginAuditEvent({
+                request,
+                scope: "public",
+                userId: user.id,
+                userType: user.user_type || "Public User",
+                identifierTried: login,
+                status: "blocked",
+                reason: "DELETED_ACCOUNT",
+            });
+            return NextResponse.json(
+                { success: false, message: "Invalid email/mobile number or password." },
+                { status: 401 }
             );
         }
         if (Number(user.status) !== 1) {
+            await logLoginAuditEvent({
+                request,
+                scope: "public",
+                userId: user.id,
+                userType: user.user_type || "Public User",
+                identifierTried: login,
+                status: "blocked",
+                reason: "INACTIVE_ACCOUNT",
+            });
             return NextResponse.json(
                 { success: false, message: "Your account is inactive. Please contact support." },
                 { status: 403 }
             );
         }
 
-        const isMatch = await bcrypt.compare(password, user.password);
-        if (!isMatch) {
-            return NextResponse.json(
-                { success: false, message: "Invalid email/mobile number or password." },
-                { status: 401 }
-            );
-        }
+        await resetDbLoginLockout("cst_public_users", user.id);
+        clearFailedIdentifierAttempt(clientIp, "public", login);
+        try {
+            await db.query("UPDATE cst_public_users SET last_login_at = NOW() WHERE id = ?", [user.id]);
+        } catch {}
 
         const userPayload = {
             id: user.id,
@@ -81,7 +218,6 @@ export async function POST(request) {
             permissions: ["public_user", "ground_booking"],
         };
 
-        const jwtSecret = process.env.JWT_SECRET || "cst_public_auth_secret_token_2026";
         const token = jwt.sign(
             { public_user_id: user.id, email: user.email, name: user.name, user_type: "public" },
             jwtSecret,

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import type { Transporter } from "nodemailer";
 import jwt from "jsonwebtoken";
 import pool from "../src/app/components/lib/db";
-import { JWT_SECRET } from "../src/app/components/lib/rbac";
+import { getJwtSecret } from "../src/app/components/lib/jwt-config";
 import { POST as sendRoutePOST } from "../src/app/api/email/send/route";
 import { GET as previewRouteGET, POST as previewRoutePOST } from "../src/app/api/email/preview/route";
 import { GET as logsRouteGET } from "../src/app/api/email/logs/route";
@@ -500,7 +500,9 @@ test("NEGATIVE & POSITIVE (HTTP API Routes): auth (401), RBAC (403), validation 
   const prevFrom = process.env.EMAIL_FROM_ADDRESS;
 
   try {
-    const token = jwt.sign({ id: 77 }, JWT_SECRET, { expiresIn: "1h" });
+    process.env.JWT_SECRET = process.env.JWT_SECRET || "test_suite_ephemeral_jwt_secret";
+    const secret = getJwtSecret();
+    const token = jwt.sign({ id: 77 }, secret, { expiresIn: "1h" });
 
     // 2. Player role -> 403 Forbidden across all email endpoints
     const playerRes = await sendRoutePOST(
@@ -522,7 +524,7 @@ test("NEGATIVE & POSITIVE (HTTP API Routes): auth (401), RBAC (403), validation 
       user_type: "Academy Admin",
       first_name: "Admin",
     };
-    const adminToken = jwt.sign({ id: 22 }, JWT_SECRET, { expiresIn: "1h" });
+    const adminToken = jwt.sign({ id: 22 }, secret, { expiresIn: "1h" });
 
     // 4. Cross-academy send attempt -> 403 Forbidden
     const crossTenantRes = await sendRoutePOST(

@@ -3,8 +3,8 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import pool from "@/app/components/lib/db";
 import { notifyPasswordResetCompleted } from "@/app/components/lib/email";
-
-const JWT_SECRET = process.env.JWT_SECRET || "cricketAcademy_2026@Admin#Panel$Role%Secure123";
+import { getJwtSecret } from "@/app/components/lib/jwt-config";
+import { ensureAuthSecuritySchema, resetDbLoginLockout } from "@/app/components/lib/auth-security";
 
 export async function POST(request) {
     let connection;
@@ -39,7 +39,7 @@ export async function POST(request) {
         // Verify JWT token
         let decoded;
         try {
-            decoded = jwt.verify(resetToken, JWT_SECRET);
+            decoded = jwt.verify(resetToken, getJwtSecret());
         } catch (jwtErr) {
             return NextResponse.json(
                 { success: false, message: "Reset session has expired (exceeded 10 minutes). Please request a new code." },
@@ -80,11 +80,15 @@ export async function POST(request) {
         // Hash the new password
         const hashedPassword = await bcrypt.hash(newPassword, 10);
 
-        // Update password in cst_users
+        // Ensure lockout columns exist, then update password & clear any login lock
+        await ensureAuthSecuritySchema();
         await connection.query(
-            `UPDATE cst_users SET password = ?, updated_at = NOW() WHERE id = ?`,
+            `UPDATE cst_users
+             SET password = ?, updated_at = NOW()
+             WHERE id = ?`,
             [hashedPassword, decoded.user_id]
         );
+        await resetDbLoginLockout("cst_users", decoded.user_id);
 
         // Hard delete all reset requests for this user from cst_password_resets
         await connection.query(

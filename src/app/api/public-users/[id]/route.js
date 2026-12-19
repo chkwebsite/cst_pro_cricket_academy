@@ -4,11 +4,10 @@ import jwt from "jsonwebtoken";
 import pool from "@/app/components/lib/db";
 import { getAuthUser } from "@/app/components/lib/rbac";
 import { computeUpdatedFieldLabels, notifyUserRegistration } from "@/app/components/lib/email";
+import { getPublicJwtSecret } from "@/app/components/lib/jwt-config";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-const PUBLIC_JWT_SECRET = process.env.JWT_SECRET || "cst_public_auth_secret_token_2026";
 
 async function authorizePublicUserAccess(request, targetId, { allowSelf = true } = {}) {
     const adminUser = await getAuthUser(request);
@@ -32,7 +31,7 @@ async function authorizePublicUserAccess(request, targetId, { allowSelf = true }
 
         if (publicToken) {
             try {
-                const decoded = jwt.verify(publicToken, PUBLIC_JWT_SECRET);
+                const decoded = jwt.verify(publicToken, getPublicJwtSecret());
                 if (decoded?.public_user_id && Number(decoded.public_user_id) === Number(targetId)) {
                     return { isAdmin: false, publicUserId: Number(decoded.public_user_id), errorResponse: null };
                 }

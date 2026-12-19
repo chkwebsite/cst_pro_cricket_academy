@@ -11,6 +11,7 @@ import WorkspaceRouteTabs from "./components/WorkspaceRouteTabs";
 import ResponsiveTableEnhancer from "./components/ResponsiveTableEnhancer";
 import ResponsiveFilterEnhancer from "./components/ResponsiveFilterEnhancer";
 import { getServerSession } from "../components/lib/auth-session";
+import { getJwtSecret } from "../components/lib/jwt-config";
 
 export const metadata = {
   title: "CST Pro Cricket Academy",
@@ -25,7 +26,7 @@ export default async function RootLayout({ children }) {
   }
 
   try {
-    jwt.verify(token, process.env.JWT_SECRET || "cricketAcademy_2026@Admin#Panel$Role%Secure123");
+    jwt.verify(token, getJwtSecret());
   } catch {
     redirect("/login");
   }

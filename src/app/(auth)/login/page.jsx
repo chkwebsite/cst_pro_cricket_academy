@@ -26,6 +26,11 @@ function LoginContent() {
   const [rememberMeAcademy, setRememberMeAcademy] = useState(false);
   const [academyError, setAcademyError] = useState("");
   const [isSubmittingAcademy, setIsSubmittingAcademy] = useState(false);
+  const [academyFailedCount, setAcademyFailedCount] = useState(0);
+  const [academyCooldownSeconds, setAcademyCooldownSeconds] = useState(0);
+  const [academyMathA, setAcademyMathA] = useState(3);
+  const [academyMathB, setAcademyMathB] = useState(5);
+  const [academyMathAnswer, setAcademyMathAnswer] = useState("");
 
   // Public User Form State
   const [publicLogin, setPublicLogin] = useState("");
@@ -34,8 +39,42 @@ function LoginContent() {
   const [rememberMePublic, setRememberMePublic] = useState(false);
   const [publicError, setPublicError] = useState("");
   const [isSubmittingPublic, setIsSubmittingPublic] = useState(false);
+  const [publicFailedCount, setPublicFailedCount] = useState(0);
+  const [publicCooldownSeconds, setPublicCooldownSeconds] = useState(0);
+  const [publicMathA, setPublicMathA] = useState(4);
+  const [publicMathB, setPublicMathB] = useState(6);
+  const [publicMathAnswer, setPublicMathAnswer] = useState("");
 
   const [justRegistered, setJustRegistered] = useState(false);
+
+  const regenerateMathChallenge = (scope) => {
+    const a = 2 + Math.floor(Math.random() * 8);
+    const b = 1 + Math.floor(Math.random() * 9);
+    if (scope === "academy") {
+      setAcademyMathA(a);
+      setAcademyMathB(b);
+      setAcademyMathAnswer("");
+    } else {
+      setPublicMathA(a);
+      setPublicMathB(b);
+      setPublicMathAnswer("");
+    }
+  };
+
+  useEffect(() => {
+    if (academyCooldownSeconds <= 0 && publicCooldownSeconds <= 0) return undefined;
+    const timer = setInterval(() => {
+      setAcademyCooldownSeconds((prev) => (prev > 0 ? prev - 1 : 0));
+      setPublicCooldownSeconds((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [academyCooldownSeconds, publicCooldownSeconds]);
+
+  const formatCooldown = (secs) => {
+    const mins = Math.floor(secs / 60);
+    const rem = secs % 60;
+    return `${String(mins).padStart(2, "0")}:${String(rem).padStart(2, "0")}`;
+  };
 
   useEffect(() => {
     const tabParam = searchParams.get("tab");
@@ -63,6 +102,12 @@ function LoginContent() {
   // 1. ACADEMY USER SUBMIT
   async function handleAcademySubmit(event) {
     event.preventDefault();
+    if (academyCooldownSeconds > 0) return;
+    if (academyFailedCount >= 3 && Number(academyMathAnswer.trim()) !== academyMathA + academyMathB) {
+      setAcademyError("Please solve the security verification question correctly before trying again.");
+      regenerateMathChallenge("academy");
+      return;
+    }
     setAcademyError("");
     setIsSubmittingAcademy(true);
 
@@ -75,8 +120,17 @@ function LoginContent() {
       const result = await response.json();
 
       if (!response.ok || !result.success) {
+        setAcademyFailedCount((c) => c + 1);
+        if (response.status === 429 && Number(result.retryAfterSeconds) > 0) {
+          setAcademyCooldownSeconds(Number(result.retryAfterSeconds));
+        }
+        if (academyFailedCount + 1 >= 3) {
+          regenerateMathChallenge("academy");
+        }
         throw new Error(result.message || "Invalid credentials. Please try again.");
       }
+      setAcademyFailedCount(0);
+      setAcademyCooldownSeconds(0);
 
       const rawUser = result.user || {};
       const fullName =
@@ -141,6 +195,12 @@ function LoginContent() {
   // 2. PUBLIC USER SUBMIT
   async function handlePublicSubmit(event) {
     event.preventDefault();
+    if (publicCooldownSeconds > 0) return;
+    if (publicFailedCount >= 3 && Number(publicMathAnswer.trim()) !== publicMathA + publicMathB) {
+      setPublicError("Please solve the security verification question correctly before trying again.");
+      regenerateMathChallenge("public");
+      return;
+    }
     setPublicError("");
     setIsSubmittingPublic(true);
 
@@ -154,8 +214,17 @@ function LoginContent() {
       const result = await response.json();
 
       if (!response.ok || !result.success) {
+        setPublicFailedCount((c) => c + 1);
+        if (response.status === 429 && Number(result.retryAfterSeconds) > 0) {
+          setPublicCooldownSeconds(Number(result.retryAfterSeconds));
+        }
+        if (publicFailedCount + 1 >= 3) {
+          regenerateMathChallenge("public");
+        }
         throw new Error(result.message || "Invalid mobile number/email or password.");
       }
+      setPublicFailedCount(0);
+      setPublicCooldownSeconds(0);
 
       const session = result.session || {
         user: {
@@ -513,7 +582,7 @@ function LoginContent() {
                       </div>
 
                       {/* Remember Me */}
-                      <div className="d-flex align-items-center mb-4">
+                      <div className="d-flex align-items-center mb-3">
                         <div className="form-check">
                           <input
                             className="form-check-input"
@@ -533,11 +602,49 @@ function LoginContent() {
                         </div>
                       </div>
 
+                      {academyFailedCount >= 3 && academyCooldownSeconds <= 0 && (
+                        <div className="mb-3 p-3 rounded-3 border bg-light">
+                          <label
+                            htmlFor="academy_math_check"
+                            className="form-label small fw-bold text-dark mb-1"
+                          >
+                            <i className="bi bi-shield-lock-fill text-red me-1"></i>
+                            Security Check: What is {academyMathA} + {academyMathB}?
+                          </label>
+                          <input
+                            id="academy_math_check"
+                            type="number"
+                            inputMode="numeric"
+                            className="form-control form-control-sm"
+                            placeholder="Enter sum to continue"
+                            value={academyMathAnswer}
+                            onChange={(e) => setAcademyMathAnswer(e.target.value)}
+                            required
+                            disabled={isSubmittingAcademy}
+                          />
+                        </div>
+                      )}
+
+                      {academyCooldownSeconds > 0 && (
+                        <div className="alert alert-warning py-2 px-3 mb-3 rounded-3 small d-flex align-items-center">
+                          <i className="bi bi-hourglass-split me-2 fs-5"></i>
+                          <div>
+                            Login temporarily paused. Retry in{" "}
+                            <strong>{formatCooldown(academyCooldownSeconds)}</strong>.
+                          </div>
+                        </div>
+                      )}
+
                       {/* Submit Button */}
                       <button
                         className="btn btn-red w-100 py-3 d-flex align-items-center justify-content-center"
                         type="submit"
-                        disabled={isSubmittingAcademy || !academyLogin || !academyPassword}
+                        disabled={
+                          isSubmittingAcademy ||
+                          academyCooldownSeconds > 0 ||
+                          !academyLogin ||
+                          !academyPassword
+                        }
                       >
                         {isSubmittingAcademy ? (
                           <>
@@ -660,7 +767,7 @@ function LoginContent() {
                       </div>
 
                       {/* Remember Me */}
-                      <div className="d-flex align-items-center mb-4">
+                      <div className="d-flex align-items-center mb-3">
                         <div className="form-check">
                           <input
                             className="form-check-input"
@@ -680,11 +787,49 @@ function LoginContent() {
                         </div>
                       </div>
 
+                      {publicFailedCount >= 3 && publicCooldownSeconds <= 0 && (
+                        <div className="mb-3 p-3 rounded-3 border bg-light">
+                          <label
+                            htmlFor="public_math_check"
+                            className="form-label small fw-bold text-dark mb-1"
+                          >
+                            <i className="bi bi-shield-lock-fill text-navy me-1"></i>
+                            Security Check: What is {publicMathA} + {publicMathB}?
+                          </label>
+                          <input
+                            id="public_math_check"
+                            type="number"
+                            inputMode="numeric"
+                            className="form-control form-control-sm"
+                            placeholder="Enter sum to continue"
+                            value={publicMathAnswer}
+                            onChange={(e) => setPublicMathAnswer(e.target.value)}
+                            required
+                            disabled={isSubmittingPublic}
+                          />
+                        </div>
+                      )}
+
+                      {publicCooldownSeconds > 0 && (
+                        <div className="alert alert-warning py-2 px-3 mb-3 rounded-3 small d-flex align-items-center">
+                          <i className="bi bi-hourglass-split me-2 fs-5"></i>
+                          <div>
+                            Login temporarily paused. Retry in{" "}
+                            <strong>{formatCooldown(publicCooldownSeconds)}</strong>.
+                          </div>
+                        </div>
+                      )}
+
                       {/* Submit Button */}
                       <button
                         className="btn btn-navy w-100 py-3 d-flex align-items-center justify-content-center"
                         type="submit"
-                        disabled={isSubmittingPublic || !publicLogin || !publicPassword}
+                        disabled={
+                          isSubmittingPublic ||
+                          publicCooldownSeconds > 0 ||
+                          !publicLogin ||
+                          !publicPassword
+                        }
                       >
                         {isSubmittingPublic ? (
                           <>

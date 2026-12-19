@@ -1,8 +1,7 @@
 import { NextResponse } from "next/server";
 import jwt from "jsonwebtoken";
 import pool from "@/app/components/lib/db";
-
-const JWT_SECRET = process.env.JWT_SECRET || "cricketAcademy_2026@Admin#Panel$Role%Secure123";
+import { getJwtSecret } from "@/app/components/lib/jwt-config";
 
 export async function POST(request) {
     let connection;
@@ -66,7 +65,7 @@ export async function POST(request) {
                 user_id: resetRecord.user_id,
                 purpose: "cst_academy_password_reset",
             },
-            JWT_SECRET,
+            getJwtSecret(),
             { expiresIn: "10m" }
         );
 

@@ -4,8 +4,7 @@ import pool from "./db";
 import { getUserRole, ROLES, ROLE_ALLOWED_ROUTES } from "./rbac";
 import { getAcademySubscription } from "./subscription-service";
 import { normalizeUploadUrl } from "./upload-path";
-
-const JWT_SECRET = process.env.JWT_SECRET || "cricketAcademy_2026@Admin#Panel$Role%Secure123";
+import { getJwtSecret, getPublicJwtSecret } from "./jwt-config";
 
 /**
  * Server-side session verification.
@@ -28,7 +27,7 @@ export async function getServerSession(request = null) {
         // 1. Academy User Token
         if (authToken) {
             try {
-                const decoded = jwt.verify(authToken, JWT_SECRET);
+                const decoded = jwt.verify(authToken, getJwtSecret());
                 if (decoded && decoded.id) {
                     try {
                         const [rows] = await pool.query(
@@ -209,7 +208,7 @@ export async function getServerSession(request = null) {
         // 2. Public User Token
         if (publicToken) {
             try {
-                const decoded = jwt.verify(publicToken, JWT_SECRET);
+                const decoded = jwt.verify(publicToken, getPublicJwtSecret());
                 if (decoded && decoded.public_user_id) {
                     try {
                         const [pRows] = await pool.query(

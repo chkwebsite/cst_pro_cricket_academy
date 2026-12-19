@@ -6,6 +6,20 @@ import { ensurePlayerAccess } from "@/app/components/lib/playerAccessInit.js";
 import { getUserRole, ROLES, ROLE_ALLOWED_ROUTES } from "@/app/components/lib/rbac.js";
 import { getAcademySubscription } from "@/app/components/lib/subscription-service.js";
 import { normalizeUploadUrl } from "@/app/components/lib/upload-path";
+import { getJwtSecret } from "@/app/components/lib/jwt-config.js";
+import {
+    checkFailedLoginRateLimit,
+    clearFailedIdentifierAttempt,
+    ensureAuthSecuritySchema,
+    formatWaitDuration,
+    getClientIp,
+    getUserLockStatus,
+    logLoginAuditEvent,
+    performDummyPasswordCheck,
+    recordDbFailedLogin,
+    recordFailedRateLimitAttempt,
+    resetDbLoginLockout,
+} from "@/app/components/lib/auth-security.js";
 
 export async function POST(request) {
     let connection;
@@ -36,11 +50,11 @@ export async function POST(request) {
             );
         }
 
-        const JWT_SECRET = process.env.JWT_SECRET;
-
-        if (!JWT_SECRET) {
-            console.error("JWT_SECRET is missing");
-
+        let JWT_SECRET;
+        try {
+            JWT_SECRET = getJwtSecret();
+        } catch (cfgErr) {
+            console.error("JWT_SECRET is missing:", cfgErr?.message);
             return NextResponse.json(
                 {
                     success: false,
@@ -48,6 +62,30 @@ export async function POST(request) {
                 },
                 { status: 500 }
             );
+        }
+
+        await ensureAuthSecuritySchema();
+
+        const clientIp = getClientIp(request);
+        const rateLimitCheck = checkFailedLoginRateLimit(clientIp, "academy", login);
+        if (rateLimitCheck.blocked) {
+            await logLoginAuditEvent({
+                request,
+                scope: "academy",
+                identifierTried: login,
+                status: "blocked",
+                reason: rateLimitCheck.reason || "RATE_LIMITED",
+            });
+            const res = NextResponse.json(
+                {
+                    success: false,
+                    message: `Too many failed login attempts. Please wait ${formatWaitDuration(rateLimitCheck.retryAfterSeconds)} and try again.`,
+                    retryAfterSeconds: rateLimitCheck.retryAfterSeconds,
+                },
+                { status: 429 }
+            );
+            res.headers.set("Retry-After", String(rateLimitCheck.retryAfterSeconds));
+            return res;
         }
 
         connection = await pool.getConnection();
@@ -98,6 +136,29 @@ export async function POST(request) {
         );
 
         if (users.length === 0) {
+            await performDummyPasswordCheck(password);
+            const rl = recordFailedRateLimitAttempt(clientIp, "academy", login);
+            await logLoginAuditEvent({
+                request,
+                scope: "academy",
+                identifierTried: login,
+                status: rl.pairLocked ? "locked" : "failed",
+                reason: rl.pairLocked ? "IP_IDENTIFIER_LOCKED" : "USER_NOT_FOUND",
+            });
+
+            if (rl.pairLocked) {
+                const res = NextResponse.json(
+                    {
+                        success: false,
+                        message: `Too many failed login attempts. Please wait ${formatWaitDuration(rl.retryAfterSeconds)} and try again.`,
+                        retryAfterSeconds: rl.retryAfterSeconds,
+                    },
+                    { status: 429 }
+                );
+                res.headers.set("Retry-After", String(rl.retryAfterSeconds));
+                return res;
+            }
+
             return NextResponse.json(
                 {
                     success: false,
@@ -110,33 +171,35 @@ export async function POST(request) {
         const user = users[0];
 
         /*
-         * Check deleted
+         * Check DB-backed account lockout
          */
-        if (Number(user.is_deleted) === 1) {
-            return NextResponse.json(
+        const lockState = await getUserLockStatus("cst_users", user.id);
+        if (lockState.locked) {
+            await logLoginAuditEvent({
+                request,
+                scope: "academy",
+                userId: user.id,
+                academyId: user.academy_id,
+                branchId: user.branch_id,
+                userType: user.user_type,
+                identifierTried: login,
+                status: "locked",
+                reason: "ACCOUNT_LOCKED",
+            });
+            const res = NextResponse.json(
                 {
                     success: false,
-                    message: "Your account has been deleted",
+                    message: `Account temporarily locked due to multiple failed login attempts. Please wait ${formatWaitDuration(lockState.retryAfterSeconds)} or reset your password.`,
+                    retryAfterSeconds: lockState.retryAfterSeconds,
                 },
-                { status: 403 }
+                { status: 429 }
             );
+            res.headers.set("Retry-After", String(lockState.retryAfterSeconds));
+            return res;
         }
 
         /*
-         * Check active
-         */
-        if (Number(user.status) !== 1) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    message: "Your account is inactive",
-                },
-                { status: 403 }
-            );
-        }
-
-        /*
-         * Check password
+         * Check password BEFORE account status/deleted checks to prevent account enumeration
          */
         let passwordMatch = await bcrypt.compare(
             password,
@@ -157,16 +220,48 @@ export async function POST(request) {
                 (user.appointment_no && password === String(user.appointment_no).trim())
             ) {
                 passwordMatch = true;
-                try {
-                    const newHash = await bcrypt.hash(password, 10);
-                    await connection.query("UPDATE cst_users SET password = ? WHERE id = ?", [newHash, user.id]);
-                } catch (hashErr) {
-                    console.error("Failed to update password hash:", hashErr);
+                if (Number(user.is_deleted) !== 1 && Number(user.status) === 1) {
+                    try {
+                        const newHash = await bcrypt.hash(password, 10);
+                        await connection.query("UPDATE cst_users SET password = ? WHERE id = ?", [newHash, user.id]);
+                    } catch (hashErr) {
+                        console.error("Failed to update password hash:", hashErr);
+                    }
                 }
             }
         }
 
         if (!passwordMatch) {
+            const dbFail = await recordDbFailedLogin("cst_users", user.id);
+            const rl = recordFailedRateLimitAttempt(clientIp, "academy", login);
+            const isLocked = dbFail.lockedNow || rl.pairLocked;
+            const retryAfterSeconds = Math.max(dbFail.retryAfterSeconds || 0, rl.retryAfterSeconds || 0);
+
+            await logLoginAuditEvent({
+                request,
+                scope: "academy",
+                userId: user.id,
+                academyId: user.academy_id,
+                branchId: user.branch_id,
+                userType: user.user_type,
+                identifierTried: login,
+                status: isLocked ? "locked" : "failed",
+                reason: isLocked ? "ACCOUNT_LOCKED" : "INVALID_PASSWORD",
+            });
+
+            if (isLocked) {
+                const res = NextResponse.json(
+                    {
+                        success: false,
+                        message: `Too many failed login attempts. Your account is temporarily locked for ${formatWaitDuration(retryAfterSeconds)}.`,
+                        retryAfterSeconds,
+                    },
+                    { status: 429 }
+                );
+                res.headers.set("Retry-After", String(retryAfterSeconds));
+                return res;
+            }
+
             return NextResponse.json(
                 {
                     success: false,
@@ -175,6 +270,54 @@ export async function POST(request) {
                 { status: 401 }
             );
         }
+
+        /*
+         * Check deleted & active AFTER password verification
+         */
+        if (Number(user.is_deleted) === 1) {
+            await logLoginAuditEvent({
+                request,
+                scope: "academy",
+                userId: user.id,
+                academyId: user.academy_id,
+                branchId: user.branch_id,
+                userType: user.user_type,
+                identifierTried: login,
+                status: "blocked",
+                reason: "DELETED_ACCOUNT",
+            });
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: "Invalid email/appointment number or password",
+                },
+                { status: 401 }
+            );
+        }
+
+        if (Number(user.status) !== 1) {
+            await logLoginAuditEvent({
+                request,
+                scope: "academy",
+                userId: user.id,
+                academyId: user.academy_id,
+                branchId: user.branch_id,
+                userType: user.user_type,
+                identifierTried: login,
+                status: "blocked",
+                reason: "INACTIVE_ACCOUNT",
+            });
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: "Your account is inactive",
+                },
+                { status: 403 }
+            );
+        }
+
+        await resetDbLoginLockout("cst_users", user.id);
+        clearFailedIdentifierAttempt(clientIp, "academy", login);
 
         const userRole = getUserRole(user);
         const isSuperAdmin = userRole === ROLES.SUPER_ADMIN;

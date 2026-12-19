@@ -7,6 +7,7 @@ import fs from "fs/promises";
 import crypto from "crypto";
 import { saveUploadedFile } from "@/app/components/lib/upload-fs";
 import { computeUpdatedFieldLabels, notifyUserRegistration } from "@/app/components/lib/email";
+import { getPublicJwtSecret } from "@/app/components/lib/jwt-config";
 
 export const runtime = "nodejs";
 
@@ -116,7 +117,7 @@ async function handlePublicLogin(body) {
         permissions: ["public_user", "ground_booking"],
     };
 
-    const jwtSecret = process.env.JWT_SECRET || "cst_public_auth_secret_token_2026";
+    const jwtSecret = getPublicJwtSecret();
     const token = jwt.sign(
         { public_user_id: user.id, email: user.email, name: user.name, user_type: "public" },
         jwtSecret,
@@ -246,7 +247,7 @@ export async function POST(request) {
             permissions: ["public_user", "ground_booking"],
         };
 
-        const jwtSecret = process.env.JWT_SECRET || "cst_public_auth_secret_token_2026";
+        const jwtSecret = getPublicJwtSecret();
         const token = jwt.sign(
             { public_user_id: newUserId, email, name, user_type: "public" },
             jwtSecret,
@@ -305,7 +306,7 @@ export async function GET(request) {
             );
         }
 
-        const jwtSecret = process.env.JWT_SECRET || "cst_public_auth_secret_token_2026";
+        const jwtSecret = getPublicJwtSecret();
         const decoded = jwt.verify(effectiveToken, jwtSecret);
 
         const [users] = await db.query(
@@ -360,7 +361,7 @@ export async function PUT(request) {
         const effectiveToken = token || bearerToken;
 
         let userId = null;
-        const jwtSecret = process.env.JWT_SECRET || "cst_public_auth_secret_token_2026";
+        const jwtSecret = getPublicJwtSecret();
 
         if (effectiveToken) {
             try {

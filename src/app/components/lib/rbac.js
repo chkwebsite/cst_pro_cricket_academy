@@ -2,9 +2,7 @@ import jwt from "jsonwebtoken";
 import pool from "./db.js";
 export * from "./rbac-rules.js";
 import { getUserRole, ROLES } from "./rbac-rules.js";
-
-export const JWT_SECRET =
-    process.env.JWT_SECRET || "cricketAcademy_2026@Admin#Panel$Role%Secure123";
+import { getJwtSecret } from "./jwt-config.js";
 
 /**
  * Extract authenticated user context from request cookies or getServerSession
@@ -36,7 +34,7 @@ export async function getAuthUser(request) {
 
         if (!token) return null;
 
-        const decoded = jwt.verify(token, JWT_SECRET);
+        const decoded = jwt.verify(token, getJwtSecret());
         if (!decoded || !decoded.id) return null;
 
         // Fetch fresh status and assignment from DB to guarantee security

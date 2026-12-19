@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import pool from "@/app/components/lib/db";
 import { cookies } from "next/headers";
 import jwt from "jsonwebtoken";
-import { getAuthUser, JWT_SECRET } from "@/app/components/lib/rbac.js";
+import { getAuthUser } from "@/app/components/lib/rbac.js";
+import { getJwtSecret } from "@/app/components/lib/jwt-config.js";
 import { ensurePlayerAccess } from "@/app/components/lib/playerAccessInit.js";
 
 function formatDismissal(dismissalType, bowlerName, fielderName) {
@@ -62,7 +63,7 @@ export async function GET(request) {
                     token = cookieStore.get("auth_token")?.value;
                 }
                 if (token) {
-                    authUser = jwt.verify(token, JWT_SECRET);
+                    authUser = jwt.verify(token, getJwtSecret());
                 }
             } catch {
                 // Token parse error or expired
