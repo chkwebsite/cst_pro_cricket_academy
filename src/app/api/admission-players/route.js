@@ -377,6 +377,8 @@ export async function GET(request) {
 
                 p.branch_id,
                 b.branch_name,
+                b.academy_id,
+                a.academy_name,
 
                 p.role_id,
                 r.role_name,
@@ -391,6 +393,9 @@ export async function GET(request) {
 
             INNER JOIN cst_branch b
                 ON b.id = p.branch_id
+
+            LEFT JOIN cst_academy a
+                ON a.id = b.academy_id
 
             INNER JOIN cst_roles r
                 ON r.id = p.role_id
