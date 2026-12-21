@@ -102,7 +102,16 @@ export default function StaffForm({ id = null }) {
                         : academyList
                 );
                 setBranches(branchJson.data || []);
-                setRoles(roleJson.data.filter((item)=>item.id !== 7) || []);
+                const availableRoles = (roleJson.data || []).filter(
+                    (item) => String(item.role_name || "").trim().toLowerCase() !== "player"
+                );
+                setRoles(
+                    isAcademyAdmin
+                        ? availableRoles.filter(
+                            (item) => String(item.role_name || "").trim().toLowerCase() !== "super admin"
+                        )
+                        : availableRoles
+                );
                 if (!isEdit && hasAssignedAcademy) {
                     setFormData((current) => ({
                         ...current,
@@ -119,7 +128,16 @@ export default function StaffForm({ id = null }) {
             }
         };
         loadOptions();
-    }, [hasSessionUser, hasAssignedAcademy, userAcademyId, userBranchId, hasAssignedBranch, isBranchRestricted, isEdit]);
+    }, [
+        hasSessionUser,
+        hasAssignedAcademy,
+        userAcademyId,
+        userBranchId,
+        hasAssignedBranch,
+        isBranchRestricted,
+        isAcademyAdmin,
+        isEdit,
+    ]);
 
     // GET SINGLE STAFF (edit mode)
     useEffect(() => {
