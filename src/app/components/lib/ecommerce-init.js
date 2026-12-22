@@ -262,8 +262,11 @@ export async function ensureEcommerceTables() {
             console.warn("ensureEcommerceTables menu warning:", menuErr?.message);
         }
 
-        initialized = true;
     } catch (err) {
+        // Allow a later request to retry if initialization failed before
+        // all ecommerce tables were created. The old code referenced an
+        // undeclared `initialized` variable here and crashed every request.
+        globalThis._ecommerceInitialized = false;
         console.error("ensureEcommerceTables error:", err);
     } finally {
         if (connection) connection.release();
