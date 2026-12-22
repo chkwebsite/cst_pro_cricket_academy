@@ -504,8 +504,9 @@ export default function GroundBookingSection() {
         [bookingRequests, confirmedBookings, selectedGroundId]
     );
 
-    // Check if a specific slot is booked on a date
-    const checkSlotBooked = useCallback(
+    // Reservation state is distinct from availability: a submitted request
+    // locks the slot, while an approved request/booking is shown as booked.
+    const getSlotReservationStatus = useCallback(
         (slot, dateKey, targetGroundId) => {
             const gId = targetGroundId || selectedGroundId;
             const sStart = String(slot.start_time || slot.start || "").slice(0, 5);
@@ -533,10 +534,10 @@ export default function GroundBookingSection() {
                 return false;
             });
 
-            if (isConfirmed) return true;
+            if (isConfirmed) return "Booked";
 
             // 2. Booking Requests (cst_ground_booking_requests)
-            const isRequested = bookingRequests.some((r) => {
+            const request = bookingRequests.find((r) => {
                 if (String(r.ground_id) !== String(gId)) return false;
                 const rDate = String(r.booking_date).slice(0, 10);
                 if (rDate !== dateKey) return false;
@@ -552,9 +553,17 @@ export default function GroundBookingSection() {
                 return false;
             });
 
-            return isRequested;
+            if (request?.request_status === "Approved") return "Booked";
+            if (request) return "Locked";
+            return "Available";
         },
         [confirmedBookings, bookingRequests, selectedGroundId]
+    );
+
+    const checkSlotBooked = useCallback(
+        (slot, dateKey, targetGroundId) =>
+            getSlotReservationStatus(slot, dateKey, targetGroundId) !== "Available",
+        [getSlotReservationStatus]
     );
 
     // Get comprehensive status of all slots on a date
@@ -569,25 +578,34 @@ export default function GroundBookingSection() {
             const activeSlots = slotsForGround.length > 0 ? slotsForGround : fallbackSlots;
 
             const totalSlots = activeSlots.length;
-            const bookedSlots = activeSlots.filter((slot) => checkSlotBooked(slot, dateKey, gId));
-            const availableSlots = activeSlots.filter((slot) => !checkSlotBooked(slot, dateKey, gId));
+            const slotStatuses = activeSlots.map((slot) => ({
+                slot,
+                status: getSlotReservationStatus(slot, dateKey, gId),
+            }));
+            const bookedSlots = slotStatuses.filter((item) => item.status === "Booked").map((item) => item.slot);
+            const lockedSlots = slotStatuses.filter((item) => item.status === "Locked").map((item) => item.slot);
+            const reservedSlots = [...bookedSlots, ...lockedSlots];
+            const availableSlots = slotStatuses.filter((item) => item.status === "Available").map((item) => item.slot);
 
-            const isFullyBooked = totalSlots > 0 && bookedSlots.length >= totalSlots;
-            const isPartiallyBooked = bookedSlots.length > 0 && !isFullyBooked;
-            const isAvailable = bookedSlots.length === 0;
+            const isFullyBooked = totalSlots > 0 && reservedSlots.length >= totalSlots;
+            const isPartiallyBooked = reservedSlots.length > 0 && !isFullyBooked;
+            const isAvailable = reservedSlots.length === 0;
 
             return {
                 totalSlots,
                 bookedCount: bookedSlots.length,
+                lockedCount: lockedSlots.length,
                 availableCount: availableSlots.length,
                 bookedSlots,
+                lockedSlots,
+                reservedSlots,
                 availableSlots,
                 isFullyBooked,
                 isPartiallyBooked,
                 isAvailable,
             };
         },
-        [allSlots, groundSlots, selectedGroundId, checkSlotBooked]
+        [allSlots, groundSlots, selectedGroundId, getSlotReservationStatus]
     );
 
     // Bookings and Slot Status for selected date
@@ -1162,11 +1180,13 @@ export default function GroundBookingSection() {
                                     let statusText = "Free";
 
                                     if (slotStatus.isFullyBooked) {
-                                        statusDot = "booked";
-                                        statusText = "Booked";
+                                        statusDot = slotStatus.lockedCount > 0 ? "partial" : "booked";
+                                        statusText = slotStatus.lockedCount > 0 ? "Locked" : "Booked";
                                     } else if (slotStatus.isPartiallyBooked) {
-                                        statusDot = "partial";
-                                        statusText = `${slotStatus.availableCount} Left`;
+                                        statusDot = slotStatus.bookedCount > 0 ? "booked" : "partial";
+                                        statusText = slotStatus.lockedCount > 0 && slotStatus.bookedCount === 0
+                                            ? `${slotStatus.lockedCount} Locked`
+                                            : `${slotStatus.availableCount} Left`;
                                     } else if (total > 0) {
                                         if (confirmed.length > 0) {
                                             statusDot = "booked";
@@ -1188,7 +1208,7 @@ export default function GroundBookingSection() {
                                                 cell.isPast
                                                     ? "Past date"
                                                     : isFullyBooked
-                                                    ? `Already Booked: All slots on ${cell.dateKey} are reserved`
+                                                    ? `${statusText}: ${cell.dateKey}`
                                                     : `${cell.dateKey}: ${statusText}`
                                             }
                                         >
@@ -1256,33 +1276,38 @@ export default function GroundBookingSection() {
                                         <div className="d-flex align-items-center gap-2 mb-2">
                                             <AlertCircle size={22} className="text-danger flex-shrink-0" />
                                             <h6 className="fw-bold text-danger mb-0">
-                                                Already Booked (All Slots Reserved)
+                                                {selectedDateStatus.lockedCount > 0 ? "Slots Locked (Awaiting Confirmation)" : "Already Booked (All Slots Reserved)"}
                                             </h6>
                                         </div>
                                         <p className="text-secondary small mb-3">
-                                            All playing slots for {activeGround.ground_name} are already booked on this date ({selectedDate}). Online booking is unavailable for this date. Please choose another open date on the calendar.
+                                            {selectedDateStatus.lockedCount > 0
+                                                ? `Some requests for ${activeGround.ground_name} are awaiting academy/branch confirmation on ${selectedDate}. These slots are locked until a decision is made.`
+                                                : `All playing slots for ${activeGround.ground_name} are already booked on this date (${selectedDate}). Online booking is unavailable for this date. Please choose another open date on the calendar.`}
                                         </p>
 
                                         {/* List Booked Slots */}
                                         <div className="d-flex flex-column gap-2 mb-3">
-                                            {selectedDateStatus.bookedSlots.map((slot, sIdx) => (
+                                            {selectedDateStatus.reservedSlots.map((slot, sIdx) => {
+                                                const reservationStatus = getSlotReservationStatus(slot, selectedDate, selectedGroundId);
+                                                return (
                                                 <div
                                                     key={`b-slot-full-${sIdx}`}
                                                     className="bg-white rounded-3 p-2 border small d-flex justify-content-between align-items-center"
                                                 >
                                                     <div>
-                                                        <span className="fw-bold text-danger d-block">
+                                                        <span className={`fw-bold d-block ${reservationStatus === "Locked" ? "text-warning" : "text-danger"}`}>
                                                             {slot.slot_name || "Match Slot"}
                                                         </span>
                                                         <span className="text-muted" style={{ fontSize: "0.75rem" }}>
                                                             {slot.start_time?.slice(0, 5) || slot.start} - {slot.end_time?.slice(0, 5) || slot.end}
                                                         </span>
                                                     </div>
-                                                    <span className="badge bg-danger text-white">
-                                                        Already Booked
+                                                    <span className={`badge ${reservationStatus === "Locked" ? "bg-warning text-dark" : "bg-danger text-white"}`}>
+                                                        {reservationStatus === "Locked" ? "Locked" : "Booked"}
                                                     </span>
                                                 </div>
-                                            ))}
+                                                );
+                                            })}
                                         </div>
 
                                         <button
@@ -1807,7 +1832,8 @@ export default function GroundBookingSection() {
                                                     const isSelected =
                                                         formData.start_time === sStart &&
                                                         formData.end_time === sEnd;
-                                                    const isSlotBooked = checkSlotBooked(slot, formData.booking_date, formData.ground_id);
+                                                    const reservationStatus = getSlotReservationStatus(slot, formData.booking_date, formData.ground_id);
+                                                    const isSlotBooked = reservationStatus !== "Available";
 
                                                     return (
                                                         <div className="col-12 col-sm-6" key={`slot-${slot.id}`}>
@@ -1831,7 +1857,7 @@ export default function GroundBookingSection() {
                                                                     <span className="fw-bold text-truncate">{slot.slot_name}</span>
                                                                     {isSlotBooked ? (
                                                                         <span className="badge bg-danger text-white border" style={{ fontSize: "0.68rem" }}>
-                                                                            Already Booked
+                                                                            {reservationStatus === "Locked" ? "Locked" : "Booked"}
                                                                         </span>
                                                                     ) : slot.price && Number(slot.price) > 0 ? (
                                                                         <span className="badge bg-light text-danger border small">
@@ -1850,11 +1876,12 @@ export default function GroundBookingSection() {
                                         ) : (
                                             <div className="row g-2">
                                                 {PRESET_SLOTS.map((slot, pIdx) => {
-                                                    const isSlotBooked = checkSlotBooked(
+                                                    const reservationStatus = getSlotReservationStatus(
                                                         { start_time: slot.start, end_time: slot.end },
                                                         formData.booking_date,
                                                         formData.ground_id
                                                     );
+                                                    const isSlotBooked = reservationStatus !== "Available";
                                                     return (
                                                         <div className="col-6 col-sm-4" key={`pslot-${pIdx}`}>
                                                             <button
@@ -1874,7 +1901,7 @@ export default function GroundBookingSection() {
                                                                     <span>{slot.label}</span>
                                                                     {isSlotBooked && (
                                                                         <span className="badge bg-danger text-white" style={{ fontSize: "0.65rem" }}>
-                                                                            Already Booked
+                                                                             {reservationStatus === "Locked" ? "Locked" : "Booked"}
                                                                         </span>
                                                                     )}
                                                                 </div>

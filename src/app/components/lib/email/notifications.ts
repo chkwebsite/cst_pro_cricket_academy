@@ -1268,7 +1268,8 @@ export async function notifyGroundBookingRequest(params: {
 }): Promise<NotificationOutcome> {
   try {
     const [gRows] = await queryRows(
-      `SELECT g.ground_name, g.email AS ground_email, g.academy_id, a.academy_name, a.email AS academy_email
+      `SELECT g.ground_name, g.email AS ground_email, g.academy_id, g.branch_id,
+              a.academy_name, a.email AS academy_email
        FROM cst_ground g
        LEFT JOIN cst_academy a ON a.id = g.academy_id
        WHERE g.id = ? LIMIT 1`,
@@ -1317,25 +1318,42 @@ export async function notifyGroundBookingRequest(params: {
       primaryOutcome = logResult("ground_booking_request_customer", [customerRecipient], res);
     }
 
-    if (params.requestStatus === "Pending") {
-      const staffEmails = uniqueValidEmails([gRows[0]?.ground_email, gRows[0]?.academy_email]);
-      if (staffEmails.length > 0) {
-        await sendTemplatedEmail({
-          templateId: "contact_notification",
-          to: staffEmails[0],
-          cc: staffEmails.length > 1 ? staffEmails.slice(1) : undefined,
-          academyId,
-          data: {
-            senderName: params.customerName,
-            senderEmail: params.customerEmail || undefined,
-            senderPhone: params.mobile,
-            inquirySubject: `New Ground Booking Request (${params.requestNumber}) — ${groundName}`,
-            message: `Requested ${formatReadableDate(params.bookingDate)} (${params.startTime} - ${params.endTime}).`,
-            academyName,
-          },
-          meta: { source: "ground_booking_requests_admin", requestNumber: params.requestNumber },
-        });
-      }
+    // Notify both academy and branch administrators whenever the request is
+    // submitted or its status changes. Pending requests are locked on the
+    // public calendar; Approved requests become Booked after this update.
+    const [adminRows] = await queryRows(
+      `SELECT email
+       FROM cst_users
+       WHERE is_deleted = 0
+         AND status = 1
+         AND email IS NOT NULL
+         AND (
+           (academy_id = ? AND LOWER(user_type) LIKE '%academy%admin%')
+           OR (academy_id = ? AND branch_id = ? AND LOWER(user_type) LIKE '%branch%admin%')
+         )`,
+      [academyId, academyId, gRows[0]?.branch_id ?? null]
+    );
+    const staffEmails = uniqueValidEmails([
+      gRows[0]?.ground_email,
+      gRows[0]?.academy_email,
+      ...adminRows.map((row: { email?: string | null }) => row.email),
+    ]);
+    if (staffEmails.length > 0) {
+      await sendTemplatedEmail({
+        templateId: "contact_notification",
+        to: staffEmails[0],
+        cc: staffEmails.length > 1 ? staffEmails.slice(1) : undefined,
+        academyId,
+        data: {
+          senderName: params.customerName,
+          senderEmail: params.customerEmail || undefined,
+          senderPhone: params.mobile,
+          inquirySubject: `Ground Booking ${params.requestStatus} (${params.requestNumber}) — ${groundName}`,
+          message: `${params.requestStatus === "Pending" ? "Requested" : "Status changed to"} ${params.requestStatus}: ${formatReadableDate(params.bookingDate)} (${params.startTime} - ${params.endTime}).`,
+          academyName,
+        },
+        meta: { source: "ground_booking_requests_admin", requestNumber: params.requestNumber, requestStatus: params.requestStatus },
+      });
     }
 
     return primaryOutcome;
