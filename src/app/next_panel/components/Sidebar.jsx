@@ -589,7 +589,7 @@ export default function Sidebar({ children }) {
                                 return { ...m, parent_id: null, menu_url: url, menu_name: "12-Month Fee Matrix", menu_title: "12-Month Fee Matrix", menu_icon: "calendar", menu_order: 4 };
                             }
                             if (url === "/next_panel/fee-status") {
-                                return { ...m, parent_id: null, menu_url: url, menu_name: "Match & Tournament Fees", menu_title: "Match & Tournament Fees", menu_icon: "fee-status", menu_order: 5 };
+                                return { ...m, parent_id: null, menu_url: url, menu_name: "Fee Status", menu_title: "Fee Status", menu_icon: "fee-status", menu_order: 5 };
                             }
                             if (url === "/next_panel/player-attendance") {
                                 return { ...m, parent_id: null, menu_url: url, menu_name: "Player Attendance", menu_title: "Player Attendance", menu_icon: "calendar-check", menu_order: 6 };
@@ -612,7 +612,7 @@ export default function Sidebar({ children }) {
                         { id: 99982, menu_key: "batch-players", menu_name: "Batch Players", menu_url: "/next_panel/batch-players", menu_icon: "users", menu_order: 2 },
                         { id: 99983, menu_key: "player-program-fees", menu_name: "Monthly & Program Fees", menu_url: "/next_panel/player-program-fees", menu_icon: "receipt", menu_order: 3 },
                         { id: 99984, menu_key: "player-fees-matrix", menu_name: "12-Month Fee Matrix", menu_url: "/next_panel/player-fees-matrix", menu_icon: "calendar", menu_order: 4 },
-                        { id: 99985, menu_key: "fee-status", menu_name: "Match & Tournament Fees", menu_url: "/next_panel/fee-status", menu_icon: "fee-status", menu_order: 5 },
+                        { id: 99985, menu_key: "fee-status", menu_name: "Fee Status", menu_url: "/next_panel/fee-status", menu_icon: "fee-status", menu_order: 5 },
                         { id: 99986, menu_key: "player-attendance", menu_name: "Player Attendance", menu_url: "/next_panel/player-attendance", menu_icon: "calendar-check", menu_order: 6 },
                         { id: 99987, menu_key: "attendance", menu_name: "My Attendance", menu_url: "/next_panel/attendance", menu_icon: "calendar-check", menu_order: 7 },
                         { id: 99988, menu_key: "my-orders", menu_name: "My Orders", menu_url: "/next_panel/my-orders", menu_icon: "shopping-bag", menu_order: 8 },
@@ -1076,7 +1076,15 @@ export default function Sidebar({ children }) {
                     }
                 }
 
-                setMenus(filtered);
+                // Keep the sidebar label consistent for every role, including
+                // the Fee Status item shown under Account/finance menus.
+                setMenus(
+                    filtered.map((menu) =>
+                        normalizeMenuPath(menu.menu_url) === "/next_panel/fee-status"
+                            ? { ...menu, menu_name: "Fee Status", menu_title: "Fee Status" }
+                            : menu
+                    )
+                );
             } catch (loadError) {
                 if (!cancelled) setError(loadError.message);
             } finally {
