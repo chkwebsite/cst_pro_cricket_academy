@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -747,11 +748,23 @@ function GroundBookingRequestsList() {
             {/* ========================================================= */}
             {/* 5. Quick Review Modal / Dialog                            */}
             {/* ========================================================= */}
-            {activeModalRequest && (
+            {activeModalRequest && typeof document !== "undefined" && createPortal(
                 <div
                     className="modal fade show d-block"
                     tabIndex="-1"
-                    style={{ backgroundColor: "rgba(0,0,0,0.6)", backdropFilter: "blur(4px)", zIndex: 1055 }}
+                    style={{
+                        position: "fixed",
+                        inset: 0,
+                        width: "100vw",
+                        height: "100dvh",
+                        maxWidth: "none",
+                        margin: 0,
+                        padding: "12px",
+                        backgroundColor: "rgba(0,0,0,0.6)",
+                        backdropFilter: "blur(4px)",
+                        zIndex: 2000,
+                        overflowY: "auto",
+                    }}
                     onClick={handleCloseModal}
                 >
                     <div
@@ -963,7 +976,8 @@ function GroundBookingRequestsList() {
                             </div>
                         </div>
                     </div>
-                </div>
+                </div>,
+                document.body
             )}
         </div>
     );
