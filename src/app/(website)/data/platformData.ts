@@ -54,14 +54,17 @@ export const COMPANY_CONTACT = {
 export const SAAS_NAV_LINKS: NavItem[] = [
   { label: "Home", href: "/" },
   { label: "About Us", href: "/about" },
+  { label: "Pricing", href: "/price" },
+  { label: "Pro Store", href: "/shop" },
   { label: "Solutions", href: "/solutions" },
   { label: "Features", href: "/features" },
   { label: "Mobile App", href: "/mobile-app" },
-  { label: "Pricing", href: "/price" },
-  { label: "Pro Store", href: "/shop" },
+  { label: "Ground Booking", href: "/ground-booking" },
+  { label: "Matches", href: "/matches" },
   { label: "Reviews", href: "/reviews" },
   { label: "Blog", href: "/blog" },
   { label: "FAQs", href: "/faq" },
+  { label: "Gallery", href: "/gallery" },
   { label: "Contact Us", href: "/contact" },
 ];
 

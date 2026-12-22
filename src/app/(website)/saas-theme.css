@@ -316,7 +316,7 @@ body {
 }
 
 .saas-desktop-nav {
-  display: flex;
+  display: none;
   align-items: center;
   gap: 2px;
   list-style: none;
@@ -350,7 +350,7 @@ body {
 }
 
 .saas-hamburger {
-  display: none;
+  display: inline-flex;
   width: 42px;
   height: 42px;
   border-radius: 10px;

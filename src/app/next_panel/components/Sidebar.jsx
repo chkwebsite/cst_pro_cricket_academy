@@ -1076,6 +1076,35 @@ export default function Sidebar({ children }) {
                     }
                 }
 
+                // Product Master is a system-level menu and is available only
+                // to Super Admin, regardless of role permissions returned by DB.
+                if (!(role === ROLES.SUPER_ADMIN || userIsSuperAdmin)) {
+                    filtered = filtered.filter(
+                        (menu) => {
+                            const key = String(menu.menu_key || "").toLowerCase();
+                            const url = String(menu.menu_url || "").toLowerCase();
+                            return (
+                                menu.id !== 54 &&
+                                key !== "product_master" &&
+                                key !== "products" &&
+                                key !== "product-images" &&
+                                key !== "product-categories" &&
+                                key !== "product-stock" &&
+                                key !== "inventory" &&
+                                key !== "order-payments" &&
+                                key !== "orders" &&
+                                !url.endsWith("/products") &&
+                                !url.endsWith("/product-images") &&
+                                !url.endsWith("/product-categories") &&
+                                !url.endsWith("/product-stock") &&
+                                !url.endsWith("/inventory") &&
+                                !url.endsWith("/order-payments") &&
+                                !url.endsWith("/orders")
+                            );
+                        }
+                    );
+                }
+
                 // Keep the sidebar label consistent for every role, including
                 // the Fee Status item shown under Account/finance menus.
                 setMenus(
