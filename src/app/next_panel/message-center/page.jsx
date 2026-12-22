@@ -45,12 +45,16 @@ export default function MessageCenterPage() {
     const [branches, setBranches] = useState([]);
 
     // Compose form state
+    const [recipientType, setRecipientType] = useState("players");
     const [composeAcademyId, setComposeAcademyId] = useState("");
     const [composeBranchId, setComposeBranchId] = useState("");
     const [players, setPlayers] = useState([]);
+    const [adminRecipients, setAdminRecipients] = useState([]);
     const [playersLoading, setPlayersLoading] = useState(false);
+    const [adminRecipientsLoading, setAdminRecipientsLoading] = useState(false);
     const [playerSearch, setPlayerSearch] = useState("");
     const [selectedPlayerIds, setSelectedPlayerIds] = useState([]);
+    const [selectedAdminIds, setSelectedAdminIds] = useState([]);
     const [messageText, setMessageText] = useState("");
     const [sending, setSending] = useState(false);
 
@@ -62,6 +66,9 @@ export default function MessageCenterPage() {
     const [messages, setMessages] = useState([]);
     const [messagesLoading, setMessagesLoading] = useState(true);
     const [resendingId, setResendingId] = useState(null);
+    const [adminInbox, setAdminInbox] = useState([]);
+    const [adminInboxLoading, setAdminInboxLoading] = useState(false);
+    const [adminUnreadCount, setAdminUnreadCount] = useState(0);
 
     // Feedback banners
     const [error, setError] = useState("");
@@ -136,12 +143,103 @@ export default function MessageCenterPage() {
         }
     }, [user, isAllowed, effectiveComposeAcademyId, effectiveComposeBranchId]);
 
+    const loadAdminRecipients = useCallback(async () => {
+        if (!user || !isSuperAdmin) return;
+        setAdminRecipientsLoading(true);
+        try {
+            const res = await fetch("/api/message-center/admin-recipients", { cache: "no-store" });
+            const json = await res.json();
+            if (!res.ok || !json.success) {
+                throw new Error(json.message || "Unable to load academy and branch admins.");
+            }
+            const loaded = Array.isArray(json.data) ? json.data : [];
+            setAdminRecipients(loaded);
+            const validIds = new Set(loaded.map((recipient) => Number(recipient.id)));
+            setSelectedAdminIds((prev) => prev.filter((id) => validIds.has(Number(id))));
+        } catch (err) {
+            setError(err.message || "Failed to load academy and branch admins.");
+        } finally {
+            setAdminRecipientsLoading(false);
+        }
+    }, [user, isSuperAdmin]);
+
+    const loadAdminInbox = useCallback(async () => {
+        if (!user || !isAllowed) return;
+        setAdminInboxLoading(true);
+        try {
+            const res = await fetch("/api/player-notifications", { cache: "no-store" });
+            const json = await res.json();
+            if (!res.ok || !json.success) {
+                throw new Error(json.message || "Unable to load received messages.");
+            }
+            const received = Array.isArray(json.data) ? json.data : [];
+            setAdminInbox(received);
+            setAdminUnreadCount(Number(json.unreadCount || 0));
+        } catch (err) {
+            setError(err.message || "Failed to load received messages.");
+        } finally {
+            setAdminInboxLoading(false);
+        }
+    }, [user, isAllowed]);
+
+    const markAdminMessageRead = async (recipientId) => {
+        try {
+            const res = await fetch("/api/player-notifications", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ action: "mark_read", recipient_id: recipientId }),
+            });
+            const json = await res.json();
+            if (!res.ok || !json.success) {
+                throw new Error(json.message || "Unable to mark the message as read.");
+            }
+            setAdminInbox((prev) =>
+                prev.map((item) =>
+                    item.recipient_id === recipientId ? { ...item, is_read: true } : item
+                )
+            );
+            setAdminUnreadCount((prev) => Math.max(0, prev - 1));
+            window.dispatchEvent(new CustomEvent("player-notifications-updated"));
+        } catch (err) {
+            setError(err.message || "Failed to mark the message as read.");
+        }
+    };
+
+    const markAllAdminMessagesRead = async () => {
+        try {
+            const res = await fetch("/api/player-notifications", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ action: "mark_all_read" }),
+            });
+            const json = await res.json();
+            if (!res.ok || !json.success) {
+                throw new Error(json.message || "Unable to mark messages as read.");
+            }
+            setAdminInbox((prev) => prev.map((item) => ({ ...item, is_read: true })));
+            setAdminUnreadCount(0);
+            window.dispatchEvent(new CustomEvent("player-notifications-updated"));
+        } catch (err) {
+            setError(err.message || "Failed to mark messages as read.");
+        }
+    };
+
     useEffect(() => {
         const timer = setTimeout(() => {
             loadPlayers();
         }, 0);
         return () => clearTimeout(timer);
     }, [loadPlayers]);
+
+    useEffect(() => {
+        const timer = setTimeout(() => loadAdminRecipients(), 0);
+        return () => clearTimeout(timer);
+    }, [loadAdminRecipients]);
+
+    useEffect(() => {
+        const timer = setTimeout(() => loadAdminInbox(), 0);
+        return () => clearTimeout(timer);
+    }, [loadAdminInbox]);
 
     // Load sent messages for grid
     const loadMessages = useCallback(async () => {
@@ -205,26 +303,45 @@ export default function MessageCenterPage() {
         });
     }, [players, playerSearch]);
 
-    const selectedSet = useMemo(() => new Set(selectedPlayerIds), [selectedPlayerIds]);
+    const visibleAdmins = useMemo(() => {
+        const q = playerSearch.trim().toLowerCase();
+        if (!q) return adminRecipients;
+        return adminRecipients.filter((recipient) => {
+            const fullName = `${recipient.first_name || ""} ${recipient.last_name || ""}`.trim().toLowerCase();
+            return (
+                fullName.includes(q) ||
+                String(recipient.email || "").toLowerCase().includes(q) ||
+                String(recipient.admin_role || "").toLowerCase().includes(q) ||
+                String(recipient.academy_name || "").toLowerCase().includes(q) ||
+                String(recipient.branch_name || "").toLowerCase().includes(q)
+            );
+        });
+    }, [adminRecipients, playerSearch]);
+
+    const visibleRecipients = recipientType === "admins" ? visibleAdmins : visiblePlayers;
+    const activeSelectedIds = recipientType === "admins" ? selectedAdminIds : selectedPlayerIds;
+    const selectedSet = useMemo(() => new Set(activeSelectedIds), [activeSelectedIds]);
 
     const allVisibleSelected =
-        visiblePlayers.length > 0 &&
-        visiblePlayers.every((p) => selectedSet.has(Number(p.id)));
+        visibleRecipients.length > 0 &&
+        visibleRecipients.every((recipient) => selectedSet.has(Number(recipient.id)));
 
-    const togglePlayer = (playerId) => {
-        const pid = Number(playerId);
-        setSelectedPlayerIds((prev) =>
-            prev.includes(pid) ? prev.filter((id) => id !== pid) : [...prev, pid]
+    const toggleRecipient = (recipientId) => {
+        const id = Number(recipientId);
+        const setSelected = recipientType === "admins" ? setSelectedAdminIds : setSelectedPlayerIds;
+        setSelected((prev) =>
+            prev.includes(id) ? prev.filter((selectedId) => selectedId !== id) : [...prev, id]
         );
     };
 
     const toggleSelectAllVisible = () => {
-        const visibleIds = visiblePlayers.map((p) => Number(p.id));
+        const visibleIds = visibleRecipients.map((recipient) => Number(recipient.id));
+        const setSelected = recipientType === "admins" ? setSelectedAdminIds : setSelectedPlayerIds;
         if (allVisibleSelected) {
             const visSet = new Set(visibleIds);
-            setSelectedPlayerIds((prev) => prev.filter((id) => !visSet.has(id)));
+            setSelected((prev) => prev.filter((id) => !visSet.has(id)));
         } else {
-            setSelectedPlayerIds((prev) => Array.from(new Set([...prev, ...visibleIds])));
+            setSelected((prev) => Array.from(new Set([...prev, ...visibleIds])));
         }
     };
 
@@ -234,8 +351,10 @@ export default function MessageCenterPage() {
         setSuccessMsg("");
 
         const trimmed = messageText.trim();
-        if (selectedPlayerIds.length === 0) {
-            setError("Please select at least one registered player to send the message.");
+        if (activeSelectedIds.length === 0) {
+            setError(recipientType === "admins"
+                ? "Please select at least one academy or branch admin."
+                : "Please select at least one registered player to send the message.");
             return;
         }
         if (!trimmed) {
@@ -247,9 +366,13 @@ export default function MessageCenterPage() {
         try {
             const payload = {
                 message: trimmed,
-                player_ids: selectedPlayerIds,
-                academy_id: (isSuperAdmin ? composeAcademyId : assignedAcademyId) || null,
-                branch_id: (isBranchAdmin ? assignedBranchId : composeBranchId) || null,
+                ...(recipientType === "admins"
+                    ? { recipient_type: "admin", recipient_user_ids: selectedAdminIds }
+                    : {
+                        player_ids: selectedPlayerIds,
+                        academy_id: (isSuperAdmin ? composeAcademyId : assignedAcademyId) || null,
+                        branch_id: (isBranchAdmin ? assignedBranchId : composeBranchId) || null,
+                    }),
             };
 
             const res = await fetch("/api/message-center", {
@@ -263,7 +386,11 @@ export default function MessageCenterPage() {
             }
 
             setMessageText("");
-            setSelectedPlayerIds([]);
+            if (recipientType === "admins") {
+                setSelectedAdminIds([]);
+            } else {
+                setSelectedPlayerIds([]);
+            }
             setSuccessMsg(json.message || "Message sent successfully.");
             await loadMessages();
         } catch (err) {
@@ -341,7 +468,7 @@ export default function MessageCenterPage() {
                             <span>Message Center</span>
                         </h3>
                         <p className="text-muted mb-0 small">
-                            Send direct announcements and notifications to selected registered players.
+                            Send announcements to registered players or, as Super Admin, academy and branch admins.
                         </p>
                     </div>
                     <div className="d-flex align-items-center gap-2">
@@ -353,6 +480,8 @@ export default function MessageCenterPage() {
                             className="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1"
                             onClick={() => {
                                 loadPlayers();
+                                loadAdminRecipients();
+                                loadAdminInbox();
                                 loadMessages();
                             }}
                             disabled={messagesLoading}
@@ -377,31 +506,115 @@ export default function MessageCenterPage() {
                 </div>
             )}
 
-            {/* Compose & Select Players Card */}
+            <div className="bg-white rounded-4 shadow-sm p-4 mb-4">
+                <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                    <div>
+                        <h5 className="mb-1 fw-bold">Received Admin Messages</h5>
+                        <span className="small text-muted">
+                            {adminUnreadCount} unread of {adminInbox.length}
+                        </span>
+                    </div>
+                    <div className="d-flex gap-2">
+                        {adminUnreadCount > 0 && (
+                            <button
+                                type="button"
+                                className="btn btn-sm btn-outline-primary"
+                                onClick={markAllAdminMessagesRead}
+                            >
+                                Mark all read
+                            </button>
+                        )}
+                        <button
+                            type="button"
+                            className="btn btn-sm btn-outline-secondary"
+                            onClick={loadAdminInbox}
+                            disabled={adminInboxLoading}
+                        >
+                            <RefreshCw size={14} className={adminInboxLoading ? "spin" : ""} />
+                            <span className="ms-1">Refresh</span>
+                        </button>
+                    </div>
+                </div>
+                {adminInboxLoading && adminInbox.length === 0 ? (
+                    <div className="text-center text-muted py-3">Loading received messages...</div>
+                ) : adminInbox.length === 0 ? (
+                    <div className="text-center text-muted py-3">No messages have been sent to you.</div>
+                ) : (
+                    <div className="d-flex flex-column gap-2">
+                        {adminInbox.map((item) => (
+                            <div
+                                key={item.recipient_id}
+                                className={`border rounded-3 p-3 ${item.is_read ? "bg-light" : "border-primary-subtle"}`}
+                            >
+                                <div className="d-flex flex-wrap justify-content-between gap-2 mb-2">
+                                    <div className="small text-muted">
+                                        From <strong>{item.user_name || "Super Admin"}</strong>
+                                        <span className="mx-2">·</span>
+                                        {formatDisplayDate(item.date)}
+                                    </div>
+                                    {!item.is_read && (
+                                        <button
+                                            type="button"
+                                            className="btn btn-sm btn-link p-0 text-decoration-none"
+                                            onClick={() => markAdminMessageRead(item.recipient_id)}
+                                        >
+                                            Mark read
+                                        </button>
+                                    )}
+                                </div>
+                                <div style={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
+                                    {item.message}
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                )}
+            </div>
+
+            {/* Compose & Select Recipients Card */}
             <div className="bg-white rounded-4 shadow-sm p-4 mb-4">
                 <form onSubmit={handleSendMessage}>
                     <div className="row g-4">
-                        {/* Left: Registered Players Selector */}
+                        {/* Left: Recipient Selector */}
                         <div className="col-lg-7">
                             <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
                                 <h5 className="mb-0 fw-bold d-flex align-items-center gap-2" style={{ color: "#071E26" }}>
                                     <Users size={18} style={{ color: "#00A88F" }} />
-                                    <span>Select Registered Players</span>
+                                    <span>Select {recipientType === "admins" ? "Academy & Branch Admins" : "Registered Players"}</span>
                                 </h5>
                                 <span
                                     className="badge rounded-pill px-3 py-1"
                                     style={{
-                                        backgroundColor: selectedPlayerIds.length > 0 ? "#071E26" : "#e2e8f0",
-                                        color: selectedPlayerIds.length > 0 ? "#ffffff" : "#475569",
+                                        backgroundColor: activeSelectedIds.length > 0 ? "#071E26" : "#e2e8f0",
+                                        color: activeSelectedIds.length > 0 ? "#ffffff" : "#475569",
                                     }}
                                 >
-                                    {selectedPlayerIds.length} Selected
+                                    {activeSelectedIds.length} Selected
                                 </span>
                             </div>
 
-                            {/* Player scope & search */}
+                            {isSuperAdmin && (
+                                <div className="btn-group btn-group-sm mb-3" role="group" aria-label="Select message recipients">
+                                    <button
+                                        type="button"
+                                        className={`btn ${recipientType === "players" ? "btn-primary" : "btn-outline-primary"}`}
+                                        onClick={() => setRecipientType("players")}
+                                    >
+                                        Players
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className={`btn ${recipientType === "admins" ? "btn-primary" : "btn-outline-primary"}`}
+                                        onClick={() => setRecipientType("admins")}
+                                    >
+                                        Academy & Branch Admins
+                                    </button>
+                                </div>
+                            )}
+
+                            {/* Recipient scope & search */}
                             <div className="row g-2 mb-3">
-                                {isSuperAdmin && (
+                                {recipientType === "players" && isSuperAdmin && (
                                     <div className="col-md-4">
                                         <select
                                             className="form-select form-select-sm"
@@ -421,7 +634,7 @@ export default function MessageCenterPage() {
                                         </select>
                                     </div>
                                 )}
-                                {!isBranchAdmin && (
+                                {recipientType === "players" && !isBranchAdmin && (
                                     <div className={isSuperAdmin ? "col-md-4" : "col-md-5"}>
                                         <select
                                             className="form-select form-select-sm"
@@ -438,7 +651,7 @@ export default function MessageCenterPage() {
                                         </select>
                                     </div>
                                 )}
-                                <div className={isBranchAdmin ? "col-12" : isSuperAdmin ? "col-md-4" : "col-md-7"}>
+                                <div className={recipientType === "admins" || isBranchAdmin ? "col-12" : isSuperAdmin ? "col-md-4" : "col-md-7"}>
                                     <div className="input-group input-group-sm">
                                         <span className="input-group-text bg-light">
                                             <Search size={14} />
@@ -446,7 +659,9 @@ export default function MessageCenterPage() {
                                         <input
                                             type="text"
                                             className="form-control"
-                                            placeholder="Search player name, adm no, phone..."
+                                            placeholder={recipientType === "admins"
+                                                ? "Search admin, academy, branch, email..."
+                                                : "Search player name, adm no, phone..."}
                                             value={playerSearch}
                                             onChange={(e) => setPlayerSearch(e.target.value)}
                                         />
@@ -459,16 +674,19 @@ export default function MessageCenterPage() {
                                     type="button"
                                     className="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1"
                                     onClick={toggleSelectAllVisible}
-                                    disabled={visiblePlayers.length === 0}
+                                    disabled={visibleRecipients.length === 0}
                                 >
                                     {allVisibleSelected ? <CheckSquare size={14} /> : <Square size={14} />}
-                                    <span>{allVisibleSelected ? "Unselect Visible" : `Select All (${visiblePlayers.length})`}</span>
+                                    <span>{allVisibleSelected ? "Unselect Visible" : `Select All (${visibleRecipients.length})`}</span>
                                 </button>
-                                {selectedPlayerIds.length > 0 && (
+                                {activeSelectedIds.length > 0 && (
                                     <button
                                         type="button"
                                         className="btn btn-sm btn-link text-danger text-decoration-none p-0"
-                                        onClick={() => setSelectedPlayerIds([])}
+                                        onClick={() => {
+                                            if (recipientType === "admins") setSelectedAdminIds([]);
+                                            else setSelectedPlayerIds([]);
+                                        }}
                                     >
                                         Clear Selection
                                     </button>
@@ -479,11 +697,15 @@ export default function MessageCenterPage() {
                                 className="border rounded-3 overflow-auto"
                                 style={{ maxHeight: "260px", backgroundColor: "#fafbfc" }}
                             >
-                                {playersLoading ? (
-                                    <div className="p-4 text-center text-muted small">Loading registered players...</div>
-                                ) : visiblePlayers.length === 0 ? (
+                                {(recipientType === "admins" ? adminRecipientsLoading : playersLoading) ? (
                                     <div className="p-4 text-center text-muted small">
-                                        No registered players found for this filter.
+                                        {recipientType === "admins" ? "Loading academy and branch admins..." : "Loading registered players..."}
+                                    </div>
+                                ) : visibleRecipients.length === 0 ? (
+                                    <div className="p-4 text-center text-muted small">
+                                        {recipientType === "admins"
+                                            ? "No academy or branch admins found."
+                                            : "No registered players found for this filter."}
                                     </div>
                                 ) : (
                                     <table className="table table-sm table-hover align-middle mb-0">
@@ -498,23 +720,34 @@ export default function MessageCenterPage() {
                                                         aria-label="Select all visible players"
                                                     />
                                                 </th>
-                                                <th>Player</th>
-                                                <th>Admission No</th>
-                                                <th>Branch</th>
-                                                <th>Phone</th>
+                                                {recipientType === "admins" ? (
+                                                    <>
+                                                        <th>Admin</th>
+                                                        <th>Role</th>
+                                                        <th>Academy</th>
+                                                        <th>Branch</th>
+                                                    </>
+                                                ) : (
+                                                    <>
+                                                        <th>Player</th>
+                                                        <th>Admission No</th>
+                                                        <th>Branch</th>
+                                                        <th>Phone</th>
+                                                    </>
+                                                )}
                                             </tr>
                                         </thead>
                                         <tbody>
-                                            {visiblePlayers.map((p) => {
-                                                const pid = Number(p.id);
-                                                const checked = selectedSet.has(pid);
+                                            {recipientType === "admins" ? visibleAdmins.map((recipient) => {
+                                                const id = Number(recipient.id);
+                                                const checked = selectedSet.has(id);
                                                 const fullName =
-                                                    `${p.first_name || ""} ${p.last_name || ""}`.trim() ||
-                                                    `Player #${p.id}`;
+                                                    `${recipient.first_name || ""} ${recipient.last_name || ""}`.trim() ||
+                                                    `Admin #${recipient.id}`;
                                                 return (
                                                     <tr
-                                                        key={p.id}
-                                                        onClick={() => togglePlayer(pid)}
+                                                        key={recipient.id}
+                                                        onClick={() => toggleRecipient(id)}
                                                         style={{
                                                             cursor: "pointer",
                                                             backgroundColor: checked ? "rgba(0, 168, 143, 0.08)" : undefined,
@@ -525,7 +758,40 @@ export default function MessageCenterPage() {
                                                                 type="checkbox"
                                                                 className="form-check-input"
                                                                 checked={checked}
-                                                                onChange={() => togglePlayer(pid)}
+                                                                onChange={() => toggleRecipient(id)}
+                                                                aria-label={`Select ${fullName}`}
+                                                            />
+                                                        </td>
+                                                        <td className="fw-semibold">
+                                                            {fullName}
+                                                            <span className="d-block small text-muted">{recipient.email || recipient.phone || "—"}</span>
+                                                        </td>
+                                                        <td className="small">{recipient.admin_role}</td>
+                                                        <td className="small">{recipient.academy_name || "—"}</td>
+                                                        <td className="small">{recipient.branch_name || "—"}</td>
+                                                    </tr>
+                                                );
+                                            }) : visiblePlayers.map((p) => {
+                                                const pid = Number(p.id);
+                                                const checked = selectedSet.has(pid);
+                                                const fullName =
+                                                    `${p.first_name || ""} ${p.last_name || ""}`.trim() ||
+                                                    `Player #${p.id}`;
+                                                return (
+                                                    <tr
+                                                        key={p.id}
+                                                        onClick={() => toggleRecipient(pid)}
+                                                        style={{
+                                                            cursor: "pointer",
+                                                            backgroundColor: checked ? "rgba(0, 168, 143, 0.08)" : undefined,
+                                                        }}
+                                                    >
+                                                        <td className="text-center" onClick={(e) => e.stopPropagation()}>
+                                                            <input
+                                                                type="checkbox"
+                                                                className="form-check-input"
+                                                                checked={checked}
+                                                                onChange={() => toggleRecipient(pid)}
                                                                 aria-label={`Select ${fullName}`}
                                                             />
                                                         </td>
@@ -558,7 +824,11 @@ export default function MessageCenterPage() {
                                     onChange={(e) => setMessageText(e.target.value)}
                                 />
                                 <div className="d-flex justify-content-between align-items-center small text-muted mb-3">
-                                    <span>Selected players will see this in their header notification bell.</span>
+                                    <span>
+                                        {recipientType === "admins"
+                                            ? "Selected admins will receive this in their message inbox and notification bell."
+                                            : "Selected players will see this in their header notification bell."}
+                                    </span>
                                     <span>{messageText.length}/2000</span>
                                 </div>
                             </div>
@@ -566,14 +836,16 @@ export default function MessageCenterPage() {
                             <button
                                 type="submit"
                                 className="btn btn-primary w-100 py-2 fw-semibold d-inline-flex align-items-center justify-content-center gap-2"
-                                disabled={sending || selectedPlayerIds.length === 0 || !messageText.trim()}
+                                disabled={sending || activeSelectedIds.length === 0 || !messageText.trim()}
                                 style={{ backgroundColor: "#071E26", borderColor: "#071E26" }}
                             >
                                 <Send size={16} />
                                 <span>
                                     {sending
                                         ? "Sending Message..."
-                                        : `Send Message (${selectedPlayerIds.length} Player${selectedPlayerIds.length === 1 ? "" : "s"})`}
+                                        : `Send Message (${activeSelectedIds.length} ${recipientType === "admins"
+                                            ? `Admin${activeSelectedIds.length === 1 ? "" : "s"}`
+                                            : `Player${activeSelectedIds.length === 1 ? "" : "s"}`})`}
                                 </span>
                             </button>
                         </div>
@@ -740,8 +1012,11 @@ export default function MessageCenterPage() {
                             ) : (
                                 pagedMessages.map((row) => {
                                     const recipientNames = (row.recipients || [])
-                                        .map((r) => r.player_name || r.admission_no)
+                                        .map((r) => r.recipient_type === "admin"
+                                            ? `${r.player_name}${r.admin_role ? ` (${r.admin_role})` : ""}`
+                                            : r.player_name || r.admission_no)
                                         .filter(Boolean);
+                                    const adminAudience = row.recipients?.some((recipient) => recipient.recipient_type === "admin");
                                     const previewNames =
                                         recipientNames.length <= 2
                                             ? recipientNames.join(", ")
@@ -767,7 +1042,8 @@ export default function MessageCenterPage() {
                                             <td>
                                                 <div className="d-flex flex-column gap-1">
                                                     <span className="badge bg-light text-dark border align-self-start">
-                                                        {row.recipient_count || 0} Player{Number(row.recipient_count) === 1 ? "" : "s"} ({row.read_count || 0} read)
+                                                        {row.recipient_count || 0} {adminAudience ? "Admin" : "Player"}
+                                                        {Number(row.recipient_count) === 1 ? "" : "s"} ({row.read_count || 0} read)
                                                     </span>
                                                     {previewNames && (
                                                         <span className="small text-muted" title={recipientNames.join(", ")}>

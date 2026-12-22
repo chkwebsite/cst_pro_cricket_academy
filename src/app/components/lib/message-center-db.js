@@ -45,6 +45,21 @@ export async function ensureMessageCenterTables(connectionOrPool = pool) {
                         REFERENCES cst_message_center(id) ON DELETE CASCADE
                 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
             `);
+
+            await connectionOrPool.query(`
+                CREATE TABLE IF NOT EXISTS cst_message_center_admin_recipients (
+                    id INT AUTO_INCREMENT PRIMARY KEY,
+                    message_id INT NOT NULL,
+                    user_id INT NOT NULL,
+                    is_read TINYINT(1) NOT NULL DEFAULT 0,
+                    read_at DATETIME NULL,
+                    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    UNIQUE KEY uq_mcar_message_user (message_id, user_id),
+                    INDEX idx_mcar_user_read (user_id, is_read),
+                    CONSTRAINT fk_mcar_message FOREIGN KEY (message_id)
+                        REFERENCES cst_message_center(id) ON DELETE CASCADE
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+            `);
         })().catch((err) => {
             tablesReadyPromise = null;
             throw err;

@@ -384,14 +384,9 @@ export async function POST(request) {
             }
         }
 
-        // Check whether any selected player/enrollment already has an active batch assignment in ANY batch
-        const admissionPlayerIds = [
-            ...new Set(
-                enrollments
-                    .map((row) => Number(row.admission_players_id))
-                    .filter((num) => Number.isInteger(num) && num > 0)
-            ),
-        ];
+        // An enrollment can belong to only one active batch. A player may still
+        // have multiple active assignments when each assignment belongs to a
+        // different program enrollment, so do not deduplicate by admission player.
         let existingSql = `
             SELECT
                 bp.id,
@@ -408,13 +403,9 @@ export async function POST(request) {
              INNER JOIN cst_admission_players ap ON ap.id = up.admission_players_id
              WHERE bp.status = 'Active'
                AND (bp.end_date IS NULL OR bp.end_date >= ?)
-               AND (bp.user_program_id IN (${placeholders})`;
+               AND bp.user_program_id IN (${placeholders})`;
         const existingParams = [start_date, ...targetIds];
-        if (admissionPlayerIds.length > 0) {
-            existingSql += ` OR up.admission_players_id IN (${admissionPlayerIds.map(() => "?").join(",")})`;
-            existingParams.push(...admissionPlayerIds);
-        }
-        existingSql += `) LIMIT 1 FOR UPDATE`;
+        existingSql += ` LIMIT 1 FOR UPDATE`;
 
         const [existingAssignments] = await connection.query(existingSql, existingParams);
 

@@ -96,7 +96,17 @@ export async function POST(request, context) {
             [messageId]
         );
 
-        if (recipients.length === 0) {
+        const [adminRecipients] = await connection.query(
+            `SELECT ar.user_id
+             FROM cst_message_center_admin_recipients ar
+             INNER JOIN cst_users u ON u.id = ar.user_id
+             WHERE ar.message_id = ?
+               AND u.status = 1
+               AND u.is_deleted = 0`,
+            [messageId]
+        );
+
+        if (recipients.length === 0 && adminRecipients.length === 0) {
             return NextResponse.json(
                 { success: false, message: "No active recipients found to resend this message." },
                 { status: 400 }
@@ -140,18 +150,28 @@ export async function POST(request, context) {
                 );
             }
 
+            for (const recipient of adminRecipients) {
+                await connection.query(
+                    `INSERT INTO cst_message_center_admin_recipients (
+                        message_id, user_id, is_read
+                    ) VALUES (?, ?, 0)`,
+                    [newMessageId, recipient.user_id]
+                );
+            }
+
             await connection.commit();
+            const recipientCount = recipients.length + adminRecipients.length;
 
             return NextResponse.json(
                 {
                     success: true,
-                    message: `Message resent to ${recipients.length} player(s).`,
+                    message: `Message resent to ${recipientCount} recipient(s).`,
                     data: {
                         id: newMessageId,
                         resend_of_id: orig.id,
                         date: sentAt,
                         user_name: senderName,
-                        recipient_count: recipients.length,
+                        recipient_count: recipientCount,
                     },
                 },
                 { status: 201 }

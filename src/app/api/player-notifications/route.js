@@ -29,7 +29,11 @@ export async function GET(request) {
         const { user: authUser, errorResponse } = await getAuthenticatedUser(request);
         if (errorResponse) return errorResponse;
 
-        if (!authUser.isPlayer) {
+        const isMessageCenterAdmin = Boolean(
+            authUser.isSuperAdmin || authUser.isAcademyAdmin || authUser.isBranchAdmin
+        );
+
+        if (!authUser.isPlayer && !isMessageCenterAdmin) {
             return NextResponse.json({
                 success: true,
                 unreadCount: 0,
@@ -40,6 +44,44 @@ export async function GET(request) {
 
         connection = await pool.getConnection();
         await ensureMessageCenterTables(connection);
+
+        if (isMessageCenterAdmin && !authUser.isPlayer) {
+            const [rows] = await connection.query(
+                `SELECT
+                    ar.id AS recipient_id,
+                    ar.message_id,
+                    ar.is_read,
+                    ar.read_at,
+                    mc.message,
+                    mc.\`date\`,
+                    mc.academy_id,
+                    a.academy_name,
+                    mc.branch_id,
+                    b.branch_name,
+                    mc.user_name,
+                    mc.resend_of_id
+                 FROM cst_message_center_admin_recipients ar
+                 INNER JOIN cst_message_center mc ON mc.id = ar.message_id
+                 LEFT JOIN cst_academy a ON a.id = mc.academy_id
+                 LEFT JOIN cst_branch b ON b.id = mc.branch_id
+                 WHERE ar.user_id = ?
+                 ORDER BY mc.\`date\` DESC, mc.id DESC
+                 LIMIT 100`,
+                [authUser.id]
+            );
+
+            const data = rows.map((row) => ({
+                ...row,
+                is_read: Number(row.is_read) === 1,
+            }));
+
+            return NextResponse.json({
+                success: true,
+                unreadCount: data.filter((item) => !item.is_read).length,
+                totalCount: data.length,
+                data,
+            });
+        }
 
         const match = buildPlayerMatchClause(authUser);
 
@@ -97,7 +139,10 @@ export async function POST(request) {
         const { user: authUser, errorResponse } = await getAuthenticatedUser(request);
         if (errorResponse) return errorResponse;
 
-        if (!authUser.isPlayer) {
+        const isMessageCenterAdmin = Boolean(
+            authUser.isSuperAdmin || authUser.isAcademyAdmin || authUser.isBranchAdmin
+        );
+        if (!authUser.isPlayer && !isMessageCenterAdmin) {
             return NextResponse.json(
                 { success: false, message: "Forbidden" },
                 { status: 403 }
@@ -110,6 +155,31 @@ export async function POST(request) {
 
         connection = await pool.getConnection();
         await ensureMessageCenterTables(connection);
+
+        if (isMessageCenterAdmin && !authUser.isPlayer) {
+            if (action === "mark_all_read") {
+                await connection.query(
+                    `UPDATE cst_message_center_admin_recipients
+                     SET is_read = 1, read_at = COALESCE(read_at, NOW())
+                     WHERE user_id = ? AND is_read = 0`,
+                    [authUser.id]
+                );
+            } else if (recipientId && Number.isInteger(recipientId) && recipientId > 0) {
+                await connection.query(
+                    `UPDATE cst_message_center_admin_recipients
+                     SET is_read = 1, read_at = COALESCE(read_at, NOW())
+                     WHERE id = ? AND user_id = ?`,
+                    [recipientId, authUser.id]
+                );
+            } else {
+                return NextResponse.json(
+                    { success: false, message: "Invalid notification action." },
+                    { status: 400 }
+                );
+            }
+
+            return NextResponse.json({ success: true });
+        }
 
         const match = buildPlayerMatchClause(authUser);
 

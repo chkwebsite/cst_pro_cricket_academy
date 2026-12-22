@@ -165,10 +165,11 @@ export default function BatchPlayerForm({ id = null, initialBatchId = "" }) {
 
     const todayIso = useMemo(() => new Date().toISOString().slice(0, 10), []);
 
-    // Map each enrollment/player ID to any active batch assignment across ALL batches
+    // Map each program enrollment to its active batch assignment. The same
+    // player may be enrolled in multiple programs and should be assignable to
+    // one batch per enrollment.
     const activeBatchLookup = useMemo(() => {
         const byEnrollment = new Map();
-        const byAdmissionPlayer = new Map();
         for (const bp of activeBatchAssignments) {
             if (bp.status !== "Active") continue;
             const end = bp.end_date ? String(bp.end_date).slice(0, 10) : "";
@@ -176,11 +177,8 @@ export default function BatchPlayerForm({ id = null, initialBatchId = "" }) {
             if (bp.user_program_id) {
                 byEnrollment.set(Number(bp.user_program_id), bp);
             }
-            if (bp.admission_players_id) {
-                byAdmissionPlayer.set(Number(bp.admission_players_id), bp);
-            }
         }
-        return { byEnrollment, byAdmissionPlayer };
+        return { byEnrollment };
     }, [activeBatchAssignments, todayIso]);
 
     const getExistingBatchAssignment = useCallback(
@@ -188,9 +186,6 @@ export default function BatchPlayerForm({ id = null, initialBatchId = "" }) {
             if (!up) return null;
             return (
                 activeBatchLookup.byEnrollment.get(Number(up.id)) ||
-                (up.admission_players_id
-                    ? activeBatchLookup.byAdmissionPlayer.get(Number(up.admission_players_id))
-                    : null) ||
                 null
             );
         },

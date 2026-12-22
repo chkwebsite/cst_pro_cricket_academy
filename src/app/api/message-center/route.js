@@ -97,8 +97,18 @@ export async function GET(request) {
                     WHERE r2.message_id = mc.id
                       AND (r2.player_name LIKE ? OR r2.admission_no LIKE ?)
                 )
+                OR EXISTS (
+                    SELECT 1
+                    FROM cst_message_center_admin_recipients ar2
+                    INNER JOIN cst_users u2 ON u2.id = ar2.user_id
+                    WHERE ar2.message_id = mc.id
+                      AND (
+                          CONCAT(COALESCE(u2.first_name, ''), ' ', COALESCE(u2.last_name, '')) LIKE ?
+                          OR u2.user_type LIKE ?
+                      )
+                )
             )`);
-            params.push(like, like, like, like);
+            params.push(like, like, like, like, like, like);
         }
 
         const [rows] = await connection.query(
@@ -156,6 +166,39 @@ export async function GET(request) {
                 });
                 recipientsByMessage.set(rec.message_id, list);
             }
+
+            const [adminRecRows] = await connection.query(
+                `SELECT
+                    ar.id,
+                    ar.message_id,
+                    ar.user_id,
+                    ar.is_read,
+                    ar.read_at,
+                    u.first_name,
+                    u.last_name,
+                    u.user_type
+                 FROM cst_message_center_admin_recipients ar
+                 INNER JOIN cst_users u ON u.id = ar.user_id
+                 WHERE ar.message_id IN (?)
+                 ORDER BY ar.id ASC`,
+                [messageIds]
+            );
+
+            for (const rec of adminRecRows) {
+                const list = recipientsByMessage.get(rec.message_id) || [];
+                const name = [rec.first_name, rec.last_name].filter(Boolean).join(" ").trim();
+                list.push({
+                    id: rec.id,
+                    recipient_user_id: rec.user_id,
+                    recipient_type: "admin",
+                    player_name: name || rec.user_type || `User #${rec.user_id}`,
+                    admin_role: rec.user_type || "Admin",
+                    admission_no: null,
+                    is_read: Number(rec.is_read) === 1,
+                    read_at: rec.read_at,
+                });
+                recipientsByMessage.set(rec.message_id, list);
+            }
         }
 
         const data = rows.map((row) => {
@@ -200,10 +243,19 @@ export async function POST(request) {
 
         const body = await request.json();
         const messageText = String(body?.message || "").trim();
+        const recipientType = body?.recipient_type === "admin" ? "admin" : "player";
         const rawPlayerIds = Array.isArray(body?.player_ids) ? body.player_ids : [];
         const playerIds = Array.from(
             new Set(
                 rawPlayerIds
+                    .map((id) => Number(id))
+                    .filter((id) => Number.isInteger(id) && id > 0)
+            )
+        );
+        const rawAdminUserIds = Array.isArray(body?.recipient_user_ids) ? body.recipient_user_ids : [];
+        const adminUserIds = Array.from(
+            new Set(
+                rawAdminUserIds
                     .map((id) => Number(id))
                     .filter((id) => Number.isInteger(id) && id > 0)
             )
@@ -223,10 +275,24 @@ export async function POST(request) {
             );
         }
 
-        if (playerIds.length === 0) {
+        if (recipientType === "player" && playerIds.length === 0) {
             return NextResponse.json(
                 { success: false, message: "Please select at least one registered player." },
                 { status: 400 }
+            );
+        }
+
+        if (recipientType === "admin" && adminUserIds.length === 0) {
+            return NextResponse.json(
+                { success: false, message: "Please select at least one academy or branch admin." },
+                { status: 400 }
+            );
+        }
+
+        if (recipientType === "admin" && !authUser.isSuperAdmin) {
+            return NextResponse.json(
+                { success: false, message: "Forbidden: Only Super Admin can message academy and branch admins." },
+                { status: 403 }
             );
         }
 
@@ -235,6 +301,84 @@ export async function POST(request) {
 
         connection = await pool.getConnection();
         await ensureMessageCenterTables(connection);
+
+        if (recipientType === "admin") {
+            const [adminRows] = await connection.query(
+                `SELECT DISTINCT u.id
+                 FROM cst_users u
+                 WHERE u.id IN (?)
+                   AND u.status = 1
+                   AND u.is_deleted = 0
+                   AND (
+                       u.user_type IN ('2', '3')
+                       OR LOWER(REPLACE(REPLACE(REPLACE(u.user_type, '_', ''), ' ', ''), '-', '')) LIKE '%academyadmin%'
+                       OR LOWER(REPLACE(REPLACE(REPLACE(u.user_type, '_', ''), ' ', ''), '-', '')) LIKE '%branchadmin%'
+                       OR EXISTS (
+                           SELECT 1
+                           FROM cst_user_roles ur
+                           INNER JOIN cst_roles r ON r.id = ur.role_id
+                           WHERE ur.user_id = u.id
+                             AND (
+                                 r.id IN (2, 3)
+                                 OR LOWER(REPLACE(REPLACE(REPLACE(r.role_name, '_', ''), ' ', ''), '-', '')) LIKE '%academyadmin%'
+                                 OR LOWER(REPLACE(REPLACE(REPLACE(r.role_name, '_', ''), ' ', ''), '-', '')) LIKE '%branchadmin%'
+                             )
+                       )
+                   )`,
+                [adminUserIds]
+            );
+
+            if (adminRows.length !== adminUserIds.length) {
+                return NextResponse.json(
+                    { success: false, message: "One or more selected admin recipients are inactive or invalid." },
+                    { status: 400 }
+                );
+            }
+
+            const senderName = resolveSenderName(authUser);
+            const sentAt = getLocalIsoDateNow();
+
+            await connection.beginTransaction();
+            try {
+                const [msgRes] = await connection.query(
+                    `INSERT INTO cst_message_center (
+                        message, \`date\`, academy_id, branch_id, user_name, sender_user_id
+                    ) VALUES (?, ?, NULL, NULL, ?, ?)`,
+                    [messageText, sentAt, senderName, authUser.id]
+                );
+
+                const messageId = msgRes.insertId;
+                for (const recipient of adminRows) {
+                    await connection.query(
+                        `INSERT INTO cst_message_center_admin_recipients (
+                            message_id, user_id, is_read
+                        ) VALUES (?, ?, 0)`,
+                        [messageId, recipient.id]
+                    );
+                }
+
+                await connection.commit();
+                return NextResponse.json(
+                    {
+                        success: true,
+                        message: `Message sent to ${adminRows.length} admin(s).`,
+                        data: {
+                            id: messageId,
+                            message: messageText,
+                            date: sentAt,
+                            academy_id: null,
+                            branch_id: null,
+                            user_name: senderName,
+                            recipient_count: adminRows.length,
+                        },
+                    },
+                    { status: 201 }
+                );
+            } catch (txErr) {
+                await connection.rollback();
+                throw txErr;
+            }
+        }
 
         const [playerRows] = await connection.query(
             `SELECT

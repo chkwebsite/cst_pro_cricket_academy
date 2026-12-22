@@ -148,6 +148,15 @@ export default function Header({ onToggleSidebar, isMobileOpen = false }) {
         userRole.toLowerCase().includes("player") ||
         String(user?.user_type || "") === "7"
     );
+    const isMessageCenterAdmin = Boolean(
+        user?.isSuperAdmin ||
+        user?.isAcademyAdmin ||
+        user?.isBranchAdmin ||
+        ["SUPER_ADMIN", "ACADEMY_ADMIN", "BRANCH_ADMIN"].includes(String(user?.role || "").toUpperCase()) ||
+        ["superadmin", "academyadmin", "branchadmin"].includes(userRole.toLowerCase().replace(/[^a-z0-9]/g, ""))
+    );
+    const hasMessageNotifications = isPlayer || isMessageCenterAdmin;
+    const messageInboxHref = isPlayer ? "/next_panel/player-messages" : "/next_panel/message-center";
 
     const fetchSubscriptionAlerts = useCallback(async () => {
         const res = await fetch("/api/academy-subscriptions");
@@ -209,7 +218,7 @@ export default function Header({ onToggleSidebar, isMobileOpen = false }) {
     }, []);
 
     const loadPlayerNotifications = useCallback(async () => {
-        if (!isPlayer) return;
+        if (!hasMessageNotifications) return;
         setPlayerNotifLoading(true);
         try {
             const result = await fetchPlayerNotifications();
@@ -222,7 +231,7 @@ export default function Header({ onToggleSidebar, isMobileOpen = false }) {
         } finally {
             setPlayerNotifLoading(false);
         }
-    }, [isPlayer, fetchPlayerNotifications]);
+    }, [hasMessageNotifications, fetchPlayerNotifications]);
 
     const markPlayerNotificationRead = useCallback(async (recipientId) => {
         setPlayerNotifs((prev) =>
@@ -259,7 +268,7 @@ export default function Header({ onToggleSidebar, isMobileOpen = false }) {
     }, []);
 
     useEffect(() => {
-        if (!isPlayer) return;
+        if (!hasMessageNotifications) return;
         let cancelled = false;
         const refresh = async () => {
             try {
@@ -282,7 +291,7 @@ export default function Header({ onToggleSidebar, isMobileOpen = false }) {
             window.removeEventListener("focus", refresh);
             window.removeEventListener("player-notifications-updated", refresh);
         };
-    }, [isPlayer, pathname, fetchPlayerNotifications]);
+    }, [hasMessageNotifications, pathname, fetchPlayerNotifications]);
 
     useEffect(() => {
         function closeOnOutsideClick(event) {
@@ -494,8 +503,8 @@ export default function Header({ onToggleSidebar, isMobileOpen = false }) {
                     </div>
                 )}
 
-                {/* Player Notification Bell & Dropdown */}
-                {isPlayer && (
+                {/* Player and admin message notifications */}
+                {hasMessageNotifications && (
                     <div className={styles.notifMenu} ref={playerNotifRef}>
                         <button
                             type="button"
@@ -507,7 +516,7 @@ export default function Header({ onToggleSidebar, isMobileOpen = false }) {
                                 if (nextOpen) loadPlayerNotifications();
                             }}
                             aria-expanded={playerNotifOpen}
-                            aria-label="Player message notifications"
+                            aria-label="Message notifications"
                             title="Notifications"
                         >
                             <Bell size={18} />
@@ -519,7 +528,7 @@ export default function Header({ onToggleSidebar, isMobileOpen = false }) {
                         </button>
 
                         {playerNotifOpen && (
-                            <div className={styles.notifDropdown} role="menu" aria-label="Player notifications">
+                            <div className={styles.notifDropdown} role="menu" aria-label="Message notifications">
                                 <div className={styles.notifHeader}>
                                     <div className={styles.notifTitleWrap}>
                                         <span className={styles.notifTitle}>Notifications</span>
@@ -573,7 +582,7 @@ export default function Header({ onToggleSidebar, isMobileOpen = false }) {
                                                 onClick={() => {
                                                     markPlayerNotificationRead(item.recipient_id);
                                                     setPlayerNotifOpen(false);
-                                                    router.push(`/next_panel/player-messages?msg=${item.recipient_id}`);
+                                                    router.push(`${messageInboxHref}?msg=${item.recipient_id}`);
                                                 }}
                                                 role="menuitem"
                                             >
@@ -599,7 +608,7 @@ export default function Header({ onToggleSidebar, isMobileOpen = false }) {
                                 </div>
 
                                 <Link
-                                    href="/next_panel/player-messages"
+                                    href={messageInboxHref}
                                     className={styles.notifFooterLink}
                                     onClick={() => setPlayerNotifOpen(false)}
                                 >
