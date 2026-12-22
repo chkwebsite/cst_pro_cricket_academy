@@ -1336,7 +1336,7 @@ export async function notifyGroundBookingRequest(params: {
     const staffEmails = uniqueValidEmails([
       gRows[0]?.ground_email,
       gRows[0]?.academy_email,
-      ...adminRows.map((row: { email?: string | null }) => row.email),
+      ...adminRows.map((row) => (row as unknown as { email?: string | null }).email),
     ]);
     if (staffEmails.length > 0) {
       await sendTemplatedEmail({
