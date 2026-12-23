@@ -376,6 +376,7 @@ function GroundBookingsList() {
                                         <th>Booking</th>
                                         <th>Customer</th>
                                         <th>Ground / Slot</th>
+                                        <th>Umpire</th>
                                         <th>Amount</th>
                                         <th>Payment</th>
                                         <th>Status</th>
@@ -384,6 +385,11 @@ function GroundBookingsList() {
                                 <tbody>
                                     {bookings.map((item, idx) => {
                                         const closed = item.booking_status === "Completed" || item.booking_status === "Cancelled";
+                                        const baseAmount = Number(item.total_amount || 0);
+                                        const umpireAmount = Number(item.umpire_fee_amount || 0);
+                                        const amountWithUmpire = baseAmount + umpireAmount;
+                                        const paidAmount = Number(item.paid_amount || 0);
+                                        const dueAmount = Math.max(amountWithUmpire - paidAmount, 0);
                                         return (
                                         <tr key={item.id}>
                                             <th>{(pagination.page - 1) * LIMIT + idx + 1}</th>
@@ -463,11 +469,24 @@ function GroundBookingsList() {
                                                 </small>
                                             </td>
                                             <td>
-                                                <div>{formatPrice(item.total_amount)}</div>
-                                                <small className="text-muted d-block">Paid {formatPrice(item.paid_amount)}</small>
-                                                {Number(item.balance_amount) > 0 && (
-                                                    <small className="text-danger">Due {formatPrice(item.balance_amount)}</small>
+                                                {item.umpire_name ? (
+                                                    <>
+                                                        <div className="fw-semibold d-flex align-items-center gap-1">
+                                                            <UserCheck size={13} className="text-primary" /> {item.umpire_name}
+                                                        </div>
+                                                        <small className="text-muted d-block">Fee {formatPrice(item.umpire_fee_amount)}</small>
+                                                    </>
+                                                ) : <span className="text-muted">—</span>}
+                                            </td>
+                                            <td>
+                                                <div className="fw-semibold">{formatPrice(amountWithUmpire)}</div>
+                                                {umpireAmount > 0 && (
+                                                    <small className="text-muted d-block">
+                                                        {formatPrice(baseAmount)} + Umpire {formatPrice(umpireAmount)}
+                                                    </small>
                                                 )}
+                                                <small className="text-muted d-block">Paid {formatPrice(paidAmount)}</small>
+                                                {dueAmount > 0 && <small className="text-danger">Due {formatPrice(dueAmount)}</small>}
                                             </td>
                                             <td>
                                                 <span className={`badge ${paymentBadge(item.payment_status)}`}>

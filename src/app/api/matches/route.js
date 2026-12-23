@@ -217,6 +217,33 @@ export async function GET(request) {
         (SELECT COUNT(*) FROM cst_match_players WHERE match_id = m.id AND team_id = m.team_a_id AND status = 1) AS team_a_players_count,
         (SELECT COUNT(*) FROM cst_match_players WHERE match_id = m.id AND team_id = m.team_b_id AND status = 1) AS team_b_players_count,
 
+         COALESCE(
+             (SELECT u.umpire_name
+              FROM cst_match_umpires mu
+              INNER JOIN cst_umpires u ON u.id = mu.umpire_id
+              WHERE mu.match_id = m.id AND mu.umpire_id = ${safeUmpireParam}
+              LIMIT 1),
+             (SELECT u.umpire_name
+              FROM cst_match_umpires mu
+              INNER JOIN cst_umpires u ON u.id = mu.umpire_id
+              WHERE mu.match_id = m.id
+              ORDER BY mu.id ASC LIMIT 1),
+             (SELECT u.umpire_name
+              FROM cst_ground_bookings gb_u
+              INNER JOIN cst_umpires u ON u.id = gb_u.umpire_id
+              WHERE gb_u.id = m.booking_id
+              LIMIT 1)
+         ) AS umpire_name,
+         COALESCE(
+             (SELECT mu.fee_amount FROM cst_match_umpires mu WHERE mu.match_id = m.id AND mu.umpire_id = ${safeUmpireParam} LIMIT 1),
+             (SELECT mu.fee_amount FROM cst_match_umpires mu WHERE mu.match_id = m.id ORDER BY mu.id ASC LIMIT 1),
+             (SELECT uf.fee_amount
+              FROM cst_ground_bookings gb_u
+              INNER JOIN cst_umpire_fees uf ON uf.id = gb_u.umpire_fee_id
+              WHERE gb_u.id = m.booking_id LIMIT 1),
+             0
+         ) AS umpire_fee_amount,
+
         COALESCE(
             (SELECT mu.fee_amount FROM cst_match_umpires mu WHERE mu.match_id = m.id AND mu.umpire_id = ${safeUmpireParam} LIMIT 1),
             (SELECT uf.fee_amount FROM cst_ground_bookings gb_u JOIN cst_umpire_fees uf ON uf.id = gb_u.umpire_fee_id WHERE gb_u.id = m.booking_id AND gb_u.umpire_id = ${safeUmpireParam} LIMIT 1),

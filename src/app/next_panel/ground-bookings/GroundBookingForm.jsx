@@ -535,7 +535,7 @@ export default function GroundBookingForm({
                 const nextGroundId = String(targetGroundId);
                 const nextSlotId = String(matched.id);
                 const nextDate = prev.booking_date || targetDate;
-                const nextTotal = prev.total_amount > 0 ? prev.total_amount : slotPrice;
+                const nextTotal = slotPrice;
 
                 if (
                     String(prev.ground_id) === nextGroundId &&

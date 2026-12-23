@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowBigLeft, ArrowLeft, ArrowRight, Ban, Edit, MapPin, Search, SearchSlash, Swords, Trophy, UsersRound, X } from "lucide-react";
+import { ArrowBigLeft, ArrowLeft, ArrowRight, Ban, Edit, MapPin, Search, SearchSlash, Swords, Trophy, UserCheck, UsersRound, X } from "lucide-react";
 import Link from "next/link";
 import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
@@ -250,7 +250,7 @@ export default function MatchesPage({
                                             <ArrowLeft size={16} className="me-2"/> Back to Dashboard
                                         </Link>
                                     )
-                                )}
+                                    )}
                                 <h3 className="mb-0"><Swords /> {isUmpire ? "My Assigned Matches" : "Matches"}</h3>
                                 <p className="text-muted mb-0">
                                     {isUmpire
@@ -404,7 +404,9 @@ export default function MatchesPage({
                                         <th>Teams</th>
                                         <th>Date &amp; Time</th>
                                         <th>Venue</th>
-                                        {isUmpire ? <th>Umpire Fee &amp; Status</th> : <th>Toss</th>}
+                                         <th>Umpire</th>
+                                         <th>Umpire Fee</th>
+                                         {!isUmpire && <th>Toss</th>}
                                         <th>Status</th>
                                     </tr>
                                 </thead>
@@ -541,11 +543,19 @@ export default function MatchesPage({
                                                         <small className="text-muted d-block">Booking {item.booking_no}</small>
                                                     )}
                                                 </td>
-                                                {isUmpire ? (
-                                                    <td>
-                                                        <div className="fw-semibold text-dark">
-                                                            ₹{Number(item.umpire_match_fee || item.umpire_booking_fee || 0).toLocaleString("en-IN")}
+                                                <td>
+                                                    {item.umpire_name ? (
+                                                        <div className="d-flex align-items-center gap-1">
+                                                            <UserCheck size={14} className="text-primary" />
+                                                            <span className="fw-semibold">{item.umpire_name}</span>
                                                         </div>
+                                                    ) : "—"}
+                                                </td>
+                                                <td>
+                                                    <div className="fw-semibold text-dark">
+                                                        ₹{Number(item.umpire_fee_amount || item.umpire_match_fee || item.umpire_booking_fee || 0).toLocaleString("en-IN")}
+                                                    </div>
+                                                    {isUmpire && (
                                                         <div className="d-flex flex-wrap align-items-center gap-1 mt-1">
                                                             {(() => {
                                                                 const pStatus = item.umpire_payment_status || "Pending";
@@ -556,21 +566,14 @@ export default function MatchesPage({
                                                                     : isPartial
                                                                     ? "bg-info-subtle text-info border border-info-subtle"
                                                                     : "bg-warning-subtle text-warning border border-warning-subtle";
-                                                                return (
-                                                                    <span className={`badge ${badgeCls}`}>
-                                                                        {pStatus}
-                                                                    </span>
-                                                                );
+                                                                return <span className={`badge ${badgeCls}`}>{pStatus}</span>;
                                                             })()}
-                                                            {item.umpire_role && (
-                                                                <span className="badge bg-light text-secondary border">
-                                                                    {item.umpire_role}
-                                                                </span>
-                                                            )}
                                                         </div>
-                                                    </td>
-                                                ) : (
+                                                    )}
+                                                </td>
+                                                {!isUmpire ? (
                                                     <td>
+                                                        <div className="fw-semibold text-dark">
                                                         {item.toss_winner_team_name ? (
                                                             <>
                                                                 <div>{item.toss_winner_team_name}</div>
@@ -580,9 +583,10 @@ export default function MatchesPage({
                                                             </>
                                                         ) : (
                                                             "—"
-                                                        )}
-                                                    </td>
-                                                )}
+                                                         )}
+                                                         </div>
+                                                     </td>
+                                                 ) : null}
                                                 <td>
                                                     <span className={`badge ${STATUS_BADGE[effStatus] || "bg-secondary"} ${effStatus === 'Live' ? 'd-inline-flex align-items-center gap-1' : ''}`}>
                                                         {effStatus === 'Live' && <span className="spinner-grow spinner-grow-sm" style={{ width: "6px", height: "6px" }} />}
