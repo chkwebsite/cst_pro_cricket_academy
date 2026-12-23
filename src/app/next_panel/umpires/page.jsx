@@ -46,6 +46,9 @@ export default function UmpiresPage() {
     const [selectedUmpire, setSelectedUmpire] = useState(null);
     const [deleteConfirmUmpire, setDeleteConfirmUmpire] = useState(null);
     const [deleting, setDeleting] = useState(false);
+    const [activeTab, setActiveTab] = useState("list");
+    const [assignments, setAssignments] = useState([]);
+    const [assignmentsLoading, setAssignmentsLoading] = useState(false);
 
     const userRole = String(user?.user_type || "").trim().toLowerCase();
     const isSuperAdmin = ["super admin", "superadmin", "admin"].includes(userRole);
@@ -124,6 +127,21 @@ export default function UmpiresPage() {
         fetchUmpires();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [academyFilter, branchFilter, statusFilter]);
+
+    useEffect(() => {
+        if (activeTab !== "assignments") return;
+        let cancelled = false;
+        setAssignmentsLoading(true);
+        fetch("/api/umpire-assignments")
+            .then((res) => res.json().then((json) => ({ ok: res.ok, json })))
+            .then(({ ok, json }) => {
+                if (!ok || !json.success) throw new Error(json.message || "Failed to load assignments");
+                if (!cancelled) setAssignments(json.data || []);
+            })
+            .catch((err) => !cancelled && setError(err.message))
+            .finally(() => !cancelled && setAssignmentsLoading(false));
+        return () => { cancelled = true; };
+    }, [activeTab]);
 
     const handleSearchSubmit = (e) => {
         e.preventDefault();
@@ -230,8 +248,20 @@ export default function UmpiresPage() {
                 </div>
             )}
 
-            {/* Filters */}
             <div className="card border-0 shadow-sm rounded-4 mb-4">
+                <div className="card-body p-2">
+                    <div className="nav nav-tabs border-0" role="tablist">
+                        <button type="button" className={`nav-link ${activeTab === "list" ? "active" : ""}`} onClick={() => setActiveTab("list")}>
+                            <UserCheck size={16} className="me-1" /> Umpire List
+                        </button>
+                        <button type="button" className={`nav-link ${activeTab === "assignments" ? "active" : ""}`} onClick={() => setActiveTab("assignments")}>
+                            <Calendar size={16} className="me-1" /> Match Assignments
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            {activeTab === "list" && <><div className="card border-0 shadow-sm rounded-4 mb-4">
                 <div className="card-body p-3">
                     <form onSubmit={handleSearchSubmit} className="row g-2 align-items-center">
                         <div className="col-lg-3 col-md-6">
@@ -506,7 +536,28 @@ export default function UmpiresPage() {
                         </div>
                     )}
                 </div>
-            </div>
+            </div></>}
+
+            {activeTab === "assignments" && (
+                <div className="card border-0 shadow-sm rounded-4">
+                    <div className="card-header bg-white border-0 p-3">
+                        <h5 className="mb-0">Match-wise Umpire Assignments</h5>
+                        <small className="text-muted">Match no., date, time, ground, umpire and fee</small>
+                    </div>
+                    <div className="table-responsive">
+                        {assignmentsLoading ? <div className="text-center py-5"><div className="spinner-border text-primary" /></div> : (
+                            <table className="table table-hover align-middle mb-0">
+                                <thead className="table-light"><tr><th>Match No.</th><th>Match Date</th><th>Match Time</th><th>Venue (Ground)</th><th>Umpire</th><th>Fee</th><th>Status</th></tr></thead>
+                                <tbody>
+                                    {assignments.length === 0 ? <tr><td colSpan="7" className="text-center text-muted py-5">No umpire match assignments found.</td></tr> : assignments.map((row) => (
+                                        <tr key={row.id}><td className="fw-semibold">{row.match_no || `Match #${row.match_id}`}</td><td>{row.match_date ? new Date(`${String(row.match_date).slice(0, 10)}T00:00:00`).toLocaleDateString("en-IN") : "—"}</td><td>{row.match_time ? String(row.match_time).slice(0, 5) : "—"}</td><td>{row.ground_name || "—"}</td><td><UserCheck size={14} className="me-1 text-primary" />{row.umpire_name}</td><td>₹{Number(row.fee_amount || 0).toLocaleString("en-IN")}</td><td><span className="badge bg-light text-dark border">{row.status || "Scheduled"}</span></td></tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        )}
+                    </div>
+                </div>
+            )}
 
             {/* Quick View Details Modal */}
             {selectedUmpire && (
