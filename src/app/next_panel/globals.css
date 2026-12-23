@@ -401,6 +401,19 @@ body, #__next, main, .panelShell, .content, .contentInner,
 .container, .container-fluid, .row, [class*="col-"] { min-width: 0; }
 html { scroll-padding-bottom: 35vh; }
 input, select, textarea, button { scroll-margin-block: 7rem; }
+/* Keep focused controls visible when the mobile/desktop virtual keyboard reduces the viewport. */
+form, .modal-body, .offcanvas-body { scroll-padding-bottom: 40vh; }
+@supports (height: 100dvh) {
+  .modal.d-block .modal-content, .modal.show.d-block .modal-content {
+    max-height: calc(100dvh - 16px);
+  }
+  .modal.d-block .modal-body, .modal.show.d-block .modal-body {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scroll-padding-bottom: 40vh;
+  }
+}
 
 img, video, canvas, svg { max-width: 100%; }
 img { height: auto; }
