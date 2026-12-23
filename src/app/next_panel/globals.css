@@ -399,6 +399,8 @@ h1 + p.text-muted, h3 + p.text-muted, h1.h4 + p, h3 + p { color: var(--text-mute
 
 body, #__next, main, .panelShell, .content, .contentInner,
 .container, .container-fluid, .row, [class*="col-"] { min-width: 0; }
+html { scroll-padding-bottom: 35vh; }
+input, select, textarea, button { scroll-margin-block: 7rem; }
 
 img, video, canvas, svg { max-width: 100%; }
 img { height: auto; }
@@ -969,6 +971,8 @@ a.btn:hover > svg:first-child:not(:only-child), .btn:hover > svg:last-child:not(
   .modal.d-block, .modal.show.d-block { padding: max(8px, env(safe-area-inset-top, 0px)) 8px max(8px, env(safe-area-inset-bottom, 0px)); }
   .modal.d-block .modal-dialog, .modal.show.d-block .modal-dialog,
   .modal.d-block .modal-content, .modal.show.d-block .modal-content { max-height: calc(100dvh - 16px); }
+  .modal.d-block .modal-dialog, .modal.show.d-block .modal-dialog { margin-top: max(8px, env(safe-area-inset-top, 0px)); margin-bottom: max(8px, env(safe-area-inset-bottom, 0px)); }
+  .modal.d-block .modal-body, .modal.show.d-block .modal-body { padding-bottom: max(1.25rem, 25vh); }
   .bg-white.rounded-4.shadow-sm.p-4 { padding: 1rem !important; }
   .bg-white.rounded-4.shadow-sm.p-4 > .d-flex > .btn,
   .bg-white.rounded-4.shadow-sm.p-4 > .d-flex > a.btn { width: 100%; }
