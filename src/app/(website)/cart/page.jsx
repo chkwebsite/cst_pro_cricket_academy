@@ -4,6 +4,8 @@ import Link from "next/link";
 import {
     ArrowLeft,
     ArrowRight,
+    Building2,
+    CheckCircle2,
     Lock,
     Minus,
     Plus,
