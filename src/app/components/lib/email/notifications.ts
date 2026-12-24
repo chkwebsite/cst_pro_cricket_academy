@@ -1774,3 +1774,241 @@ export async function notifyOrderPayment(params: {
     return { attempted: true, sent: false, recipients: [], logId: null, error: msg };
   }
 }
+
+async function resolveSuperAdminRecipients(): Promise<string[]> {
+  const [rows] = await queryRows(
+    `SELECT DISTINCT u.email
+     FROM cst_users u
+     LEFT JOIN cst_roles r ON LOWER(TRIM(r.role_name)) = LOWER(TRIM(u.user_type))
+     LEFT JOIN cst_role_permissions rp ON rp.role_id = r.id
+     LEFT JOIN cst_permissions p ON p.id = rp.permission_id
+     WHERE u.is_deleted = 0
+       AND u.status = 1
+       AND u.email IS NOT NULL
+       AND TRIM(u.email) != ''
+       AND (
+         LOWER(REPLACE(TRIM(COALESCE(u.user_type, '')), '_', ' ')) IN ('super admin', 'superadmin')
+         OR p.permission_name = 'super_pawer_all'
+       )`
+  );
+
+  const envExtra = String(process.env.SUPER_ADMIN_NOTIFICATION_EMAILS || "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  return uniqueValidEmails([...rows.map((r: RowDataPacket) => r.email), ...envExtra]);
+}
+
+function formatTimeDisplay(timeStr: unknown): string {
+  const raw = String(timeStr || "").trim();
+  if (!raw) return "TBD";
+  const parts = raw.split(":");
+  if (parts.length < 2) return raw;
+  const h = Number(parts[0]);
+  const m = parts[1].padStart(2, "0");
+  if (!Number.isFinite(h)) return raw;
+  const suffix = h >= 12 ? "PM" : "AM";
+  const h12 = h % 12 || 12;
+  return `${String(h12).padStart(2, "0")}:${m} ${suffix}`;
+}
+
+async function loadExternalGroundBookingEmailRow(bookingId: number) {
+  const [rows] = await queryRows(
+    `SELECT
+       eb.id,
+       eb.booking_reference,
+       eb.academy_id,
+       eb.branch_id,
+       eb.external_ground_id,
+       eb.match_id,
+       eb.tournament_id,
+       DATE_FORMAT(eb.booking_date, '%Y-%m-%d') AS booking_date,
+       TIME_FORMAT(eb.start_time, '%H:%i:%s') AS start_time,
+       TIME_FORMAT(eb.end_time, '%H:%i:%s') AS end_time,
+       eb.booking_status,
+       eb.management_remarks,
+       eb.rejection_reason,
+       a.academy_name,
+       a.email AS academy_email,
+       b.branch_name,
+       b.email AS branch_email,
+       eg.ground_name,
+       eg.ground_code,
+       eg.owner_name,
+       eg.owner_mobile,
+       eg.address AS ground_address,
+       eg.city AS ground_city,
+       m.match_no,
+       t.tournament_name,
+       CONCAT_WS(' ', reqU.first_name, reqU.last_name) AS requested_by_name,
+       reqU.email AS requested_by_email
+     FROM cst_external_ground_bookings eb
+     LEFT JOIN cst_academy a ON a.id = eb.academy_id
+     LEFT JOIN cst_branch b ON b.id = eb.branch_id
+     LEFT JOIN cst_external_grounds eg ON eg.id = eb.external_ground_id
+     LEFT JOIN cst_matches m ON m.id = eb.match_id
+     LEFT JOIN cst_tournaments t ON t.id = COALESCE(eb.tournament_id, m.tournament_id)
+     LEFT JOIN cst_users reqU ON reqU.id = eb.requested_by
+     WHERE eb.id = ?
+     LIMIT 1`,
+    [bookingId]
+  );
+  return rows[0] || null;
+}
+
+/**
+ * 15. External Ground Booking Request Created -> Email Super Admins
+ */
+export async function notifySuperAdminsExternalGroundBooking(params: {
+  bookingId: number;
+  actorUserId?: number | null;
+}): Promise<NotificationOutcome> {
+  try {
+    const row = await loadExternalGroundBookingEmailRow(params.bookingId);
+    if (!row) {
+      return skippedOutcome(`External ground booking ${params.bookingId} not found`, "external_ground_request");
+    }
+
+    const recipients = await resolveSuperAdminRecipients();
+    if (recipients.length === 0) {
+      return skippedOutcome("No active Super Admin email addresses configured", "external_ground_request");
+    }
+
+    const matchName = row.tournament_name
+      ? `${row.match_no || `Match #${row.match_id}`} (${row.tournament_name})`
+      : row.match_no || (row.match_id ? `Match #${row.match_id}` : "Scheduled Match");
+
+    const ctaUrl = `${getSiteUrl()}/next_panel/external-ground-bookings?bookingId=${row.id}`;
+    const html = wrapWithBrandedLayout({
+      badgeText: "New Booking Request",
+      badgeTone: "navy",
+      heading: "New External Ground Booking Request",
+      subtitle: `${row.booking_reference} • Pending Review`,
+      bodyHtml: `
+        <p style="margin:0 0 14px;font-size:15px;line-height:1.65;color:#071E26;">
+          A new external ground booking request has been submitted and requires Super Admin review.
+        </p>
+        ${renderKeyValueRows([
+          ["Booking Reference", row.booking_reference],
+          ["Academy Name", row.academy_name || "CST Sports Academy"],
+          ["Branch Name", row.branch_name || "Head Office / All Branches"],
+          ["Match Name", matchName],
+          ["Ground Name", row.ground_name ? `${row.ground_name}${row.ground_city ? ` (${row.ground_city})` : ""}` : undefined],
+          ["Booking Date", formatReadableDate(row.booking_date)],
+          ["Start Time", formatTimeDisplay(row.start_time)],
+          ["End Time", formatTimeDisplay(row.end_time)],
+          ["Requested By", row.requested_by_name || row.requested_by_email || "Academy Admin"],
+          ["Current Status", row.booking_status || "Pending"],
+        ])}
+        ${renderCtaButton("Review Booking Request", ctaUrl)}
+      `,
+    });
+
+    const res = await sendEmail({
+      to: recipients,
+      subject: `New External Ground Booking Request - ${row.booking_reference} (${row.ground_name || "External Ground"})`,
+      html,
+      emailType: "external_ground_booking_request",
+      academyId: row.academy_id ?? null,
+      userId: params.actorUserId ?? null,
+      meta: {
+        source: "external_ground_bookings",
+        bookingId: row.id,
+        bookingReference: row.booking_reference,
+      },
+    });
+
+    return logResult("external_ground_request", recipients, res);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error("[EmailNotify] Unexpected error in notifySuperAdminsExternalGroundBooking:", msg);
+    return { attempted: true, sent: false, recipients: [], logId: null, error: msg };
+  }
+}
+
+/**
+ * 16. External Ground Booking Status Updated -> Email Requesting Academy / User
+ */
+export async function notifyAcademyExternalGroundBookingStatus(params: {
+  bookingId: number;
+  oldStatus?: string | null;
+  newStatus: string;
+  remarks?: string | null;
+  rejectionReason?: string | null;
+  actorUserId?: number | null;
+}): Promise<NotificationOutcome> {
+  try {
+    const row = await loadExternalGroundBookingEmailRow(params.bookingId);
+    if (!row) {
+      return skippedOutcome(`External ground booking ${params.bookingId} not found`, "external_ground_status");
+    }
+
+    const academyContacts = row.academy_id
+      ? await resolveAcademyAdminContacts(Number(row.academy_id))
+      : { emails: [], academyName: "CST Sports Academy", adminName: "Administrator" };
+
+    const recipients = uniqueValidEmails([
+      row.requested_by_email,
+      row.branch_email,
+      ...academyContacts.emails,
+    ]);
+
+    if (recipients.length === 0) {
+      return skippedOutcome(`No academy/requester email on booking ${row.booking_reference}`, "external_ground_status");
+    }
+
+    const tone: "green" | "red" | "navy" =
+      params.newStatus === "Confirmed"
+        ? "green"
+        : params.newStatus === "Rejected"
+        ? "red"
+        : "navy";
+
+    const matchUrl = `${getSiteUrl()}/next_panel/matches`;
+    const html = wrapWithBrandedLayout({
+      badgeText: params.newStatus,
+      badgeTone: tone,
+      heading: `External Ground Booking ${params.newStatus}`,
+      subtitle: `${row.booking_reference} • ${row.ground_name || "External Ground"}`,
+      bodyHtml: `
+        <p style="margin:0 0 14px;font-size:15px;line-height:1.65;color:#071E26;">
+          The Super Admin team has updated the status of your external ground booking request.
+        </p>
+        ${renderKeyValueRows([
+          ["Booking Reference", row.booking_reference],
+          ["Ground Name", row.ground_name || undefined],
+          ["Match", row.match_no || (row.match_id ? `Match #${row.match_id}` : undefined)],
+          ["Booking Date", formatReadableDate(row.booking_date)],
+          ["Time Slot", `${formatTimeDisplay(row.start_time)} - ${formatTimeDisplay(row.end_time)}`],
+          ["Previous Status", params.oldStatus || undefined],
+          ["Updated Status", params.newStatus],
+          ["Management Remarks", params.remarks || row.management_remarks || undefined],
+          ["Rejection Reason", params.rejectionReason || row.rejection_reason || undefined],
+        ])}
+        ${renderCtaButton("View Matches", matchUrl)}
+      `,
+    });
+
+    const res = await sendEmail({
+      to: recipients,
+      subject: `External Ground Booking ${params.newStatus}: ${row.booking_reference} (${row.ground_name || "Ground"})`,
+      html,
+      emailType: "external_ground_booking_status",
+      academyId: row.academy_id ?? null,
+      userId: params.actorUserId ?? null,
+      meta: {
+        source: "external_ground_bookings",
+        bookingId: row.id,
+        bookingReference: row.booking_reference,
+        newStatus: params.newStatus,
+      },
+    });
+
+    return logResult("external_ground_status", recipients, res);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error("[EmailNotify] Unexpected error in notifyAcademyExternalGroundBookingStatus:", msg);
+    return { attempted: true, sent: false, recipients: [], logId: null, error: msg };
+  }
+}

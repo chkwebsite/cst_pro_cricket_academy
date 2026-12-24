@@ -10,6 +10,10 @@ import { useUser } from "../components/UserContext";
 import useCurrentUser, { ROLES } from "../teams/useCurrentUser";
 import useOrgOptions from "../teams/useOrgOptions";
 import OrganizationScopeFilters from "../components/OrganizationScopeFilters";
+import {
+    formatTime12h,
+    getExternalBookingBadgeClass,
+} from "../external-grounds/statusBadge";
 
 const MATCH_TYPES = ["Practice", "Friendly", "League", "Tournament", "Knockout"];
 const MATCH_STATUSES = ["Scheduled", "Live", "Completed", "Cancelled", "Postponed"];
@@ -526,8 +530,36 @@ export default function MatchesPage({
                                                         <small className="text-muted">{formatTime(item.match_time)}</small>
                                                     )}
                                                 </td>
-                                                <td style={{ maxWidth: "220px" }}>
-                                                    {item.ground_name && item.ground_id ? (
+                                                <td style={{ maxWidth: "240px" }}>
+                                                    {item.ground_source === "external" && item.external_ground_id ? (
+                                                        <div>
+                                                            <div className="fw-semibold text-dark d-flex align-items-center gap-1">
+                                                                <MapPin size={14} className="text-primary flex-shrink-0" />
+                                                                <span>{item.external_ground_name || item.ground_name}</span>
+                                                            </div>
+                                                            <span className="badge text-bg-light border me-1">External</span>
+                                                            {item.external_booking_status && (
+                                                                <span className={`badge ${getExternalBookingBadgeClass(item.external_booking_status)}`}>
+                                                                    {item.external_booking_status}
+                                                                </span>
+                                                            )}
+                                                            {item.external_owner_name && (
+                                                                <small className="text-muted d-block mt-1">
+                                                                    Owner: {item.external_owner_name} ({item.external_owner_mobile || "—"})
+                                                                </small>
+                                                            )}
+                                                            {item.external_booking_start_time && (
+                                                                <small className="text-muted d-block">
+                                                                    Slot: {formatTime12h(item.external_booking_start_time)} – {formatTime12h(item.external_booking_end_time)}
+                                                                </small>
+                                                            )}
+                                                            {item.external_booking_status === "Rejected" && item.external_rejection_reason && (
+                                                                <small className="text-danger d-block mt-1">
+                                                                    Reason: {item.external_rejection_reason}
+                                                                </small>
+                                                            )}
+                                                        </div>
+                                                    ) : item.ground_name && item.ground_id ? (
                                                         <button
                                                             type="button"
                                                             className="btn btn-link p-0 text-start text-decoration-none"

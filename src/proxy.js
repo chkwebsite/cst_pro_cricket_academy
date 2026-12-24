@@ -130,6 +130,9 @@ const ADMIN_ONLY_APIS = [
     "/api/staff-salary-payments",
     "/api/staff-salary-transactions",
     "/api/auth/login-logs",
+    "/api/external-grounds",
+    "/api/external-ground-bookings",
+    "/api/notifications",
 ];
 
 // Resource APIs where GET is public/viewable, but modifications (POST, PUT, PATCH, DELETE) require admin auth
@@ -372,6 +375,10 @@ export function proxy(request) {
                 `${PANEL_PREFIX}/role-permissions`,
                 `${PANEL_PREFIX}/user-roles`,
                 `${PANEL_PREFIX}/academies`,
+                `${PANEL_PREFIX}/external-grounds`,
+                `${PANEL_PREFIX}/external-ground-bookings`,
+                `${PANEL_PREFIX}/external-ground-history`,
+                `${PANEL_PREFIX}/external-ground-reports`,
             ];
             const isForbidden = forbiddenForAcademyAdmin.some((f) => matchesMenuPath(pathname, f));
             if (isForbidden) {
@@ -393,6 +400,10 @@ export function proxy(request) {
                 `${PANEL_PREFIX}/role-permissions`,
                 `${PANEL_PREFIX}/user-roles`,
                 `${PANEL_PREFIX}/login-logs`,
+                `${PANEL_PREFIX}/external-grounds`,
+                `${PANEL_PREFIX}/external-ground-bookings`,
+                `${PANEL_PREFIX}/external-ground-history`,
+                `${PANEL_PREFIX}/external-ground-reports`,
             ];
             const isForbidden = forbiddenForBranchAdmin.some((f) => matchesMenuPath(pathname, f));
             if (isForbidden) {
@@ -467,6 +478,10 @@ export function proxy(request) {
                 `${PANEL_PREFIX}/staff-salary-transactions`,
                 `${PANEL_PREFIX}/message-center`,
                 `${PANEL_PREFIX}/login-logs`,
+                `${PANEL_PREFIX}/external-grounds`,
+                `${PANEL_PREFIX}/external-ground-bookings`,
+                `${PANEL_PREFIX}/external-ground-history`,
+                `${PANEL_PREFIX}/external-ground-reports`,
             ];
             const isForbidden = forbiddenForManagement.some((f) => matchesMenuPath(pathname, f));
             if (isForbidden) {

@@ -38,6 +38,10 @@ import {
     Swords,
     Award,
     Trophy,
+    MapPin,
+    ClipboardList,
+    History,
+    BarChart3,
 } from "lucide-react";
 import styles from "./Sidebar.module.css";
 import Header from "./Header";
@@ -122,6 +126,11 @@ const iconMap = {
     "message-center": MessageSquare,
     "demo-leads": Mail,
     "login-logs": ShieldCheck,
+    "external-ground-management": MapPin,
+    "external-grounds": MapPin,
+    "external-ground-bookings": ClipboardList,
+    "external-ground-history": History,
+    "external-ground-reports": BarChart3,
 };
 
 function normalizePath(value) {
@@ -449,6 +458,60 @@ export default function Sidebar({ children }) {
                             menu_icon: "login-logs",
                             menu_order: 9,
                         });
+                    }
+                    if (!filtered.some((m) => m.menu_key === "external-ground-management" || normalizeMenuPath(m.menu_url) === "/next_panel/external-grounds")) {
+                        filtered.push(
+                            {
+                                id: 99980,
+                                parent_id: null,
+                                menu_key: "external-ground-management",
+                                menu_name: "External Ground Management",
+                                menu_title: "External Ground Management",
+                                menu_url: null,
+                                menu_icon: "external-ground-management",
+                                menu_order: 5,
+                            },
+                            {
+                                id: 99981,
+                                parent_id: 99980,
+                                menu_key: "external-grounds",
+                                menu_name: "External Ground Master",
+                                menu_title: "External Ground Master",
+                                menu_url: "/next_panel/external-grounds",
+                                menu_icon: "external-grounds",
+                                menu_order: 1,
+                            },
+                            {
+                                id: 99982,
+                                parent_id: 99980,
+                                menu_key: "external-ground-bookings",
+                                menu_name: "Booking Requests",
+                                menu_title: "Booking Requests",
+                                menu_url: "/next_panel/external-ground-bookings",
+                                menu_icon: "external-ground-bookings",
+                                menu_order: 2,
+                            },
+                            {
+                                id: 99983,
+                                parent_id: 99980,
+                                menu_key: "external-ground-history",
+                                menu_name: "Booking History",
+                                menu_title: "Booking History",
+                                menu_url: "/next_panel/external-ground-history",
+                                menu_icon: "external-ground-history",
+                                menu_order: 3,
+                            },
+                            {
+                                id: 99984,
+                                parent_id: 99980,
+                                menu_key: "external-ground-reports",
+                                menu_name: "Booking Reports",
+                                menu_title: "Booking Reports",
+                                menu_url: "/next_panel/external-ground-reports",
+                                menu_icon: "external-ground-reports",
+                                menu_order: 4,
+                            }
+                        );
                     }
                 } else if (role === ROLES.ACADEMY_ADMIN) {
                     // Academy Admin: Full operational modules, strictly excluding System Menus, external Academies master & Super Admin Enquiries
@@ -1002,6 +1065,22 @@ export default function Sidebar({ children }) {
                             key === "login-logs" ||
                             url.includes("/login-logs") ||
                             name === "login audit logs"
+                        );
+                    });
+                }
+
+                // Restrict External Ground Management strictly to Super Admin ONLY
+                const canSeeExternalGroundManagement =
+                    userIsSuperAdmin || role === ROLES.SUPER_ADMIN;
+                if (!canSeeExternalGroundManagement) {
+                    filtered = filtered.filter((m) => {
+                        const key = String(m.menu_key || "").toLowerCase();
+                        const url = String(m.menu_url || "").toLowerCase();
+                        const name = String(m.menu_name || m.menu_title || "").toLowerCase();
+                        return !(
+                            key.startsWith("external-ground") ||
+                            url.includes("/external-ground") ||
+                            name.includes("external ground")
                         );
                     });
                 }

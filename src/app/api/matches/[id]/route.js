@@ -3,6 +3,14 @@ import pool from "@/app/components/lib/db";
 import { getAuthUser } from "@/app/components/lib/rbac";
 import { checkAndUpdateInningsAndMatchCompletion } from "@/app/components/lib/match-completion-helper";
 import { validateMatchDateForScoring, autoUpdateTodayLiveMatches } from "@/app/components/lib/match-date-validator";
+import {
+    checkExternalGroundAvailability,
+    ensureExternalGroundSchema,
+    generateUniqueBookingReference,
+    isValidTimeRange,
+    normalizeTimeString,
+} from "@/app/components/lib/external-grounds";
+import { dispatchNewExternalGroundBookingNotifications } from "@/app/components/lib/external-ground-notifications";
 
 
 const validMatchTypes = [
@@ -93,6 +101,14 @@ export async function GET(request, { params }) {
             `
     SELECT
     m.*,
+        TIME_FORMAT(COALESCE(egb.end_time, m.match_end_time), '%H:%i:%s') AS match_end_time,
+        COALESCE(egb.booking_status, m.external_booking_status) AS external_booking_status,
+        egb.booking_reference AS external_booking_reference,
+        DATE_FORMAT(egb.booking_date, '%Y-%m-%d') AS external_booking_date,
+        TIME_FORMAT(egb.start_time, '%H:%i:%s') AS external_booking_start_time,
+        TIME_FORMAT(egb.end_time, '%H:%i:%s') AS external_booking_end_time,
+        egb.management_remarks AS external_management_remarks,
+        egb.rejection_reason AS external_rejection_reason,
         (SELECT mt.match_fee FROM cst_match_teams mt WHERE mt.match_id = m.id AND mt.team_side = 'A' LIMIT 1) AS team_a_fee,
         (SELECT mt.match_fee FROM cst_match_teams mt WHERE mt.match_id = m.id AND mt.team_side = 'B' LIMIT 1) AS team_b_fee,
         a.academy_name,
@@ -113,8 +129,19 @@ export async function GET(request, { params }) {
         tb.team_code AS team_b_code,
         tb.team_type AS team_b_type,
                         tw.team_name AS toss_winner_team_name,
-                            g.ground_name,
+                            COALESCE(eg.ground_name, g.ground_name) AS ground_name,
+                            g.ground_name AS own_ground_name,
                             gb.booking_no,
+                            eg.ground_name AS external_ground_name,
+                            eg.ground_code AS external_ground_code,
+                            eg.address AS external_ground_address,
+                            eg.city AS external_ground_city,
+                            eg.ground_type AS external_ground_type,
+                            eg.owner_name AS external_owner_name,
+                            eg.owner_mobile AS external_owner_mobile,
+                            eg.ground_charges AS external_ground_charges,
+                            eg.hourly_charges AS external_hourly_charges,
+                            eg.match_charges AS external_match_charges,
         (SELECT COUNT(*) FROM cst_match_innings WHERE match_id = m.id) AS innings_count,
         (SELECT COUNT(*) FROM cst_match_scorecard WHERE match_id = m.id) AS scorecard_count,
         (SELECT COUNT(*) FROM cst_match_players WHERE match_id = m.id AND team_id = m.team_a_id AND status = 1) AS team_a_players_count,
@@ -136,6 +163,10 @@ export async function GET(request, { params }) {
             ON g.id = m.ground_id
         LEFT JOIN cst_ground_bookings gb
             ON gb.id = m.booking_id
+        LEFT JOIN cst_external_grounds eg
+            ON eg.id = m.external_ground_id
+        LEFT JOIN cst_external_ground_bookings egb
+            ON egb.id = m.external_booking_id
         WHERE m.id = ?
         LIMIT 1
             `,
@@ -342,13 +373,26 @@ export async function PUT(request, { params }) {
             ? body.match_time
             : old.match_time;
 
-        const ground_id = body.ground_id !== undefined
-            ? body.ground_id
-            : old.ground_id;
+        const rawGroundSource = body.ground_source !== undefined
+            ? String(body.ground_source || "own").toLowerCase().trim()
+            : (old.ground_source || "own");
+        const ground_source = rawGroundSource === "external" ? "external" : "own";
 
-        const booking_id = body.booking_id !== undefined
-            ? body.booking_id
-            : old.booking_id;
+        const ground_id = ground_source === "external"
+            ? null
+            : (body.ground_id !== undefined ? body.ground_id : old.ground_id);
+
+        const booking_id = ground_source === "external"
+            ? null
+            : (body.booking_id !== undefined ? body.booking_id : old.booking_id);
+
+        const external_ground_id = ground_source === "external"
+            ? (body.external_ground_id !== undefined ? body.external_ground_id : old.external_ground_id)
+            : null;
+
+        const match_end_time = body.match_end_time !== undefined
+            ? body.match_end_time
+            : (body.end_time !== undefined ? body.end_time : old.match_end_time);
 
         const toss_winner_team_id = body.toss_winner_team_id !== undefined
             ? body.toss_winner_team_id
@@ -447,10 +491,32 @@ export async function PUT(request, { params }) {
             ["branch_id", branch_id],
             ["tournament_id", tournament_id],
             ["ground_id", ground_id],
+            ["external_ground_id", external_ground_id],
             ["booking_id", booking_id],
             ["toss_winner_team_id", toss_winner_team_id],
             ["created_by", created_by],
         ];
+
+        const normalizedStartTime = normalizeTimeString(match_time);
+        const normalizedEndTime = normalizeTimeString(match_end_time);
+        if (ground_source === "external") {
+            if (!external_ground_id || !isPositiveId(external_ground_id)) {
+                await connection.rollback();
+                transactionStarted = false;
+                return NextResponse.json(
+                    { success: false, message: "Please select an external ground." },
+                    { status: 400 }
+                );
+            }
+            if (!normalizedStartTime || !normalizedEndTime || !isValidTimeRange(normalizedStartTime, normalizedEndTime)) {
+                await connection.rollback();
+                transactionStarted = false;
+                return NextResponse.json(
+                    { success: false, message: "Valid start time and end time are required for external ground bookings." },
+                    { status: 400 }
+                );
+            }
+        }
 
         for (const [field, value] of optionalIds) {
             if (
@@ -793,6 +859,139 @@ export async function PUT(request, { params }) {
             finalStatus = "Live";
         }
 
+        // Sync External Ground booking request on match update
+        let syncedExternalBookingId = old.external_booking_id || null;
+        let syncedExternalBookingStatus = old.external_booking_status || null;
+        let newExternalBookingCreatedId = null;
+
+        if (ground_source === "own") {
+            if (old.external_booking_id) {
+                const [oldExtRows] = await connection.execute(
+                    `SELECT id, booking_status FROM cst_external_ground_bookings WHERE id = ? LIMIT 1 FOR UPDATE`,
+                    [old.external_booking_id]
+                );
+                if (oldExtRows.length > 0 && !["Rejected", "Cancelled"].includes(oldExtRows[0].booking_status)) {
+                    await connection.execute(
+                        `UPDATE cst_external_ground_bookings
+                         SET booking_status = 'Cancelled', managed_by = ?, managed_at = NOW()
+                         WHERE id = ?`,
+                        [authUser.id, old.external_booking_id]
+                    );
+                    await connection.execute(
+                        `INSERT INTO cst_external_ground_booking_logs (booking_id, old_status, new_status, remarks, updated_by)
+                         VALUES (?, ?, 'Cancelled', ?, ?)`,
+                        [old.external_booking_id, oldExtRows[0].booking_status, "Match switched back to own ground", authUser.id]
+                    );
+                }
+            }
+            syncedExternalBookingId = null;
+            syncedExternalBookingStatus = null;
+        } else {
+            let existingBooking = null;
+            if (old.external_booking_id) {
+                const [oldExtRows] = await connection.execute(
+                    `SELECT id, external_ground_id, DATE_FORMAT(booking_date, '%Y-%m-%d') AS booking_date,
+                            TIME_FORMAT(start_time, '%H:%i:%s') AS start_time,
+                            TIME_FORMAT(end_time, '%H:%i:%s') AS end_time,
+                            booking_status
+                     FROM cst_external_ground_bookings WHERE id = ? LIMIT 1 FOR UPDATE`,
+                    [old.external_booking_id]
+                );
+                existingBooking = oldExtRows[0] || null;
+            }
+
+            const sameExternalSlot =
+                existingBooking &&
+                !["Rejected", "Cancelled"].includes(existingBooking.booking_status) &&
+                Number(existingBooking.external_ground_id) === Number(external_ground_id) &&
+                existingBooking.booking_date === matchDateStr &&
+                existingBooking.start_time === normalizedStartTime &&
+                existingBooking.end_time === normalizedEndTime;
+
+            if (sameExternalSlot) {
+                syncedExternalBookingId = existingBooking.id;
+                syncedExternalBookingStatus = existingBooking.booking_status;
+            } else {
+                const availability = await checkExternalGroundAvailability(connection, {
+                    externalGroundId: Number(external_ground_id),
+                    bookingDate: matchDateStr,
+                    startTime: normalizedStartTime,
+                    endTime: normalizedEndTime,
+                    excludeMatchId: matchId,
+                    excludeBookingId: existingBooking?.id || null,
+                    forUpdate: true,
+                });
+                if (!availability.found || Number(availability.ground.status) !== 1) {
+                    await connection.rollback();
+                    transactionStarted = false;
+                    return NextResponse.json(
+                        {
+                            success: false,
+                            message: availability.found
+                                ? "Selected external ground is inactive."
+                                : "Selected external ground not found.",
+                        },
+                        { status: availability.found ? 400 : 404 }
+                    );
+                }
+                if (!availability.available) {
+                    await connection.rollback();
+                    transactionStarted = false;
+                    return NextResponse.json(
+                        {
+                            success: false,
+                            message: "This ground is already booked by another academy for the selected time slot.",
+                            conflicts: availability.conflicts,
+                        },
+                        { status: 409 }
+                    );
+                }
+
+                if (existingBooking && !["Rejected", "Cancelled"].includes(existingBooking.booking_status)) {
+                    await connection.execute(
+                        `UPDATE cst_external_ground_bookings
+                         SET booking_status = 'Cancelled', managed_by = ?, managed_at = NOW()
+                         WHERE id = ?`,
+                        [authUser.id, existingBooking.id]
+                    );
+                    await connection.execute(
+                        `INSERT INTO cst_external_ground_booking_logs (booking_id, old_status, new_status, remarks, updated_by)
+                         VALUES (?, ?, 'Cancelled', ?, ?)`,
+                        [existingBooking.id, existingBooking.booking_status, "Match external ground/time updated", authUser.id]
+                    );
+                }
+
+                const newRef = await generateUniqueBookingReference(connection);
+                const [egbIns] = await connection.execute(
+                    `INSERT INTO cst_external_ground_bookings (
+                       booking_reference, academy_id, branch_id, external_ground_id,
+                       match_id, tournament_id, booking_date, start_time, end_time,
+                       requested_by, booking_status
+                     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Pending')`,
+                    [
+                        newRef,
+                        Number(academy_id || old.academy_id),
+                        branch_id ? Number(branch_id) : null,
+                        Number(external_ground_id),
+                        matchId,
+                        tournament_id ? Number(tournament_id) : null,
+                        matchDateStr,
+                        normalizedStartTime,
+                        normalizedEndTime,
+                        authUser.id,
+                    ]
+                );
+                newExternalBookingCreatedId = egbIns.insertId;
+                syncedExternalBookingId = newExternalBookingCreatedId;
+                syncedExternalBookingStatus = "Pending";
+                await connection.execute(
+                    `INSERT INTO cst_external_ground_booking_logs (booking_id, old_status, new_status, remarks, updated_by)
+                     VALUES (?, NULL, 'Pending', ?, ?)`,
+                    [newExternalBookingCreatedId, "Booking request created on match update", authUser.id]
+                );
+            }
+        }
+
         // Update match
         await connection.execute(
             `
@@ -809,8 +1008,13 @@ export async function PUT(request, { params }) {
         match_fee = ?,
         match_date = ?,
         match_time = ?,
+        match_end_time = ?,
         ground_id = ?,
         booking_id = ?,
+        ground_source = ?,
+        external_ground_id = ?,
+        external_booking_id = ?,
+        external_booking_status = ?,
         toss_winner_team_id = ?,
         toss_decision = ?,
         status = ?,
@@ -829,9 +1033,14 @@ export async function PUT(request, { params }) {
                 overs || 20,
                 Number.isFinite(match_fee) && match_fee >= 0 ? match_fee : 0,
                 String(match_date).slice(0, 10),
-                match_time || null,
+                normalizedStartTime || match_time || null,
+                normalizedEndTime || null,
                 ground_id || null,
                 booking_id || null,
+                ground_source,
+                ground_source === "external" ? Number(external_ground_id) : null,
+                syncedExternalBookingId,
+                syncedExternalBookingStatus,
                 toss_winner_team_id || null,
                 toss_decision || null,
                 finalStatus,
@@ -896,6 +1105,13 @@ export async function PUT(request, { params }) {
 
         await connection.commit();
         transactionStarted = false;
+
+        if (newExternalBookingCreatedId) {
+            await dispatchNewExternalGroundBookingNotifications({
+                bookingId: newExternalBookingCreatedId,
+                actorUserId: authUser.id,
+            });
+        }
 
         return NextResponse.json({
             success: true,
@@ -963,7 +1179,7 @@ export async function DELETE(request, { params }) {
         transactionStarted = true;
 
         const [existingRows] = await connection.execute(
-            "SELECT id, status, booking_id, academy_id, branch_id FROM cst_matches WHERE id = ? FOR UPDATE",
+            "SELECT id, status, booking_id, external_booking_id, academy_id, branch_id FROM cst_matches WHERE id = ? FOR UPDATE",
             [matchId]
         );
 
@@ -1037,10 +1253,32 @@ export async function DELETE(request, { params }) {
             }
         }
 
+        const externalBookingId = existingRows[0].external_booking_id;
+        if (externalBookingId) {
+            const [extRows] = await connection.execute(
+                "SELECT id, booking_status FROM cst_external_ground_bookings WHERE id = ? FOR UPDATE",
+                [externalBookingId]
+            );
+            if (extRows.length > 0 && !["Rejected", "Cancelled"].includes(extRows[0].booking_status)) {
+                await connection.execute(
+                    `UPDATE cst_external_ground_bookings
+                     SET booking_status = 'Cancelled', managed_by = ?, managed_at = NOW()
+                     WHERE id = ?`,
+                    [authUser.id, externalBookingId]
+                );
+                await connection.execute(
+                    `INSERT INTO cst_external_ground_booking_logs (booking_id, old_status, new_status, remarks, updated_by)
+                     VALUES (?, ?, 'Cancelled', ?, ?)`,
+                    [externalBookingId, extRows[0].booking_status, "Match cancelled", authUser.id]
+                );
+            }
+        }
+
         await connection.execute(
             `
         UPDATE cst_matches
-        SET status = 'Cancelled'
+        SET status = 'Cancelled',
+            external_booking_status = CASE WHEN external_booking_id IS NOT NULL THEN 'Cancelled' ELSE external_booking_status END
         WHERE id = ?
         `,
             [matchId]

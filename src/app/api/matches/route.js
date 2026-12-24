@@ -3,6 +3,14 @@ import pool from "@/app/components/lib/db";
 import { getAuthUser } from "@/app/components/lib/rbac";
 import { getNextMatchNumber } from "@/app/components/lib/matches";
 import { autoUpdateTodayLiveMatches } from "@/app/components/lib/match-date-validator";
+import {
+    checkExternalGroundAvailability,
+    ensureExternalGroundSchema,
+    generateUniqueBookingReference,
+    isValidTimeRange,
+    normalizeTimeString,
+} from "@/app/components/lib/external-grounds";
+import { dispatchNewExternalGroundBookingNotifications } from "@/app/components/lib/external-ground-notifications";
 
 const isValidMatchDate = (value) => {
     if (typeof value !== "string") {
@@ -161,8 +169,13 @@ export async function GET(request) {
         (SELECT mt.match_fee FROM cst_match_teams mt WHERE mt.match_id = m.id AND mt.team_side = 'B' LIMIT 1) AS team_b_fee,
         m.match_date,
         m.match_time,
+        TIME_FORMAT(COALESCE(egb.end_time, m.match_end_time), '%H:%i:%s') AS match_end_time,
         m.ground_id,
         m.booking_id,
+        m.ground_source,
+        m.external_ground_id,
+        m.external_booking_id,
+        COALESCE(egb.booking_status, m.external_booking_status) AS external_booking_status,
         m.toss_winner_team_id,
         m.toss_decision,
         m.status,
@@ -262,8 +275,25 @@ export async function GET(request) {
 
         tw.team_name AS toss_winner_team_name,
 
-        g.ground_name,
-        gb.booking_no
+        COALESCE(eg.ground_name, g.ground_name) AS ground_name,
+        g.ground_name AS own_ground_name,
+        gb.booking_no,
+        eg.ground_name AS external_ground_name,
+        eg.ground_code AS external_ground_code,
+        eg.address AS external_ground_address,
+        eg.city AS external_ground_city,
+        eg.ground_type AS external_ground_type,
+        eg.owner_name AS external_owner_name,
+        eg.owner_mobile AS external_owner_mobile,
+        eg.ground_charges AS external_ground_charges,
+        eg.hourly_charges AS external_hourly_charges,
+        eg.match_charges AS external_match_charges,
+        egb.booking_reference AS external_booking_reference,
+        DATE_FORMAT(egb.booking_date, '%Y-%m-%d') AS external_booking_date,
+        TIME_FORMAT(egb.start_time, '%H:%i:%s') AS external_booking_start_time,
+        TIME_FORMAT(egb.end_time, '%H:%i:%s') AS external_booking_end_time,
+        egb.management_remarks AS external_management_remarks,
+        egb.rejection_reason AS external_rejection_reason
 
         FROM cst_matches m
 
@@ -290,6 +320,12 @@ export async function GET(request) {
 
         LEFT JOIN cst_ground_bookings gb
             ON gb.id = m.booking_id
+
+        LEFT JOIN cst_external_grounds eg
+            ON eg.id = m.external_ground_id
+
+        LEFT JOIN cst_external_ground_bookings egb
+            ON egb.id = m.external_booking_id
 
         WHERE 1 = 1
         `;
@@ -513,10 +549,20 @@ export async function GET(request) {
 export async function POST(request) {
     let connection;
     let transactionStarted = false;
-
+    let createdExternalBookingId = null;
+    let notificationActorId = null;
 
     try {
+        await ensureExternalGroundSchema(pool);
         const body = await request.json();
+
+        const rawGroundSource = String(body.ground_source || "").toLowerCase().trim();
+        const ground_source =
+            rawGroundSource === "external" || (!body.ground_id && body.external_ground_id)
+                ? "external"
+                : "own";
+        const external_ground_id = body.external_ground_id || null;
+        const match_end_time = body.match_end_time ?? body.end_time ?? null;
 
         const {
             academy_id,
@@ -530,14 +576,17 @@ export async function POST(request) {
             match_fee,
             match_date,
             match_time,
-            ground_id,
-            booking_id,
+            ground_id: rawGroundId,
+            booking_id: rawBookingId,
             toss_winner_team_id,
             toss_decision,
             status = "Scheduled",
             remarks,
             created_by,
         } = body;
+
+        const ground_id = ground_source === "external" ? null : rawGroundId;
+        const booking_id = ground_source === "external" ? null : rawBookingId;
 
         // Required fields
         if (
@@ -635,10 +684,32 @@ export async function POST(request) {
             ["branch_id", branch_id],
             ["tournament_id", tournament_id],
             ["ground_id", ground_id],
+            ["external_ground_id", external_ground_id],
             ["booking_id", booking_id],
             ["toss_winner_team_id", toss_winner_team_id],
             ["created_by", created_by],
         ];
+
+        const normalizedStartTime = normalizeTimeString(match_time || body.start_time);
+        const normalizedEndTime = normalizeTimeString(match_end_time);
+
+        if (ground_source === "external") {
+            if (!external_ground_id || !isPositiveId(external_ground_id)) {
+                return NextResponse.json(
+                    { success: false, message: "Please select an external ground." },
+                    { status: 400 }
+                );
+            }
+            if (!normalizedStartTime || !normalizedEndTime || !isValidTimeRange(normalizedStartTime, normalizedEndTime)) {
+                return NextResponse.json(
+                    {
+                        success: false,
+                        message: "Start time and end time are required for external ground matches (end time must be after start time).",
+                    },
+                    { status: 400 }
+                );
+            }
+        }
 
         for (const [field, value] of optionalIds) {
             if (
@@ -1036,6 +1107,56 @@ export async function POST(request) {
             }
         }
 
+        notificationActorId = resolvedCreatedBy || authUserPost?.id || null;
+
+        // Server-side transactional availability check for External Ground (across ALL academies)
+        if (ground_source === "external") {
+            if (!resolvedAcademyId) {
+                await connection.rollback();
+                transactionStarted = false;
+                return NextResponse.json(
+                    { success: false, message: "Academy context is required for external ground bookings." },
+                    { status: 400 }
+                );
+            }
+            const extAvailability = await checkExternalGroundAvailability(connection, {
+                externalGroundId: Number(external_ground_id),
+                bookingDate: matchDateStr,
+                startTime: normalizedStartTime,
+                endTime: normalizedEndTime,
+                forUpdate: true,
+            });
+            if (!extAvailability.found || Number(extAvailability.ground.status) !== 1) {
+                await connection.rollback();
+                transactionStarted = false;
+                return NextResponse.json(
+                    {
+                        success: false,
+                        message: extAvailability.found
+                            ? "Selected external ground is inactive."
+                            : "Selected external ground not found.",
+                    },
+                    { status: extAvailability.found ? 400 : 404 }
+                );
+            }
+            if (!extAvailability.available) {
+                await connection.rollback();
+                transactionStarted = false;
+                const firstConflict = extAvailability.conflicts[0];
+                return NextResponse.json(
+                    {
+                        success: false,
+                        message:
+                            firstConflict?.booking_status === "Confirmed"
+                                ? "This ground is already booked by another academy for the selected time slot."
+                                : "This ground already has an active pending booking request for the selected time slot.",
+                        conflicts: extAvailability.conflicts,
+                    },
+                    { status: 409 }
+                );
+            }
+        }
+
         // Resolve and validate overs
         let matchOvers = overs !== undefined && overs !== null && overs !== "" ? Number(overs) : null;
         if (matchOvers !== null) {
@@ -1074,15 +1195,19 @@ export async function POST(request) {
             match_fee,
             match_date,
             match_time,
+            match_end_time,
             ground_id,
             booking_id,
+            ground_source,
+            external_ground_id,
+            external_booking_status,
             toss_winner_team_id,
             toss_decision,
             status,
             remarks,
             created_by
         )
-    VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `,
             [
                 resolvedAcademyId || null,
@@ -1095,9 +1220,13 @@ export async function POST(request) {
                 matchOvers,
                 finalMatchFee,
                 match_date,
-                match_time || null,
+                normalizedStartTime || match_time || null,
+                normalizedEndTime || null,
                 ground_id || null,
                 booking_id || null,
+                ground_source,
+                ground_source === "external" ? Number(external_ground_id) : null,
+                ground_source === "external" ? "Pending" : null,
                 toss_winner_team_id || null,
                 toss_decision || null,
                 finalStatus,
@@ -1107,6 +1236,41 @@ export async function POST(request) {
         );
 
         const matchId = result.insertId;
+
+        if (ground_source === "external") {
+            const bookingReference = await generateUniqueBookingReference(connection);
+            const [egbIns] = await connection.execute(
+                `INSERT INTO cst_external_ground_bookings (
+                   booking_reference, academy_id, branch_id, external_ground_id,
+                   match_id, tournament_id, booking_date, start_time, end_time,
+                   requested_by, booking_status
+                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Pending')`,
+                [
+                    bookingReference,
+                    Number(resolvedAcademyId),
+                    resolvedBranchId ? Number(resolvedBranchId) : null,
+                    Number(external_ground_id),
+                    matchId,
+                    tournament_id ? Number(tournament_id) : null,
+                    matchDateStr,
+                    normalizedStartTime,
+                    normalizedEndTime,
+                    resolvedCreatedBy ? Number(resolvedCreatedBy) : null,
+                ]
+            );
+            createdExternalBookingId = egbIns.insertId;
+
+            await connection.execute(
+                `UPDATE cst_matches SET external_booking_id = ?, external_booking_status = 'Pending' WHERE id = ?`,
+                [createdExternalBookingId, matchId]
+            );
+
+            await connection.execute(
+                `INSERT INTO cst_external_ground_booking_logs (booking_id, old_status, new_status, remarks, updated_by)
+                 VALUES (?, NULL, 'Pending', ?, ?)`,
+                [createdExternalBookingId, "Booking request created with match", resolvedCreatedBy || null]
+            );
+        }
 
         if (booking_id) {
             const [bookingUpdate] = await connection.execute(
@@ -1170,11 +1334,33 @@ export async function POST(request) {
         await connection.commit();
         transactionStarted = false;
 
+        if (createdExternalBookingId) {
+            await dispatchNewExternalGroundBookingNotifications({
+                bookingId: createdExternalBookingId,
+                actorUserId: notificationActorId,
+                idempotencyKey: request.headers.get("x-idempotency-key") || null,
+            });
+        }
+
+        const [enrichedNewMatch] = await connection.execute(
+            `SELECT m.*,
+                    COALESCE(egb.booking_status, m.external_booking_status) AS external_booking_status,
+                    egb.booking_reference AS external_booking_reference,
+                    COALESCE(eg.ground_name, g.ground_name) AS ground_name,
+                    eg.ground_name AS external_ground_name
+             FROM cst_matches m
+             LEFT JOIN cst_ground g ON g.id = m.ground_id
+             LEFT JOIN cst_external_grounds eg ON eg.id = m.external_ground_id
+             LEFT JOIN cst_external_ground_bookings egb ON egb.id = m.external_booking_id
+             WHERE m.id = ? LIMIT 1`,
+            [matchId]
+        );
+
         return NextResponse.json(
             {
                 success: true,
                 message: "Match created successfully",
-                data: newMatch[0],
+                data: enrichedNewMatch[0] || newMatch[0],
             },
             { status: 201 }
         );

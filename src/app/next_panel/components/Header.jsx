@@ -53,6 +53,10 @@ const MOBILE_PAGE_TITLES = {
     "player-payments": "Fee Receipts",
     "fee-status": "Match & Tourney Fees",
     grounds: "Grounds",
+    "external-grounds": "External Grounds",
+    "external-ground-bookings": "External Ground Requests",
+    "external-ground-history": "Booking History",
+    "external-ground-reports": "Booking Reports",
     "ground-availability": "Availability",
     "ground-bookings": "Ground Bookings",
     "ground-booking-requests": "Booking Requests",
@@ -208,12 +212,54 @@ export default function Header({ onToggleSidebar, isMobileOpen = false }) {
     }, [isSuperAdmin, fetchSubscriptionAlerts]);
 
     const fetchPlayerNotifications = useCallback(async () => {
-        const res = await fetch("/api/player-notifications", { cache: "no-store" });
-        const json = await res.json();
-        if (!res.ok || !json.success) return null;
+        const [msgRes, sysRes] = await Promise.allSettled([
+            fetch("/api/player-notifications", { cache: "no-store" }),
+            fetch("/api/notifications?limit=25", { cache: "no-store" }),
+        ]);
+
+        let msgItems = [];
+        let msgUnread = 0;
+        if (msgRes.status === "fulfilled" && msgRes.value.ok) {
+            const json = await msgRes.value.json().catch(() => ({}));
+            if (json?.success) {
+                msgItems = (Array.isArray(json.data) ? json.data : []).map((item) => ({
+                    ...item,
+                    _source: "message",
+                    _key: `msg-${item.recipient_id}`,
+                    _sortTime: new Date(item.date || item.created_at || 0).getTime() || 0,
+                }));
+                msgUnread = Number(json.unreadCount || 0);
+            }
+        }
+
+        let sysItems = [];
+        let sysUnread = 0;
+        if (sysRes.status === "fulfilled" && sysRes.value.ok) {
+            const sysJson = await sysRes.value.json().catch(() => ({}));
+            sysItems = (Array.isArray(sysJson.data) ? sysJson.data : []).map((item) => ({
+                ...item,
+                recipient_id: `sys-${item.id}`,
+                system_id: item.id,
+                user_name: item.title || "External Ground Alert",
+                date: item.created_at,
+                is_read: Number(item.is_read) === 1,
+                _source: "system",
+                _key: `sys-${item.id}`,
+                _sortTime: new Date(item.created_at || 0).getTime() || 0,
+            }));
+            sysUnread = Number(sysJson.unreadCount || 0);
+        }
+
+        const combined = [...sysItems, ...msgItems].sort((a, b) => {
+            if (Boolean(a.is_read) !== Boolean(b.is_read)) {
+                return a.is_read ? 1 : -1;
+            }
+            return b._sortTime - a._sortTime;
+        });
+
         return {
-            items: Array.isArray(json.data) ? json.data : [],
-            unreadCount: Number(json.unreadCount || 0),
+            items: combined,
+            unreadCount: msgUnread + sysUnread,
         };
     }, []);
 
@@ -233,19 +279,29 @@ export default function Header({ onToggleSidebar, isMobileOpen = false }) {
         }
     }, [hasMessageNotifications, fetchPlayerNotifications]);
 
-    const markPlayerNotificationRead = useCallback(async (recipientId) => {
+    const markPlayerNotificationRead = useCallback(async (itemOrId) => {
+        const isSystem = typeof itemOrId === "object" && itemOrId?._source === "system";
+        const keyToMatch = typeof itemOrId === "object" ? itemOrId.recipient_id : itemOrId;
         setPlayerNotifs((prev) =>
             prev.map((item) =>
-                item.recipient_id === recipientId ? { ...item, is_read: true } : item
+                item.recipient_id === keyToMatch ? { ...item, is_read: true } : item
             )
         );
         setPlayerUnreadCount((prev) => Math.max(0, prev - 1));
         try {
-            await fetch("/api/player-notifications", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ action: "mark_read", recipient_id: recipientId }),
-            });
+            if (isSystem) {
+                await fetch("/api/notifications", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ action: "mark_read", notification_id: itemOrId.system_id }),
+                });
+            } else {
+                await fetch("/api/player-notifications", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ action: "mark_read", recipient_id: keyToMatch }),
+                });
+            }
             window.dispatchEvent(new CustomEvent("player-notifications-updated"));
         } catch {
             // Ignore network error; next refresh reconciles
@@ -256,11 +312,18 @@ export default function Header({ onToggleSidebar, isMobileOpen = false }) {
         setPlayerNotifs((prev) => prev.map((item) => ({ ...item, is_read: true })));
         setPlayerUnreadCount(0);
         try {
-            await fetch("/api/player-notifications", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ action: "mark_all_read" }),
-            });
+            await Promise.allSettled([
+                fetch("/api/player-notifications", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ action: "mark_all_read" }),
+                }),
+                fetch("/api/notifications", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ action: "mark_all_read" }),
+                }),
+            ]);
             window.dispatchEvent(new CustomEvent("player-notifications-updated"));
         } catch {
             // Ignore network error
@@ -576,20 +639,24 @@ export default function Header({ onToggleSidebar, isMobileOpen = false }) {
                                         }
                                         return unreadList.map((item) => (
                                             <button
-                                                key={item.recipient_id}
+                                                key={item._key || item.recipient_id}
                                                 type="button"
                                                 className={`${styles.notifItem} ${styles.playerNotifUnread}`}
                                                 onClick={() => {
-                                                    markPlayerNotificationRead(item.recipient_id);
+                                                    markPlayerNotificationRead(item);
                                                     setPlayerNotifOpen(false);
-                                                    router.push(`${messageInboxHref}?msg=${item.recipient_id}`);
+                                                    if (item._source === "system" && item.action_url) {
+                                                        router.push(item.action_url);
+                                                    } else {
+                                                        router.push(`${messageInboxHref}?msg=${item.recipient_id}`);
+                                                    }
                                                 }}
                                                 role="menuitem"
                                             >
                                                 <div className={styles.notifItemTop}>
                                                     <span className={styles.playerNotifSender}>
                                                         <span className={styles.playerUnreadDot} />
-                                                        From: {item.user_name || "Admin"}
+                                                        {item._source === "system" ? (item.title || "Booking Alert") : `From: ${item.user_name || "Admin"}`}
                                                     </span>
                                                     <span className={styles.playerNewPill}>New</span>
                                                 </div>
@@ -598,7 +665,9 @@ export default function Header({ onToggleSidebar, isMobileOpen = false }) {
                                                 </div>
                                                 <div className={styles.notifItemMeta}>
                                                     <span>
-                                                        {item.branch_name || item.academy_name || "Academy"}
+                                                        {item._source === "system"
+                                                            ? (item.notification_type === "external_ground_booking_request" ? "External Ground Request" : "Ground Booking Update")
+                                                            : (item.branch_name || item.academy_name || "Academy")}
                                                     </span>
                                                     <span>{formatNotifDate(item.date)}</span>
                                                 </div>

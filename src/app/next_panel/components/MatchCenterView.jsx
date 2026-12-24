@@ -27,6 +27,10 @@ import useCurrentUser, { ROLES } from "../teams/useCurrentUser";
 import useOrgOptions from "../teams/useOrgOptions";
 import OrganizationScopeFilters from "./OrganizationScopeFilters";
 import {
+    formatTime12h,
+    getExternalBookingBadgeClass,
+} from "../external-grounds/statusBadge";
+import {
     DISMISSAL_TYPES,
     INNINGS_STATUS_BADGE,
     INNINGS_STATUSES,
@@ -842,6 +846,33 @@ export default function MatchCenterView({
                                                 </span>
                                             )}
                                         </div>
+                                        {matchDetails.ground_source === "external" && (
+                                            <div className="mt-2 p-2 rounded bg-secondary bg-opacity-25 small">
+                                                <div className="d-flex flex-wrap align-items-center gap-2">
+                                                    <span className="fw-semibold text-white">External Ground Booking:</span>
+                                                    <span className={`badge ${getExternalBookingBadgeClass(matchDetails.external_booking_status)}`}>
+                                                        {matchDetails.external_booking_status || "Pending"}
+                                                    </span>
+                                                    {matchDetails.external_booking_reference && (
+                                                        <span className="text-light">Ref: {matchDetails.external_booking_reference}</span>
+                                                    )}
+                                                    {matchDetails.external_booking_start_time && (
+                                                        <span className="text-light">
+                                                            Slot: {formatTime12h(matchDetails.external_booking_start_time)} – {formatTime12h(matchDetails.external_booking_end_time)}
+                                                        </span>
+                                                    )}
+                                                </div>
+                                                <div className="text-light opacity-75 mt-1">
+                                                    {matchDetails.external_ground_address ? `Address: ${matchDetails.external_ground_address}` : ""}
+                                                    {matchDetails.external_owner_name ? ` · Owner: ${matchDetails.external_owner_name} (${matchDetails.external_owner_mobile || "—"})` : ""}
+                                                </div>
+                                                {matchDetails.external_booking_status === "Rejected" && matchDetails.external_rejection_reason && (
+                                                    <div className="text-warning mt-1 fw-semibold">
+                                                        Rejection Reason: {matchDetails.external_rejection_reason}
+                                                    </div>
+                                                )}
+                                            </div>
+                                        )}
                                     </div>
                                     <div className="text-end">
                                         <span className={`badge ${isLive ? "bg-danger d-inline-flex align-items-center gap-1" : isCompleted ? "bg-success" : "bg-secondary"} fs-6 px-3 py-2`}>

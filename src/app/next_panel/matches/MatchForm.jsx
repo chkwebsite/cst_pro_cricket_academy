@@ -9,6 +9,11 @@ import useTeamOptions from "../team-players/useTeamOptions";
 import useTournamentOptions from "../tournament-teams/useTournamentOptions";
 import GroundBookingForm from "../ground-bookings/GroundBookingForm";
 import { FormError } from "@/app/components/form";
+import {
+    formatDateShort,
+    formatTime12h,
+    getExternalBookingBadgeClass,
+} from "../external-grounds/statusBadge";
 
 const MATCH_TYPES = ["Practice", "Friendly", "League", "Tournament", "Knockout"];
 const MATCH_STATUSES = ["Scheduled", "Live", "Completed", "Cancelled", "Postponed"];
@@ -41,8 +46,11 @@ const EMPTY_FORM = {
     academy_id: "",
     branch_id: "",
     tournament_id: "",
+    ground_source: "own",
     ground_id: "",
     booking_id: "",
+    external_ground_id: "",
+    match_end_time: "",
     toss_winner: "", // "" | "A" | "B"  (converted to a team id on submit)
     toss_decision: "",
     remarks: "",
@@ -68,6 +76,11 @@ export default function MatchForm({ id = null, returnTo = "/next_panel/matches",
     }));
     const [bookings, setBookings] = useState([]);
     const [grounds, setGrounds] = useState([]);
+    const [externalGrounds, setExternalGrounds] = useState([]);
+    const [externalAvailability, setExternalAvailability] = useState(null);
+    const [extAvailLoading, setExtAvailLoading] = useState(false);
+    const [extAvailError, setExtAvailError] = useState("");
+    const [existingExternalMeta, setExistingExternalMeta] = useState(null);
     const [bookingsLoading, setBookingsLoading] = useState(false);
     const [bookingsReload, setBookingsReload] = useState(0);
     const [showBookingModal, setShowBookingModal] = useState(false);
@@ -117,11 +130,18 @@ export default function MatchForm({ id = null, returnTo = "/next_panel/matches",
     );
     const groundOptions = grounds;
     const selectedBooking = bookings.find((booking) => Number(booking.id) === Number(formData.booking_id));
-    const groundUnavailable = Boolean(
+    const selectedExternalGround = externalGrounds.find(
+        (eg) => Number(eg.id) === Number(formData.external_ground_id)
+    );
+    const isExternalSource = formData.ground_source === "external";
+    const groundUnavailable = !isExternalSource && Boolean(
         formData.match_date && formData.ground_id && dateBookings.some(
             (booking) => Number(booking.ground_id) === Number(formData.ground_id) &&
                 Number(booking.id) !== Number(formData.booking_id)
         )
+    );
+    const extSlotUnavailable = isExternalSource && Boolean(
+        externalAvailability && externalAvailability.available === false
     );
     const academyValue = formData.academy_id || (!isSuper && me.academyId ? String(me.academyId) : "");
     const branchValue = formData.branch_id || (!isSuper && me.branchId ? String(me.branchId) : "");
@@ -211,6 +231,87 @@ export default function MatchForm({ id = null, returnTo = "/next_panel/matches",
     }, [me.ready, me.role, me.academyId, me.branchId, isSuper, formData.academy_id, formData.branch_id]);
 
     useEffect(() => {
+        if (!me.ready) return;
+        const controller = new AbortController();
+        fetch("/api/external-grounds", { signal: controller.signal, cache: "no-store" })
+            .then((r) => r.json())
+            .then((d) => {
+                if (Array.isArray(d?.grounds)) setExternalGrounds(d.grounds);
+            })
+            .catch(() => {});
+        return () => controller.abort();
+    }, [me.ready]);
+
+    const runExternalAvailabilityCheck = async () => {
+        setExtAvailError("");
+        if (!formData.external_ground_id) {
+            setExtAvailError("Please choose an external ground.");
+            return null;
+        }
+        if (!formData.match_date) {
+            setExtAvailError("Please select match date first.");
+            return null;
+        }
+        if (!formData.match_time || !formData.match_end_time) {
+            setExtAvailError("Please select both start time and end time.");
+            return null;
+        }
+        if (formData.match_time >= formData.match_end_time) {
+            setExtAvailError("End time must be after start time.");
+            return null;
+        }
+        try {
+            setExtAvailLoading(true);
+            const res = await fetch("/api/external-grounds/check-availability", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    external_ground_id: Number(formData.external_ground_id),
+                    booking_date: formData.match_date,
+                    start_time: formData.match_time,
+                    end_time: formData.match_end_time,
+                    academy_id: academyValue ? Number(academyValue) : undefined,
+                    branch_id: branchValue ? Number(branchValue) : undefined,
+                    match_id: id ? Number(id) : undefined,
+                }),
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.message || "Failed to check availability");
+            setExternalAvailability(data);
+            return data;
+        } catch (err) {
+            setExtAvailError(err.message);
+            setExternalAvailability(null);
+            return null;
+        } finally {
+            setExtAvailLoading(false);
+        }
+    };
+
+    useEffect(() => {
+        if (!isExternalSource) {
+            setExternalAvailability(null);
+            setExtAvailError("");
+            return;
+        }
+        if (
+            formData.external_ground_id &&
+            formData.match_date &&
+            formData.match_time &&
+            formData.match_end_time &&
+            formData.match_time < formData.match_end_time
+        ) {
+            const timer = setTimeout(() => {
+                runExternalAvailabilityCheck();
+            }, 250);
+            return () => clearTimeout(timer);
+        } else {
+            setExternalAvailability(null);
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isExternalSource, formData.external_ground_id, formData.match_date, formData.match_time, formData.match_end_time]);
+
+    useEffect(() => {
         if (!formData.booking_id || !selectedBooking) return;
 
         const controller = new AbortController();
@@ -287,18 +388,29 @@ export default function MatchForm({ id = null, returnTo = "/next_panel/matches",
                     match_fee: d.match_fee !== null && d.match_fee !== undefined ? String(d.match_fee) : "",
                     status: initialStatus,
                     match_date: dateStr,
-                    match_time: d.booking_id && d.match_time ? String(d.match_time).slice(0, 5) : "",
+                    match_time: d.match_time ? String(d.match_time).slice(0, 5) : "",
+                    match_end_time: d.match_end_time ? String(d.match_end_time).slice(0, 5) : "",
                     team_a_id: d.team_a_id ?? "",
                     team_b_id: d.team_b_id ?? "",
                     academy_id: d.academy_id ?? "",
                     branch_id: d.branch_id ?? "",
                     tournament_id: d.tournament_id ?? "",
+                    ground_source: d.ground_source === "external" || d.external_ground_id ? "external" : "own",
                     ground_id: d.ground_id ?? "",
                     booking_id: d.booking_id ?? "",
+                    external_ground_id: d.external_ground_id ? String(d.external_ground_id) : "",
                     toss_winner: tossWinner,
                     toss_decision: d.toss_decision || "",
                     remarks: d.remarks || "",
                 });
+                if (d.ground_source === "external" || d.external_ground_id) {
+                    setExistingExternalMeta({
+                        booking_reference: d.external_booking_reference,
+                        booking_status: d.external_booking_status,
+                        rejection_reason: d.external_rejection_reason,
+                        management_remarks: d.external_management_remarks,
+                    });
+                }
             } catch (err) {
                 setError(err.message);
             } finally {
@@ -488,6 +600,23 @@ export default function MatchForm({ id = null, returnTo = "/next_panel/matches",
             errors.toss_winner = "Select toss winner before choosing toss decision.";
         }
 
+        if (isExternalSource) {
+            if (!formData.external_ground_id) {
+                errors.external_ground_id = "Please select an external ground.";
+            }
+            if (!formData.match_time) {
+                errors.match_time = "Start time is required for external ground matches.";
+            }
+            if (!formData.match_end_time) {
+                errors.match_end_time = "End time is required for external ground matches.";
+            } else if (formData.match_time && formData.match_time >= formData.match_end_time) {
+                errors.match_end_time = "End time must be after start time.";
+            }
+            if (extSlotUnavailable) {
+                errors.external_ground_id = "Selected external ground is already booked for this time slot.";
+            }
+        }
+
         setFieldErrors(errors);
         if (Object.keys(errors).length > 0) {
             const firstKey = Object.keys(errors)[0];
@@ -543,6 +672,7 @@ export default function MatchForm({ id = null, returnTo = "/next_panel/matches",
                     status: submitStatus,
                     match_date: formData.match_date,
                     match_time: formData.match_time || null,
+                    match_end_time: isExternalSource ? (formData.match_end_time || null) : null,
                     team_a_id: teamA,
                     team_b_id: teamB,
                     team_a_fee: formData.team_a_fee !== "" ? Number(formData.team_a_fee) : (formData.match_fee !== "" ? Number(formData.match_fee) : 0),
@@ -550,8 +680,10 @@ export default function MatchForm({ id = null, returnTo = "/next_panel/matches",
                     academy_id: optionalId(academyValue),
                     branch_id: optionalId(branchValue),
                     tournament_id: optionalId(formData.tournament_id),
-                    ground_id: optionalId(formData.ground_id),
-                    booking_id: optionalId(formData.booking_id),
+                    ground_source: isExternalSource ? "external" : "own",
+                    ground_id: isExternalSource ? null : optionalId(formData.ground_id),
+                    booking_id: isExternalSource ? null : optionalId(formData.booking_id),
+                    external_ground_id: isExternalSource ? optionalId(formData.external_ground_id) : null,
                     toss_winner_team_id: tossWinnerTeamId,
                     toss_decision: formData.toss_decision || null,
                     remarks: formData.remarks.trim() || null,
@@ -802,7 +934,7 @@ export default function MatchForm({ id = null, returnTo = "/next_panel/matches",
                     </div>
 
                     <div className="row">
-                        <div className={formData.booking_id ? "col-md-6 mb-3" : "col-md-12 mb-3"}>
+                        <div className={(formData.booking_id || isExternalSource) ? "col-md-4 mb-3" : "col-md-12 mb-3"}>
                             <label className="form-label" htmlFor="match_date">Match Date <span className="text-danger ms-1">*</span></label>
                             <input
                                 id="match_date"
@@ -816,20 +948,180 @@ export default function MatchForm({ id = null, returnTo = "/next_panel/matches",
                             <FormError error={fieldErrors.match_date} />
                         </div>
 
-                        {formData.booking_id && (
-                            <div className="col-md-6 mb-3">
-                                <label className="form-label">Match Time</label>
+                        {(formData.booking_id || isExternalSource) && (
+                            <div className="col-md-4 mb-3">
+                                <label className="form-label" htmlFor="match_time">
+                                    Start Time {isExternalSource && <span className="text-danger ms-1">*</span>}
+                                </label>
                                 <input
+                                    id="match_time"
                                     type="time"
                                     name="match_time"
-                                    className="form-control"
+                                    className={`form-control ${fieldErrors.match_time ? "is-invalid border-danger" : ""}`}
                                     value={formData.match_time}
                                     onChange={handleChange}
                                 />
+                                <FormError error={fieldErrors.match_time} />
+                            </div>
+                        )}
+
+                        {isExternalSource && (
+                            <div className="col-md-4 mb-3">
+                                <label className="form-label" htmlFor="match_end_time">
+                                    End Time <span className="text-danger ms-1">*</span>
+                                </label>
+                                <input
+                                    id="match_end_time"
+                                    type="time"
+                                    name="match_end_time"
+                                    className={`form-control ${fieldErrors.match_end_time ? "is-invalid border-danger" : ""}`}
+                                    value={formData.match_end_time}
+                                    onChange={handleChange}
+                                />
+                                <FormError error={fieldErrors.match_end_time} />
                             </div>
                         )}
                     </div>
 
+                    <div className="mb-3 p-3 rounded border bg-light">
+                        <label className="form-label fw-semibold d-block mb-2">Ground Selection Mode</label>
+                        <div className="d-flex flex-wrap gap-3 align-items-center">
+                            <div className="form-check">
+                                <input
+                                    className="form-check-input"
+                                    type="radio"
+                                    name="ground_source"
+                                    id="ground_source_own"
+                                    value="own"
+                                    checked={!isExternalSource}
+                                    onChange={() =>
+                                        setFormData((prev) => ({
+                                            ...prev,
+                                            ground_source: "own",
+                                            external_ground_id: "",
+                                        }))
+                                    }
+                                />
+                                <label className="form-check-label fw-medium" htmlFor="ground_source_own">
+                                    Own Academy Ground
+                                </label>
+                            </div>
+                            <div className="form-check">
+                                <input
+                                    className="form-check-input"
+                                    type="radio"
+                                    name="ground_source"
+                                    id="ground_source_external"
+                                    value="external"
+                                    checked={isExternalSource}
+                                    onChange={() =>
+                                        setFormData((prev) => ({
+                                            ...prev,
+                                            ground_source: "external",
+                                            ground_id: "",
+                                            booking_id: "",
+                                            match_time: prev.match_time || "09:00",
+                                            match_end_time: prev.match_end_time || "13:00",
+                                        }))
+                                    }
+                                />
+                                <label className="form-check-label fw-medium" htmlFor="ground_source_external">
+                                    External Ground (Centralized CST Sports Directory)
+                                </label>
+                            </div>
+                            {isEdit && existingExternalMeta?.booking_status && (
+                                <span className={`badge ms-auto ${getExternalBookingBadgeClass(existingExternalMeta.booking_status)}`}>
+                                    Ground Booking Status: {existingExternalMeta.booking_status}
+                                    {existingExternalMeta.booking_reference ? ` (${existingExternalMeta.booking_reference})` : ""}
+                                </span>
+                            )}
+                        </div>
+                    </div>
+
+                    {isExternalSource ? (
+                        <div className="mb-3 p-3 border rounded">
+                            <div className="row g-3 align-items-end">
+                                <div className="col-md-8">
+                                    <label className="form-label fw-semibold" htmlFor="external_ground_id">
+                                        External Ground <span className="text-danger ms-1">*</span>
+                                    </label>
+                                    <select
+                                        id="external_ground_id"
+                                        name="external_ground_id"
+                                        className={`form-select ${fieldErrors.external_ground_id ? "is-invalid border-danger" : ""}`}
+                                        value={formData.external_ground_id}
+                                        onChange={handleChange}
+                                    >
+                                        <option value="">
+                                            {externalGrounds.length > 0 ? "Choose External Ground" : "No active external grounds available"}
+                                        </option>
+                                        {externalGrounds.map((eg) => (
+                                            <option key={eg.id} value={eg.id}>
+                                                {eg.ground_name} ({eg.ground_type}) — {eg.city || eg.address} · ₹{Number(eg.match_charges || eg.ground_charges || 0).toLocaleString("en-IN")}
+                                            </option>
+                                        ))}
+                                    </select>
+                                    <FormError error={fieldErrors.external_ground_id} />
+                                </div>
+                                <div className="col-md-4">
+                                    <button
+                                        type="button"
+                                        className="btn btn-outline-primary w-100"
+                                        onClick={runExternalAvailabilityCheck}
+                                        disabled={extAvailLoading}
+                                    >
+                                        {extAvailLoading ? "Checking Availability..." : "Check Availability"}
+                                    </button>
+                                </div>
+                            </div>
+
+                            {selectedExternalGround && (
+                                <div className="mt-3 p-2 bg-light rounded border small">
+                                    <div className="fw-bold">{selectedExternalGround.ground_name} ({selectedExternalGround.ground_code})</div>
+                                    <div className="text-muted">Address: {selectedExternalGround.address}{selectedExternalGround.city ? `, ${selectedExternalGround.city}` : ""}</div>
+                                    <div className="mt-1 d-flex flex-wrap gap-3">
+                                        <span><strong>Type:</strong> {selectedExternalGround.ground_type}{selectedExternalGround.pitch_type ? ` / ${selectedExternalGround.pitch_type}` : ""}</span>
+                                        <span><strong>Facilities:</strong> {selectedExternalGround.facilities || "Standard"}</span>
+                                        <span><strong>Charges:</strong> Match ₹{Number(selectedExternalGround.match_charges || selectedExternalGround.ground_charges || 0).toLocaleString("en-IN")} · Hourly ₹{Number(selectedExternalGround.hourly_charges || 0).toLocaleString("en-IN")}</span>
+                                    </div>
+                                </div>
+                            )}
+
+                            {extAvailError && (
+                                <div className="alert alert-warning mt-3 mb-0 py-2 small">{extAvailError}</div>
+                            )}
+
+                            {externalAvailability && (
+                                externalAvailability.available ? (
+                                    <div className="alert alert-success mt-3 mb-0">
+                                        <div className="fw-bold">Ground Available — {externalAvailability.message}</div>
+                                        <div className="small mt-1">
+                                            <div><strong>Selected Date:</strong> {formatDateShort(externalAvailability.selected_slot?.booking_date)}</div>
+                                            <div><strong>Available Time Slot:</strong> {formatTime12h(externalAvailability.selected_slot?.start_time)} – {formatTime12h(externalAvailability.selected_slot?.end_time)}</div>
+                                            <div><strong>Ground Charges:</strong> Match ₹{Number(externalAvailability.charges?.match_charges || externalAvailability.charges?.ground_charges || 0).toLocaleString("en-IN")} · Hourly ₹{Number(externalAvailability.charges?.hourly_charges || 0).toLocaleString("en-IN")}</div>
+                                            <div className="text-muted mt-1">Submitting this match will create an External Ground Booking Request with initial status <strong>Pending</strong> for Super Admin approval.</div>
+                                        </div>
+                                    </div>
+                                ) : (
+                                    <div className="alert alert-danger mt-3 mb-0">
+                                        <div className="fw-bold">{externalAvailability.message}</div>
+                                        {externalAvailability.conflict && (
+                                            <div className="small mt-2">
+                                                <div><strong>Ground:</strong> {externalAvailability.conflict.ground_name}</div>
+                                                <div><strong>Date:</strong> {formatDateShort(externalAvailability.conflict.booking_date)}</div>
+                                                <div><strong>Time:</strong> {formatTime12h(externalAvailability.conflict.start_time)} – {formatTime12h(externalAvailability.conflict.end_time)}</div>
+                                                <div><strong>Status:</strong> {externalAvailability.conflict.booking_status}</div>
+                                                <div>
+                                                    <strong>Booked By:</strong> {externalAvailability.conflict.academy_name || "Another Academy"}
+                                                    {externalAvailability.conflict.branch_name ? ` – ${externalAvailability.conflict.branch_name}` : ""}
+                                                </div>
+                                            </div>
+                                        )}
+                                    </div>
+                                )
+                            )}
+                        </div>
+                    ) : (
                     <div className="row">
                         <div className="col-md-6 mb-3">
                             <label className="form-label">Ground</label>
@@ -893,6 +1185,7 @@ export default function MatchForm({ id = null, returnTo = "/next_panel/matches",
                             )}
                         </div>
                     </div>
+                    )}
 
                     <div className="row">
                         <div className="col-md-6 mb-3">
@@ -942,7 +1235,7 @@ export default function MatchForm({ id = null, returnTo = "/next_panel/matches",
                     </div>
 
                     <div className="d-flex gap-2">
-                        <button type="submit" className="btn btn-primary" disabled={loading || groundUnavailable}>
+                        <button type="submit" className="btn btn-primary" disabled={loading || groundUnavailable || extSlotUnavailable}>
                             {loading ? "Saving..." : isEdit ? "Update Match" : "Add Match"}
                         </button>
                         <button
