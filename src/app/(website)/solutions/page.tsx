@@ -12,22 +12,24 @@ import {
 } from "../data/platformData";
 
 export const metadata = createWebsiteMetadata({
-  title: "Solutions for Cricket & Multi-Sport Academies",
+  title: "Cricket ERP & Multi-Branch Academy Management Solutions",
   description:
-    "Discover how CST Sports MIS serves cricket academies, football clubs, multi-sport institutes, and training centers with centralized fees, batches, and branches.",
+    "Discover how CST Sports MIS serves single-ground coaching academies and multi-branch sports institutes with Cricket ERP, Sports ERP, centralized fees, matches, and grounds.",
   path: "/solutions",
   keywords: [
-    "Sports Club Management Software",
+    "Sports ERP",
+    "Cricket ERP",
+    "ERP Software",
+    "Multi Branch Academy Management Software",
     "Cricket Academy Management Software",
-    "Multi Sports Academy Software",
-    "Football Academy Management System",
-    "Sports Training Institute Software",
-    "Multi Branch Academy Management",
+    "Cricket Management",
+    "Academy Management",
+    "Sports Management System",
   ],
-  ogTitle: "Sports Academy & Club Solutions | CST Sports MIS",
+  ogTitle: "Sports Academy, Club & Multi-Branch ERP Solutions | CST Sports MIS",
   ogDescription:
-    "Tailored workflows for cricket academies, multi-sport academies, and sports clubs needing branch isolation, fee automation, and ground scheduling.",
-  twitterTitle: "Academy & Sports Club Solutions | CST Sports MIS",
+    "Tailored workflows for cricket academies, multi-branch organizations, and sports clubs needing branch isolation, fee automation, and ground management.",
+  twitterTitle: "Academy & Sports Club ERP Solutions | CST Sports MIS",
   twitterDescription:
     "One Sports Academy Management System built for single-ground coaching centers and multi-branch sports academies.",
 });

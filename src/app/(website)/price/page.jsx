@@ -671,7 +671,9 @@ export default function PricePage() {
           style={{ backgroundColor: "rgba(0, 0, 0, 0.65)", zIndex: 1055 }}
         >
           <div className="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
-            <div className="modal-content rounded-4 border-0 shadow-lg overflow-hidden">
+            <div
+              className="modal-content rounded-4 border-0 shadow-lg overflow-hidden"
+            >
               <div className="modal-header border-bottom p-4" style={{ background: "#062f38", color: "#ffffff" }}>
                 <div className="d-flex align-items-center gap-3">
                   <div className="rounded-3 bg-success bg-opacity-25 p-2 text-success-emphasis d-flex align-items-center justify-content-center">
@@ -838,7 +840,10 @@ export default function PricePage() {
           aria-labelledby="paidPlanContactModalTitle"
           onClick={() => setShowInquiryModal(false)}
         >
-          <div className={styles.modalDialog} onClick={(e) => e.stopPropagation()}>
+          <div
+            className={styles.modalDialog}
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className={styles.modalHeader}>
               <div className={styles.modalHeaderLeft}>
                 <div className={styles.modalIconBox}>

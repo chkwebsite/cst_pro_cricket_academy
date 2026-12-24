@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import PageHeader from "../components/layout/PageHeader";
 import { createWebsiteMetadata } from "../components/lib/seo";
+import { BLOG_ARTICLES } from "../data/blogData";
 
 export const metadata = createWebsiteMetadata({
   title: "HTML Site Map & Page Directory",
@@ -41,7 +42,7 @@ const SITEMAP_GROUPS = [
       { label: "Software Features", href: "/features", desc: "All 15 MIS capabilities & modules" },
       { label: "Mobile App (Flutter)", href: "/mobile-app", desc: "7 Android app screens & APK installer" },
       { label: "Customer Reviews", href: "/reviews", desc: "Verified academy owner feedback" },
-      { label: "Blog & Playbooks", href: "/blog", desc: "8 sports academy management guides" },
+      { label: "Blog & Playbooks", href: "/blog", desc: `${BLOG_ARTICLES.length} sports academy management guides` },
       { label: "Facilities & Campus", href: "/facilities", desc: "Turf pitches, nets & academy infrastructure" },
       { label: "Hall of Fame", href: "/achievements", desc: "Academy trophies, milestones & honors" },
       { label: "Our Branches", href: "/branches", desc: "Campuses, timings & visit guide" },
@@ -59,6 +60,7 @@ const SITEMAP_GROUPS = [
       { label: "Coaching Programs", href: "/programs", desc: "Batches, skill levels & training modules" },
       { label: "Book a Free Trial", href: "/book-free-trial", desc: "Schedule your 1-day academy trial session" },
       { label: "SaaS Subscription Plans", href: "/price", desc: "Start a 1-month free trial cricket academy" },
+      { label: "Create Academy & 7-Step Setup", href: "/create-academy", desc: "How to setup Cricket Academy & create academy form" },
       { label: "Pricing Overview", href: "/pricing", desc: "Program fees & academy subscription comparison" },
       { label: "Frequently Asked Questions", href: "/faq", desc: "Answers on admissions, fees & MIS setup" },
     ],

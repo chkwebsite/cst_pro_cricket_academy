@@ -384,6 +384,194 @@ export const BLOG_ARTICLES: BlogArticle[] = [
       },
     ],
   },
+  {
+    slug: "cricket-erp-and-sports-erp-software-guide",
+    title: "Cricket ERP & Sports ERP Software: Unifying Academy Governance",
+    metaTitle: "Cricket ERP & Sports ERP Software for Multi-Branch Academies",
+    metaDescription:
+      "How dedicated Cricket ERP and Sports ERP software unifies student admissions, 12-month fee matrices, payroll, inventory, and role-based branch operations.",
+    category: "Enterprise Architecture",
+    publishedAt: "2026-12-18",
+    readTime: "7 min read",
+    author: {
+      name: "CST Sports Editorial Team",
+      role: "Sports SaaS Architecture Team",
+    },
+    featuredImage: "/assets/img/about-1.jpg",
+    imageAlt: "Cricket ERP and Sports ERP software coordinating academy coaches and branch operations",
+    excerpt:
+      "Understand what separates purpose-built Cricket ERP and Sports ERP Software from generic school tools when managing branches, payroll, and match fees.",
+    keywords: [
+      "Cricket ERP",
+      "Sports ERP",
+      "ERP Software",
+      "Sports Academy ERP Software",
+      "Multi Branch Academy Management Software",
+    ],
+    sections: [
+      {
+        heading: "Why Generic ERP Software Breaks Inside Cricket Academies",
+        paragraphs: [
+          "Standard business ERP software focuses on general accounting ledgers and inventory SKUs, leaving academies to manage batches, turf grounds, playing squads, and match fees in external spreadsheets.",
+          "A specialized Cricket ERP brings financial governance together with on-ground sports workflows—linking student enquiries, 12-month fee matrices, staff weekly offs, salary disbursements, and tournament budgets cleanly.",
+        ],
+      },
+      {
+        heading: "Key Capabilities of a Sports ERP Platform",
+        paragraphs: [
+          "Evaluating Sports ERP for a single coaching academy or multi-city institution starts with tenant-isolated modules built for real academy roles:",
+        ],
+        bullets: [
+          "Role-Based Workspaces for Super Admin, Academy Admin, Branch Admin, Accountant, Coach, Umpire, Staff, and Player.",
+          "Automated Invoice Generation across monthly program fees, individual 1-on-1 coaching, and match player fees.",
+          "Staff Payroll Ledger tracking salary structures, payouts, and branch-level staff attendance.",
+          "Integrated Academy Store connecting equipment stock and order payments back to academy accounting.",
+        ],
+      },
+      {
+        heading: "Scaling Safely Across Campuses",
+        paragraphs: [
+          "In CST Sports MIS, every branch operates in its own permission scope while Super Admins and Academy Admins review consolidated operational metrics across Web and Flutter Android.",
+        ],
+      },
+    ],
+  },
+  {
+    slug: "cricket-ground-management-and-external-booking-system",
+    title: "Cricket Ground Management & External Ground Booking Workflow",
+    metaTitle: "Cricket Ground Management Software & External Turf Booking System",
+    metaDescription:
+      "Learn how modern Cricket Ground Management prevents overlapping pitch reservations across home venues and external third-party grounds in real time.",
+    category: "Venue & Match Ops",
+    publishedAt: "2026-12-20",
+    readTime: "6 min read",
+    author: {
+      name: "CST Sports Editorial Team",
+      role: "Match & Venue Operations Team",
+    },
+    featuredImage: "/images/uploads/grounds/Untitled-7.jpg",
+    imageAlt: "Cricket turf venue managed with Cricket Ground Management Software",
+    excerpt:
+      "Prevent double bookings on home pitches and coordinate shared external grounds with automated cross-academy conflict detection and match synchronization.",
+    keywords: [
+      "Ground Management",
+      "Cricket Ground Management",
+      "External Ground Booking System",
+      "Online Cricket Ground Booking",
+      "Cricket MIS",
+    ],
+    sections: [
+      {
+        heading: "Dual Challenge: Home Academy Pitches & Rented External Grounds",
+        paragraphs: [
+          "Academies frequently practice on home pitches while booking shared municipal or private external stadiums for weekend 35-over or 50-over fixtures. Without centralized Cricket Ground Management, overlapping phone bookings lead to costly schedule disputes.",
+        ],
+      },
+      {
+        heading: "Real-Time Availability Checks & Synchronized Booking Requests",
+        paragraphs: [
+          "CST Sports MIS handles both Own Ground slot booking and a centralized External Ground Master managed by Super Admins:",
+        ],
+        bullets: [
+          "Cross-Academy Conflict Detection checks overlapping dates and time slots across every academy before allowing match submission.",
+          "Transactional Database Row Locking protects peak weekend time slots from simultaneous concurrent requests.",
+          "Instant Status Synchronization updates linked match cards (Pending, Confirmed, Rejected with reason, or Cancelled) across Web and Flutter.",
+          "Automated In-App & Email Notifications alert Super Admins on new requests and update requesting academies when status changes.",
+        ],
+      },
+    ],
+  },
+  {
+    slug: "cricket-match-team-and-match-fee-management-software",
+    title: "Match, Team & Match Fee Management Software for Cricket Academies",
+    metaTitle: "Cricket Match, Team & Match Fee Management Software India",
+    metaDescription:
+      "Streamline cricket match scheduling, squad readiness checks, external club players, umpire payments, and match fee management from one MIS cricket portal.",
+    category: "Competitive Cricket",
+    publishedAt: "2026-12-22",
+    readTime: "6 min read",
+    author: {
+      name: "CST Sports Editorial Team",
+      role: "Match & Scoring Team",
+    },
+    featuredImage: "/images/website/program-high-performance.jpg",
+    imageAlt: "Cricket teams preparing for a match tracked with Match Fee Management software",
+    excerpt:
+      "Coordinate Team A & Team B rosters, validate 11-player match readiness, manage match player fees, and publish live innings scorecards seamlessly.",
+    keywords: [
+      "Match Management",
+      "Cricket Team Management",
+      "Match Fee Management",
+      "Match Fee",
+      "Cricket Match Management Software",
+      "Tournament Management",
+    ],
+    sections: [
+      {
+        heading: "Connecting Team Squads to Per-Match Fee Ledgers",
+        paragraphs: [
+          "Organizing practice, friendly, league, or knockout matches involves far more than choosing a date. Directors need clarity on Team A and Team B fees, enrolled academy players versus external club players, umpire charges, and pending player dues.",
+        ],
+      },
+      {
+        heading: "End-to-End Match Workflow Inside CST MIS",
+        paragraphs: [
+          "Every step from fixture creation to post-match reconciliation stays connected in relational MySQL tables:",
+        ],
+        bullets: [
+          "Cricket Team Management supporting Academy, Club, School, Corporate, and External teams with jersey numbers.",
+          "Side-Specific Match Fee Configuration syncing pending fee rows cleanly for participating academy players.",
+          "11-Player Squad Validation guarding innings scorecards so live scoring begins only with complete teams.",
+          "Umpire Assignment & Payment Tracking linked directly to fixtures and ground bookings.",
+        ],
+      },
+    ],
+  },
+  {
+    slug: "cricket-attendance-and-player-management-system",
+    title: "Cricket Attendance Management System & Player Tracking Guide",
+    metaTitle: "Cricket Attendance Management System & Player Management Software",
+    metaDescription:
+      "Discover how digital batch attendance and centralized Cricket Player Management Software improve coaching accountability, parent transparency, and player retention.",
+    category: "Coaching & Attendance",
+    publishedAt: "2026-12-24",
+    readTime: "5 min read",
+    author: {
+      name: "CST Sports Editorial Team",
+      role: "Coaching Operations Specialists",
+    },
+    featuredImage: "/assets/img/about-2.jpg",
+    imageAlt: "Coach recording player attendance using a Cricket Attendance Management System",
+    excerpt:
+      "Replace paper registers with mobile roll-call attendance, branch filters, and unified student profiles covering batches, fees, and match history.",
+    keywords: [
+      "Cricket Attendance Management System",
+      "Cricket Player Management Software",
+      "Cricket Coaching Management Software",
+      "Academy Management",
+      "Sports MIS",
+    ],
+    sections: [
+      {
+        heading: "Why Digital Attendance Builds Coaching Accountability",
+        paragraphs: [
+          "Consistent net attendance directly drives technique improvement. When coaches mark batch roll call inside an integrated Cricket Attendance Management System on Android or desktop, directors can spot irregular attendance early instead of discovering dropouts months later.",
+        ],
+      },
+      {
+        heading: "Connecting Attendance With Player & Staff Lifecycles",
+        paragraphs: [
+          "Inside CST Sports MIS, attendance lives alongside admissions and payroll rather than in a standalone silo:",
+        ],
+        bullets: [
+          "Branch & Batch Filtering so coaches only mark their assigned players cleanly.",
+          "Offline-First Flutter Queue ensuring morning session attendance works even with poor ground connectivity.",
+          "Dedicated Staff & Coach Attendance including weekly-off configuration linked with monthly payroll.",
+          "Player Self-Service Portal allowing students and parents to review attendance history online.",
+        ],
+      },
+    ],
+  },
 ];
 
 export function getBlogBySlug(slug: string): BlogArticle | undefined {

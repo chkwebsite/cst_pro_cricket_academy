@@ -85,7 +85,7 @@ export default function BranchScheduleSection({
         <div className="row g-4">
           {schedules.map((item, idx) => (
             <div className="col-12 col-lg-6 reveal" key={idx}>
-              <div className="card-x h-100 p-4 p-md-4 rounded-4 bg-white shadow-sm border d-flex flex-column justify-content-between">
+              <div className="card-x hover-lift h-100 p-4 p-md-4 rounded-4 bg-white shadow-sm border d-flex flex-column justify-content-between">
                 <div>
                   <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
                     <span className={`badge px-3 py-1.5 rounded-pill small fw-semibold ${item.badgeClass}`}>

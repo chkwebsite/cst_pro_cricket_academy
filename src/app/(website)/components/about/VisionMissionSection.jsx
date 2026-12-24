@@ -14,14 +14,14 @@ export default function VisionMissionSection({
     <section className="bg-cream">
       <div className="container">
         <div className="row g-4">
-          <div className="col-md-6 reveal">
+          <div className="col-md-6" data-reveal>
             <div className="feature-box text-start">
               <i className={`bi ${vision.icon}`}></i>
               <h4 className="mt-3">{vision.title}</h4>
               <p>{vision.desc}</p>
             </div>
           </div>
-          <div className="col-md-6 reveal">
+          <div className="col-md-6" data-reveal>
             <div className="feature-box text-start">
               <i className={`bi ${mission.icon}`}></i>
               <h4 className="mt-3">{mission.title}</h4>

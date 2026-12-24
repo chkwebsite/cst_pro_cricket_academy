@@ -27,14 +27,14 @@ export default function CoreValuesSection({
   return (
     <section>
       <div className="container">
-        <div className="text-center mb-5 reveal">
+        <div className="text-center mb-5" data-reveal>
           <span className="section-tag">{tag}</span>
           <h2 className="section-title">{title}</h2>
           <div className="divider"></div>
         </div>
         <div className="row g-4">
           {values.map((val, idx) => (
-            <div className="col-sm-6 col-lg-3 reveal" key={idx}>
+            <div className="col-sm-6 col-lg-3" key={idx} data-reveal>
               <div className="feature-box">
                 <i className={`bi ${val.icon}`}></i>
                 <h5 className="mt-3">{val.title}</h5>

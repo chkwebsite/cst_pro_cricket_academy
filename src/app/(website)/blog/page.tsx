@@ -50,7 +50,7 @@ export default function BlogIndexPage() {
       <section className="saas-section">
         <div className="saas-container">
           <div className="text-center mx-auto mb-5" style={{ maxWidth: "740px" }}>
-            <span className="saas-eyebrow">8 Educational Guides</span>
+            <span className="saas-eyebrow">12 Educational Guides</span>
             <h2 className="saas-h2">Latest Insights for <em>Sports Academy Owners.</em></h2>
             <p className="saas-lead">
               Actionable frameworks covering digital cricket academy administration, fee reconciliation, attendance workflows, and multi-branch growth in India.

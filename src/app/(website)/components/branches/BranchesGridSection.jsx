@@ -586,10 +586,7 @@ export default function BranchesGridSection({
               <div className="col-12 col-md-6 col-lg-4 reveal visible" key={b.id || idx}>
                 <article
                   id={b.id}
-                  className="card-x branch-card d-flex flex-column h-100 shadow-sm border bg-white rounded-4 overflow-hidden"
-                  style={{
-                    transition: "transform 0.3s ease, box-shadow 0.3s ease",
-                  }}
+                  className="branch-card d-flex flex-column h-100 shadow-sm border bg-white rounded-4 overflow-hidden"
                 >
                   {/* Branch Artwork / Image */}
                   <div className="branch-img position-relative overflow-hidden" style={{ height: "200px" }}>

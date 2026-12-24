@@ -37,7 +37,6 @@ export default function CartDrawer() {
                     width: "100%",
                     maxWidth: "420px",
                     zIndex: 1065,
-                    transition: "transform 0.3s ease-in-out",
                 }}
             >
                 {/* Header */}

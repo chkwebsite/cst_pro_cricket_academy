@@ -15,16 +15,18 @@ export default function FacilitiesSection({
   return (
     <section className="bg-navy">
       <div className="container">
-        <div className="text-center mb-5 reveal">
+        <div className="text-center mb-5" data-reveal>
           <span className="section-tag text-lime">{tag}</span>
           <h2 className="section-title">{title}</h2>
           <div className="divider"></div>
         </div>
         <div className="row g-4 text-center">
           {facilities.map((fac, idx) => (
-            <div className="col-6 col-lg-3 reveal" key={idx}>
-              <i className={`bi ${fac.icon} text-lime fs-1`}></i>
-              <h5 className="mt-2">{fac.title}</h5>
+            <div className="col-6 col-lg-3" key={idx} data-reveal>
+              <div className="p-3 rounded-4" style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)" }}>
+                <i className={`bi ${fac.icon} text-lime fs-1`}></i>
+                <h5 className="mt-2">{fac.title}</h5>
+              </div>
             </div>
           ))}
         </div>

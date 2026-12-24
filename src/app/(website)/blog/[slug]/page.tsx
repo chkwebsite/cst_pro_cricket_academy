@@ -238,7 +238,13 @@ export default async function BlogDetailPage({
                   15 Software Modules
                 </Link>
                 <Link href="/solutions" className="btn btn-sm btn-outline-dark rounded-pill px-3">
-                  Academy &amp; Club Solutions
+                  Cricket ERP Solutions
+                </Link>
+                <Link href="/ground-booking" className="btn btn-sm btn-outline-dark rounded-pill px-3">
+                  Cricket Ground Management
+                </Link>
+                <Link href="/matches" className="btn btn-sm btn-outline-dark rounded-pill px-3">
+                  Matches &amp; Scorecards
                 </Link>
                 <Link href="/price" className="btn btn-sm btn-outline-dark rounded-pill px-3">
                   Plans &amp; 1-Month Free Trial

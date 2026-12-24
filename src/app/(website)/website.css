@@ -1,12 +1,9 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Oswald:wght@500;600;700&family=Poppins:wght@500;600&display=swap');
+/* Fonts loaded via next/font/google in website layout for optimal Core Web Vitals */
 
 /* ==========================================================
    CST Cricket Academy - Custom styles (on top of Bootstrap 5)
    ========================================================== */
 :root {
-  --font-inter: 'Inter', system-ui, -apple-system, sans-serif;
-  --font-oswald: 'Oswald', sans-serif;
-  --font-poppins: 'Poppins', sans-serif;
   --navy: #071E26;
   --navy-2: #063D43;
   --red: #E51E3A;

@@ -1,3 +1,4 @@
+import { Inter, Oswald, Poppins } from "next/font/google";
 import "bootstrap/dist/css/bootstrap.min.css";
 import "bootstrap-icons/font/bootstrap-icons.css";
 import "slick-carousel/slick/slick.css";
@@ -6,6 +7,27 @@ import "./website.css";
 import "./cst-theme.css";
 import "./cst-polish.css";
 import "./saas-theme.css";
+
+const interFont = Inter({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-inter",
+  display: "swap",
+});
+
+const oswaldFont = Oswald({
+  subsets: ["latin"],
+  weight: ["500", "600", "700"],
+  variable: "--font-oswald",
+  display: "swap",
+});
+
+const poppinsFont = Poppins({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700", "800"],
+  variable: "--font-poppins",
+  display: "swap",
+});
 import { BootstrapJs } from "../components/utils/BootstrapClient";
 import GoogleTagManager from "../components/utils/GoogleTagManager";
 import { UserProvider } from "../next_panel/components/UserContext";
@@ -69,27 +91,37 @@ const websiteSchemaGraph = {
       areaServed: "IN",
     },
     {
+      "@type": "WebSite",
+      "@id": `${siteUrl}/#website`,
+      name: "CST Sports MIS",
+      alternateName: ["CST Sports", "CST MIS", "Cricket Academy MIS", "Sports ERP"],
+      url: siteUrl,
+      inLanguage: "en-IN",
+      publisher: { "@id": `${siteUrl}/#organization` },
+    },
+    {
       "@type": "SoftwareApplication",
       "@id": `${siteUrl}/#software`,
-      name: "CST Sports MIS — Cricket & Sports Academy Management Software",
-      alternateName: ["CST MIS", "Cricket Academy MIS", "Academy MIS", "Cricket MIS"],
+      name: "CST Sports MIS — Cricket Academy Management Software & Sports ERP",
+      alternateName: ["CST MIS", "Cricket Academy MIS", "Academy MIS", "Cricket MIS", "Cricket ERP", "Sports ERP"],
       applicationCategory: "BusinessApplication",
       operatingSystem: "Web, Android",
-      softwareVersion: "1.0.32",
+      softwareVersion: "1.0.38",
       url: siteUrl,
       screenshot: `${siteUrl}/images/website/cst-og-banner.png`,
       inLanguage: "en-IN",
-      keywords: PRIMARY_SEO_KEYWORDS.join(", "),
+      keywords: PRIMARY_SEO_KEYWORDS.slice(0, 18).join(", "),
       description:
-        "Cloud Cricket Academy Management Software and Sports Academy ERP Software for player admissions, 12-month fee matrix, attendance tracking, multi-branch operations, ground slots, matches, and tournaments.",
+        "Cloud Cricket Academy Management Software, Cricket ERP, and Sports Academy Management System for player admissions, 12-month fee matrix, attendance tracking, multi-branch operations, own and external ground bookings, matches, and tournaments.",
       featureList: [
         "Player & Admission Management",
         "12-Month Academy Fee Collection Matrix",
+        "Match Fee & Umpire Fee Management",
         "Digital Batch & Staff Attendance Tracking",
-        "Coach & Branch Operations Management",
-        "Multi-Branch Tenant Data Isolation",
-        "Cricket Match & Tournament NRR Standings",
-        "Online Turf Ground Slot Booking",
+        "Coach & Multi-Branch Operations Management",
+        "Own & External Cricket Ground Slot Management",
+        "Cricket Team Squads, Match Scheduling & Live Scorecards",
+        "Tournament Brackets & Automatic NRR Standings",
         "Flutter Android Companion Mobile App",
       ],
       offers: {
@@ -175,15 +207,11 @@ export default async function WebsiteLayout({ children }) {
   const session = await getServerSession();
 
   return (
-    <html lang="en">
-      <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Oswald:wght@500;600;700&family=Poppins:wght@400;500;600;700;800&display=swap"
-          rel="stylesheet"
-        />
-      </head>
+    <html
+      lang="en"
+      className={`${interFont.variable} ${oswaldFont.variable} ${poppinsFont.variable}`}
+    >
+      <head />
       <body>
         <script
           type="application/ld+json"

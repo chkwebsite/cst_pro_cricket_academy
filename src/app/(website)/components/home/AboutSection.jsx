@@ -1,3 +1,5 @@
+"use client";
+
 import Link from "next/link";
 
 export default function AboutSection({
@@ -16,7 +18,7 @@ export default function AboutSection({
   return (
     <section className="section" id="about">
       <div className="container split">
-        <div className="collage" data-reveal="left">
+        <div className="collage" data-reveal>
           <div className="media c1">
             <img
               src="/assets/img/about-1.jpg"
@@ -49,7 +51,7 @@ export default function AboutSection({
             <span>ACADEMY CLOUD SYSTEM</span>
           </div>
         </div>
-        <div data-reveal="right">
+        <div data-reveal>
           <span className="eyebrow">{tag}</span>
           <h2 className="title">
             THE OPERATING SYSTEM FOR

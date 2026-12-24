@@ -890,9 +890,8 @@ export default function GalleryGridSection({
                                                     <div
                                                         key={`album-photo-${img.id || idx}`}
                                                         className="col-6 col-sm-6 col-md-4 col-lg-3"
-                                                        onClick={() => openLightbox(idx)}
                                                     >
-                                                        <div className="gallery-photo-box">
+                                                        <div className="gallery-photo-box" onClick={() => openLightbox(idx)}>
                                                             {/* eslint-disable-next-line @next/next/no-img-element */}
                                                             <img
                                                                 src={img.image_path}
@@ -1051,13 +1050,15 @@ export default function GalleryGridSection({
                                                 <div
                                                     key={`alb-${album.id}`}
                                                     className="col-12 col-sm-6 col-lg-4"
-                                                    onClick={() => {
-                                                        setSelectedAlbum(album);
-                                                        setAlbumTab("photos");
-                                                        setSearchQuery("");
-                                                    }}
                                                 >
-                                                    <div className="gallery-album-box">
+                                                    <div
+                                                        className="gallery-album-box"
+                                                        onClick={() => {
+                                                            setSelectedAlbum(album);
+                                                            setAlbumTab("photos");
+                                                            setSearchQuery("");
+                                                        }}
+                                                    >
                                                         {/* Cover Image */}
                                                         <div className="gallery-album-img-wrap">
                                                             {/* eslint-disable-next-line @next/next/no-img-element */}

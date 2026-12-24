@@ -345,7 +345,7 @@ export default function CoachesGridSection({
               const hasImg = c.profile_image && !failedImages[c.id];
 
               return (
-                <div className="col-12 col-lg-6" key={c.id || idx}>
+                <div className="col-12 col-lg-6 reveal visible" key={c.id || idx}>
                   <div
                     className="modern-coach-card"
                     style={{ cursor: "pointer" }}
@@ -446,7 +446,7 @@ export default function CoachesGridSection({
             backgroundColor: "rgba(6, 20, 27, 0.85)",
             backdropFilter: "blur(8px)",
             zIndex: 99999,
-            animation: "fadeIn 0.2s ease-in-out",
+            animation: "fadeIn 0.2s ease",
           }}
           onClick={(e) => {
             if (e.target === e.currentTarget) setModalCoach(null);
@@ -459,7 +459,7 @@ export default function CoachesGridSection({
               maxWidth: "680px",
               maxHeight: "90vh",
               overflowY: "auto",
-              animation: "scaleIn 0.25s cubic-bezier(0.16, 1, 0.3, 1)",
+              animation: "scaleIn 0.2s ease",
             }}
           >
             {/* Modal Header */}

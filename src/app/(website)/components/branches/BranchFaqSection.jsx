@@ -69,34 +69,33 @@ export default function BranchFaqSection({
 
         {/* Accordion */}
         <div className="row justify-content-center">
-          <div className="col-12 col-lg-8 reveal">
-            <div className="accordion faq">
-              {faqs.map((faq, idx) => (
+          <div className="col-12 col-lg-8">
+            <div className="accordion faq reveal">
+              {faqs.map((faq, idx) => {
+                const isOpen = openIndex === idx;
+                return (
                 <div className="accordion-item shadow-sm mb-3 border rounded-3 overflow-hidden" key={idx}>
                   <h3 className="accordion-header">
                     <button
                       className={`accordion-button fw-bold text-navy ${
-                        openIndex === idx ? "" : "collapsed"
+                        isOpen ? "" : "collapsed"
                       }`}
                       type="button"
                       onClick={() => toggle(idx)}
-                      aria-expanded={openIndex === idx}
+                      aria-expanded={isOpen}
                     >
                       <i className="bi bi-question-circle text-red me-2"></i>
                       {faq.question}
                     </button>
                   </h3>
-                  <div
-                    className={`accordion-collapse collapse ${
-                      openIndex === idx ? "show" : ""
-                    }`}
-                  >
+                  <div className={`accordion-collapse collapse ${isOpen ? "show" : ""}`}>
                     <div className="accordion-body text-secondary small lh-lg bg-white">
                       {faq.answerNode || faq.answer}
                     </div>
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
 
             {/* Helpdesk Footer */}

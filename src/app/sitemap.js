@@ -12,6 +12,7 @@ export default async function sitemap() {
     "/features",
     "/mobile-app",
     "/price",
+    "/create-academy",
     "/reviews",
     "/blog",
     "/faq",

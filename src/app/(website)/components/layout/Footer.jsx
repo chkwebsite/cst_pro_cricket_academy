@@ -1,6 +1,15 @@
+"use client";
+
 import Link from "next/link";
 import AppDownloadButtons from "../app-download/AppDownloadButtons";
 import { COMPANY_CONTACT } from "../../data/platformData";
+
+const SOCIAL_LINKS = [
+  { href: "https://www.facebook.com", label: "CST Sports on Facebook", icon: "bi-facebook" },
+  { href: "https://www.instagram.com", label: "CST Sports on Instagram", icon: "bi-instagram" },
+  { href: "https://www.youtube.com", label: "CST Sports on YouTube", icon: "bi-youtube" },
+  { href: "https://www.linkedin.com", label: "CST Sports on LinkedIn", icon: "bi-linkedin" },
+];
 
 export default function Footer() {
   const currentYear = new Date().getFullYear();
@@ -48,78 +57,28 @@ export default function Footer() {
             </p>
 
             <div className="d-flex gap-2 align-items-center mb-3">
-              <a
-                href="https://www.facebook.com"
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="CST Sports on Facebook"
-                style={{
-                  width: "34px",
-                  height: "34px",
-                  borderRadius: "8px",
-                  background: "rgba(255,255,255,0.08)",
-                  display: "inline-flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  color: "#FFFFFF",
-                }}
-              >
-                <i className="bi bi-facebook"></i>
-              </a>
-              <a
-                href="https://www.instagram.com"
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="CST Sports on Instagram"
-                style={{
-                  width: "34px",
-                  height: "34px",
-                  borderRadius: "8px",
-                  background: "rgba(255,255,255,0.08)",
-                  display: "inline-flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  color: "#FFFFFF",
-                }}
-              >
-                <i className="bi bi-instagram"></i>
-              </a>
-              <a
-                href="https://www.youtube.com"
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="CST Sports on YouTube"
-                style={{
-                  width: "34px",
-                  height: "34px",
-                  borderRadius: "8px",
-                  background: "rgba(255,255,255,0.08)",
-                  display: "inline-flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  color: "#FFFFFF",
-                }}
-              >
-                <i className="bi bi-youtube"></i>
-              </a>
-              <a
-                href="https://www.linkedin.com"
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="CST Sports on LinkedIn"
-                style={{
-                  width: "34px",
-                  height: "34px",
-                  borderRadius: "8px",
-                  background: "rgba(255,255,255,0.08)",
-                  display: "inline-flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  color: "#FFFFFF",
-                }}
-              >
-                <i className="bi bi-linkedin"></i>
-              </a>
+              {SOCIAL_LINKS.map((s) => (
+                <a
+                  key={s.label}
+                  href={s.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={s.label}
+                  style={{
+                    width: "34px",
+                    height: "34px",
+                    borderRadius: "8px",
+                    background: "rgba(255,255,255,0.08)",
+                    color: "#FFFFFF",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    textDecoration: "none",
+                  }}
+                >
+                  <i className={`bi ${s.icon}`}></i>
+                </a>
+              ))}
             </div>
 
             <AppDownloadButtons variant="footer" />
@@ -132,6 +91,7 @@ export default function Footer() {
               <li><Link href="/">Home</Link></li>
               <li><Link href="/about">About Us</Link></li>
               <li><Link href="/price">Pricing Plans</Link></li>
+              <li><Link href="/create-academy">Create Academy</Link></li>
               <li><Link href="/mobile-app">Mobile App</Link></li>
               <li><Link href="/reviews">Customer Reviews</Link></li>
               <li><Link href="/blog">Insights &amp; Blog</Link></li>
@@ -147,11 +107,11 @@ export default function Footer() {
               <li><Link href="/features#player-management">Player Management</Link></li>
               <li><Link href="/features#admission-management">Admission Tracking</Link></li>
               <li><Link href="/features#fee-management">12-Month Fee Software</Link></li>
-              <li><Link href="/features#attendance-management">Digital Attendance</Link></li>
+              <li><Link href="/features#attendance-management">Cricket Attendance System</Link></li>
               <li><Link href="/features#coach-management">Coach &amp; Staff Portal</Link></li>
-              <li><Link href="/features#match-management">Match &amp; Scorecards</Link></li>
+              <li><Link href="/features#match-management">Match &amp; Fee Management</Link></li>
               <li><Link href="/features#tournament-management">Tournament Standings</Link></li>
-              <li><Link href="/features#branch-management">Multi-Branch Control</Link></li>
+              <li><Link href="/features#branch-management">Cricket ERP &amp; Branches</Link></li>
             </ul>
           </div>
 

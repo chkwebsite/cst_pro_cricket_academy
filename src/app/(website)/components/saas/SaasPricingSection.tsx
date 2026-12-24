@@ -178,7 +178,6 @@ export default function SaasPricingSection({
                     cursor: "pointer",
                     background: active ? "#10243A" : "transparent",
                     color: active ? "#FFFFFF" : "#142238",
-                    transition: "all 0.18s ease",
                   }}
                 >
                   {opt.label}

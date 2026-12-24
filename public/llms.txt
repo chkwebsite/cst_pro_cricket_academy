@@ -17,8 +17,8 @@ Depending on the modules enabled and user permissions for an academy, CST Academ
 - Sports programs and student program enrolments
 - Training batches and batch membership
 - Coach-to-batch and coach-to-program assignments
-- Monthly student fee tracking and 12-month collection records
-- Sports ground availability, slot bookings, and booking fee records
+- Monthly student fee tracking, 12-month collection records, and match fee management
+- Sports ground availability, own turf slot bookings, external ground management across academies, and booking fee records
 - Tournament and match management
 - Team, squad, and team-player management
 - Match innings, batting/bowling scorecards, match results, and tournament standings

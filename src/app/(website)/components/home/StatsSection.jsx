@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Building2, Users, Trophy, MapPin, ShieldCheck } from "lucide-react";
+import Link from "next/link";
+import { Building2, Users, Trophy, MapPin, ShieldCheck, PlusCircle, ArrowRight } from "lucide-react";
 
 export default function StatsSection({ initialStats = null }) {
   const [stats, setStats] = useState(
@@ -122,7 +123,7 @@ export default function StatsSection({ initialStats = null }) {
           {metricCards.map((item) => {
             const Icon = item.icon;
             return (
-              <div key={item.label} className="col-6 col-lg-3">
+              <div key={item.label} className="col-6 col-md-4 col-lg">
                 <div
                   style={{
                     background: "rgba(255,255,255,0.06)",
@@ -155,6 +156,51 @@ export default function StatsSection({ initialStats = null }) {
               </div>
             );
           })}
+
+          <div className="col-12 col-md-8 col-lg">
+            <Link
+              href="/create-academy"
+              className="text-decoration-none d-block h-100"
+              aria-label="Create Academy — 7-Step Setup and 1-Month Free Trial"
+            >
+              <div
+                style={{
+                  background: "linear-gradient(135deg, rgba(255,107,53,0.22) 0%, rgba(94,230,208,0.14) 100%)",
+                  border: "1.5px solid rgba(255,107,53,0.65)",
+                  borderRadius: "14px",
+                  padding: "18px 16px",
+                  height: "100%",
+                  display: "flex",
+                  flexDirection: "column",
+                  justifyContent: "space-between",
+                }}
+              >
+                <div className="d-flex align-items-center justify-content-between mb-2">
+                  <span style={{ fontSize: "12px", color: "#FFD5C2", fontWeight: 700 }}>
+                    Launch Today
+                  </span>
+                  <PlusCircle size={18} color="#FF6B35" />
+                </div>
+                <div
+                  style={{
+                    fontSize: "clamp(1.25rem, 2vw, 1.55rem)",
+                    fontWeight: 800,
+                    color: "#FFFFFF",
+                    lineHeight: 1.2,
+                  }}
+                >
+                  Create Academy
+                </div>
+                <div
+                  className="d-inline-flex align-items-center gap-1"
+                  style={{ fontSize: "11.5px", color: "#5EE6D0", marginTop: "4px", fontWeight: 700 }}
+                >
+                  <span>7-Step Setup &amp; Free Trial</span>
+                  <ArrowRight size={13} />
+                </div>
+              </div>
+            </Link>
+          </div>
         </div>
       </div>
     </section>

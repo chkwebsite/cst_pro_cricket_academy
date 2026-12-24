@@ -698,9 +698,7 @@ function MatchesContent() {
                     className={`match-card ${
                       isLive ? "match-card--live" : isRecent ? "match-card--recent" : "match-card--upcoming"
                     }`}
-                    data-reveal
                     style={{
-                      "--d": idx % 3,
                       cursor: "pointer",
                     }}
                     onClick={() => handleCardClick(m)}

@@ -1,24 +1,6 @@
 import React from "react";
 import Link from "next/link";
-import {
-  Users,
-  UserPlus,
-  CreditCard,
-  CalendarCheck,
-  Award,
-  Briefcase,
-  Building2,
-  Trophy,
-  Medal,
-  Shield,
-  MessageSquare,
-  BarChart3,
-  Lock,
-  Sparkles,
-  Wallet,
-  ArrowRight,
-  Check,
-} from "lucide-react";
+import { ArrowRight, Check, Users, UserPlus, CreditCard, CalendarCheck, Award, Briefcase, Building2, Trophy, Medal, Shield, MessageSquare, BarChart3, Lock, Sparkles, Wallet } from "lucide-react";
 import { PLATFORM_FEATURES } from "../../data/platformData";
 
 const ICON_MAP: Record<string, React.ElementType> = {

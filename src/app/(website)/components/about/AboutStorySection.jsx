@@ -21,8 +21,8 @@ export default function AboutStorySection({
     <section id="about">
       <div className="container">
         <div className="row align-items-center g-4 g-lg-5">
-          <div className="col-lg-6 reveal">
-            <div className="about-collage">
+          <div className="col-lg-6">
+            <div className="about-collage" data-reveal>
               <img
                 className="main"
                 src={mainImage}
@@ -44,7 +44,7 @@ export default function AboutStorySection({
               </span>
             </div>
           </div>
-          <div className="col-lg-6 reveal">
+          <div className="col-lg-6" data-reveal>
             <span className="section-tag">{tag}</span>
             <h2 className="section-title">{title}</h2>
             <div className="divider"></div>

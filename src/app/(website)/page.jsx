@@ -15,17 +15,22 @@ import {
   Layers,
   Trophy,
 } from "lucide-react";
-import { createWebsiteMetadata } from "./components/lib/seo";
 import {
-  getVerifiedPlatformStats,
-  getVerifiedSubscriptionPlans,
-} from "@/app/components/lib/public-platform-data";
+  buildFaqSchema,
+  createWebsiteMetadata,
+} from "./components/lib/seo";
 import {
   BEFORE_AFTER_COMPARISON,
   HOW_IT_WORKS_STEPS,
   MULTI_BRANCH_CAPABILITIES,
+  SAAS_FAQS,
   SECURITY_PILLARS,
 } from "./data/platformData";
+import { BLOG_ARTICLES } from "./data/blogData";
+import {
+  getVerifiedPlatformStats,
+  getVerifiedSubscriptionPlans,
+} from "@/app/components/lib/public-platform-data";
 import StatsSection from "./components/home/StatsSection";
 import AppDownloadButtons from "./components/app-download/AppDownloadButtons";
 import FeatureCardsGrid from "./components/saas/FeatureCardsGrid";
@@ -42,31 +47,31 @@ export const dynamic = "force-dynamic";
 
 export const metadata = createWebsiteMetadata({
   title: {
-    absolute: "CST Sports MIS – Cricket & Sports Academy Management Software",
+    absolute: "CST Sports MIS – Cricket Academy Management Software & Sports ERP",
   },
   description:
-    "CST Sports MIS is India's cloud Cricket Academy Management Software and Sports Management System for player admissions, fees, attendance, coaches, matches & tournaments.",
+    "Cloud Cricket Academy Management Software, Cricket ERP & Sports Management System for player admissions, 12-month fee tracking, attendance, grounds, matches & tournaments.",
   path: "/",
   keywords: [
     "Cricket Academy Management Software",
     "Cricket Academy Software",
     "Cricket Academy Management System",
     "Cricket Academy MIS",
-    "Academy MIS",
-    "Cricket MIS",
-    "CST MIS",
     "Sports Academy Management Software",
     "Sports Management System",
-    "Cricket Academy Fee Management Software",
-    "Cricket Player Management Software",
-    "Cricket Coaching Management Software",
+    "Cricket ERP",
+    "Sports ERP",
+    "Academy Fee Management Software",
+    "Cricket Ground Management",
+    "Cricket Match Management Software",
+    "Cricket Tournament Management Software",
   ],
-  ogTitle: "CST Sports MIS – Cricket & Sports Academy Management Software",
+  ogTitle: "CST Sports MIS – Cricket Academy Management Software & Sports ERP",
   ogDescription:
-    "Manage your academy on CST Sports MIS: streamline player admissions, 12-month fee tracking, digital attendance, coaches, grounds, matches, and tournaments.",
-  twitterTitle: "CST Sports MIS – Cricket & Sports Academy Management Software",
+    "Run your academy on CST Sports MIS: streamline player admissions, 12-month fees, match fees, digital attendance, own & external grounds, scorecards, and tournaments.",
+  twitterTitle: "CST Sports MIS – Cricket Academy Management Software & Sports ERP",
   twitterDescription:
-    "Cloud Cricket Academy MIS and Sports Management System for Indian cricket and multi-sport academies.",
+    "Cloud Cricket Academy MIS, Cricket ERP, and Sports Management System for Indian cricket and multi-sport academies.",
 });
 
 const SECURITY_ICONS = [KeyRound, Lock, Building2, Server, ShieldCheck, Database];
@@ -78,8 +83,15 @@ export default async function HomePage() {
     getVerifiedSubscriptionPlans(),
   ]);
 
+  const faqSchema = buildFaqSchema(SAAS_FAQS);
+
   return (
     <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }}
+      />
+
       {/* 5. HERO SECTION */}
       <section
         className="saas-section saas-section--dark"
@@ -89,13 +101,13 @@ export default async function HomePage() {
           <div className="row g-5 align-items-center">
             <div className="col-lg-6">
               <span className="saas-eyebrow">
-                Sports Academy Management Software India
+                Cricket Academy Management Software &amp; Sports ERP
               </span>
               <h1 className="saas-h1">
-                RUN YOUR SPORTS ACADEMY <em>SMARTER.</em>
+                RUN YOUR CRICKET &amp; SPORTS ACADEMY <em>SMARTER.</em>
               </h1>
               <p className="saas-lead mb-4">
-                One Powerful Platform to Manage Players, Admissions, Fees, Attendance, Coaches, Matches and Tournaments.
+                One cloud Cricket Academy MIS to manage players, admissions, 12-month fees, batch attendance, coaches, own &amp; external grounds, matches, and tournaments.
               </p>
 
               <div className="saas-hero-cta-group mb-3">
@@ -286,13 +298,8 @@ export default async function HomePage() {
               <div className="row g-3 mb-4">
                 <div className="col-sm-6">
                   <div
-                    style={{
-                      background: "#F7F9FC",
-                      border: "1px solid #E3EAF3",
-                      borderRadius: "14px",
-                      padding: "14px",
-                      height: "100%",
-                    }}
+                    className="p-3 h-100 rounded-4"
+                    style={{ background: "#F7F9FC", border: "1px solid #E3EAF3" }}
                   >
                     <h3 className="saas-h3" style={{ fontSize: "15px" }}>
                       Our Vision
@@ -304,13 +311,8 @@ export default async function HomePage() {
                 </div>
                 <div className="col-sm-6">
                   <div
-                    style={{
-                      background: "#F7F9FC",
-                      border: "1px solid #E3EAF3",
-                      borderRadius: "14px",
-                      padding: "14px",
-                      height: "100%",
-                    }}
+                    className="p-3 h-100 rounded-4"
+                    style={{ background: "#F7F9FC", border: "1px solid #E3EAF3" }}
                   >
                     <h3 className="saas-h3" style={{ fontSize: "15px" }}>
                       Our Mission
@@ -436,7 +438,7 @@ export default async function HomePage() {
                   <h3 className="saas-h3">
                     Matches, Squads &amp; Tournament Standings
                   </h3>
-                    <p style={{ fontSize: "13.5px", color: "#687487", margin: 0, lineHeight: "1.65" }}>
+                  <p style={{ fontSize: "13.5px", color: "#687487", margin: 0, lineHeight: "1.65" }}>
                     Enforce 11-player squad validation before match scoring, track innings targets, and sync fixtures &amp; NRR points tables to the public website.
                   </p>
                 </div>
@@ -482,9 +484,7 @@ export default async function HomePage() {
             {MULTI_BRANCH_CAPABILITIES.map((item, idx) => (
               <div key={item.title} className="col-md-6 col-lg-4">
                 <div className="saas-card h-100">
-                  <div
-                    className="d-flex align-items-center justify-content-between mb-3"
-                  >
+                  <div className="d-flex align-items-center justify-content-between mb-3">
                     <span
                       style={{
                         width: "36px",
@@ -617,7 +617,8 @@ export default async function HomePage() {
               return (
                 <div key={item.step} className="col-lg-4">
                   <div className="saas-card h-100 text-center p-4">
-                    <div className="d-inline-flex align-items-center justify-content-center mb-3"
+                    <div
+                      className="d-inline-flex align-items-center justify-content-center mb-3"
                       style={{
                         width: "56px",
                         height: "56px",
@@ -700,7 +701,7 @@ export default async function HomePage() {
       {/* 17. PRICING SECTION (Live Subscription Config from MySQL) */}
       <SaasPricingSection plans={verifiedPlans} />
 
-      {/* 18. ACADEMY TESTIMONIALS (Verified / Honest Development Placeholder) */}
+      {/* 18. ACADEMY TESTIMONIALS */}
       <VerifiedReviewsSection />
 
       {/* 19. BLOG & SEO CONTENT PREVIEW */}
@@ -717,7 +718,7 @@ export default async function HomePage() {
               </p>
             </div>
             <Link href="/blog" className="saas-btn saas-btn--outline">
-              <span>View All 8 Articles</span>
+              <span>View All {BLOG_ARTICLES.length} Articles</span>
               <ArrowRight size={15} />
             </Link>
           </div>
@@ -726,7 +727,7 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* 20. FAQ SECTION (10 Verified Questions) */}
+      {/* 20. FAQ SECTION */}
       <SaasFaqSection />
 
       {/* 21. FINAL CALL TO ACTION */}

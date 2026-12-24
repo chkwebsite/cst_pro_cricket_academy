@@ -69,7 +69,9 @@ export default function CartLoginModal({ isOpen, onClose, product = null }) {
                                     {product.image || product.primary_image ? (
                                         <img
                                             src={(product.image || product.primary_image).trim()}
-                                            alt=""
+                                            alt={product.product_name || product.name || "Sports academy store item"}
+                                            width={42}
+                                            height={42}
                                             className="w-100 h-100 object-fit-contain"
                                         />
                                     ) : (

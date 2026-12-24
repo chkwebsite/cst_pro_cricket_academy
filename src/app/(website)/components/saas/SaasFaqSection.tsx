@@ -57,6 +57,7 @@ export default function SaasFaqSection({
                         : "1px solid #E3EAF3",
                       borderRadius: "14px",
                       overflow: "hidden",
+                      transition: "border-color 0.2s ease",
                     }}
                   >
                     <button
@@ -86,6 +87,7 @@ export default function SaasFaqSection({
                         <ChevronDown size={18} color="#687487" className="flex-shrink-0" />
                       )}
                     </button>
+
                     {isOpen && (
                       <div
                         style={{

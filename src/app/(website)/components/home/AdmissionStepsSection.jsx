@@ -31,7 +31,7 @@ export default function AdmissionStepsSection({
         </div>
         <div className="grid grid--3 steps" style={{ maxWidth: "1100px", margin: "0 auto" }}>
           {steps.map((step, idx) => (
-            <div className="card step" data-reveal style={{ "--d": idx }} key={idx}>
+            <div className="card step" key={idx} data-reveal>
               <div className="step__no">{step.no}</div>
               <h3>{step.title}</h3>
               <p>{step.desc}</p>

@@ -28,7 +28,7 @@ export default function SupportExpertsSection({
   return (
     <section className="support-section-dark">
       <div className="container">
-        <div className="text-center mb-5">
+        <div className="text-center mb-5 reveal">
           <div className="team-tag-cyan mb-2">
             <span style={{ fontSize: "1.2rem", lineHeight: 1 }}>—</span> {tag.toUpperCase()}
           </div>
@@ -44,7 +44,7 @@ export default function SupportExpertsSection({
         </div>
         <div className="row g-4 justify-content-center">
           {experts.map((exp, idx) => (
-            <div className="col-sm-6 col-lg-3" key={idx}>
+            <div className="col-sm-6 col-lg-3 reveal" key={idx}>
               <div className="support-card-dark">
                 <div className="support-icon-wrap">
                   <i className={`bi ${exp.icon}`}></i>

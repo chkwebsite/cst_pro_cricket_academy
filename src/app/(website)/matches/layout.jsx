@@ -1,24 +1,25 @@
 import { createWebsiteMetadata } from "../components/lib/seo";
 
 export const metadata = createWebsiteMetadata({
-  title: "Cricket Match Scheduling & Live Scorecards",
+  title: "Cricket Match, Team & Match Fee Management Software",
   description:
-    "View fixtures, playing XI squads, match results, batting and bowling scorecards, and umpire assignments powered by CST Sports Match Management.",
+    "Manage cricket matches, Team A & Team B squads, external grounds, umpire fees, match fee collection, and live batting & bowling scorecards inside CST Sports MIS.",
   path: "/matches",
   keywords: [
+    "Match Management",
     "Cricket Match Management Software",
+    "Cricket Team Management",
+    "Match Fee Management",
+    "Match Fee",
+    "MIS Cricket",
     "Cricket MIS",
-    "Live Cricket Scorecard System",
-    "Cricket Player Management Software",
-    "Umpire Assignment Software",
-    "Academy MIS",
   ],
-  ogTitle: "Match Scheduling & Scorecards | CST Sports MIS",
+  ogTitle: "Match, Team & Match Fee Management Software | CST Sports MIS",
   ogDescription:
-    "Schedule academy and club matches, assign squads and umpires, and publish live ball-by-ball or inning scorecards.",
-  twitterTitle: "Cricket Match Management & Scorecards | CST Sports MIS",
+    "Schedule academy and external-ground matches, validate 11-player squads, track match fees and umpires, and publish live innings scorecards.",
+  twitterTitle: "Cricket Match, Team & Match Fee Management | CST Sports MIS",
   twitterDescription:
-    "Track fixtures, squads, match officials, and detailed scorecards in CST Sports MIS.",
+    "Track fixtures, teams, match fees, ground booking statuses, and live scorecards in CST Sports MIS.",
 });
 
 export default function MatchesLayout({ children }) {

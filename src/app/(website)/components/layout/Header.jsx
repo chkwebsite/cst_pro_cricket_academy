@@ -22,6 +22,7 @@ export default function Header() {
   const pathname = usePathname();
   const { user, isLoggedIn, logout } = useUser();
   const { itemCount, setDrawerOpen } = useCart();
+
   const [isSticky, setIsSticky] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
@@ -29,7 +30,6 @@ export default function Header() {
   const userDropdownRef = useRef(null);
 
   const displayName = getDisplayName(user);
-
   const closeNav = () => setNavOpen(false);
 
   useEffect(() => {
@@ -175,7 +175,7 @@ export default function Header() {
                   <span className="d-none d-sm-inline text-truncate" style={{ maxWidth: "96px" }}>
                     {displayName}
                   </span>
-                  <i className="bi bi-chevron-down" style={{ fontSize: "11px" }}></i>
+                  <i className="bi bi-chevron-down small"></i>
                 </button>
 
                 {userDropdownOpen && (
@@ -184,7 +184,7 @@ export default function Header() {
                       position: "absolute",
                       top: "calc(100% + 8px)",
                       right: 0,
-                      minWidth: "205px",
+                      minWidth: "215px",
                       background: "#fff",
                       borderRadius: "14px",
                       padding: "8px",
@@ -291,7 +291,7 @@ export default function Header() {
               top: 0,
               right: 0,
               bottom: 0,
-              width: "min(320px, 88vw)",
+              width: "min(330px, 88vw)",
               background: "#FFFFFF",
               zIndex: 1100,
               padding: "20px",
@@ -338,26 +338,28 @@ export default function Header() {
               </div>
 
               <div style={{ display: "grid", gap: "4px" }}>
-                {SAAS_NAV_LINKS.map((item) => (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    onClick={closeNav}
-                    style={{
-                      padding: "10px 12px",
-                      borderRadius: "10px",
-                      fontSize: "14.5px",
-                      fontWeight: 600,
-                      textDecoration: "none",
-                      color: isNavActive(item.href) ? "#FF6B35" : "#142238",
-                      background: isNavActive(item.href)
-                        ? "rgba(255, 107, 53, 0.1)"
-                        : "transparent",
-                    }}
-                  >
-                    {item.label}
-                  </Link>
-                ))}
+                {SAAS_NAV_LINKS.map((item) => {
+                  const active = isNavActive(item.href);
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      onClick={closeNav}
+                      style={{
+                        display: "block",
+                        padding: "10px 12px",
+                        borderRadius: "10px",
+                        fontSize: "14.5px",
+                        fontWeight: 600,
+                        textDecoration: "none",
+                        color: active ? "#FF6B35" : "#142238",
+                        background: active ? "rgba(255, 107, 53, 0.1)" : "transparent",
+                      }}
+                    >
+                      {item.label}
+                    </Link>
+                  );
+                })}
               </div>
             </div>
 

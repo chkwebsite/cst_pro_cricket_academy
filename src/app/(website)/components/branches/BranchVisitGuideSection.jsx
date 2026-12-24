@@ -53,7 +53,7 @@ export default function BranchVisitGuideSection({
         <div className="row g-4">
           {steps.map((st, idx) => (
             <div className="col-12 col-md-6 col-lg-3 reveal" key={idx}>
-              <div className="card-x h-100 p-4 rounded-4 bg-light border shadow-sm d-flex flex-column justify-content-between position-relative overflow-hidden">
+              <div className="card-x hover-lift h-100 p-4 rounded-4 bg-light border shadow-sm d-flex flex-column justify-content-between position-relative overflow-hidden">
                 {/* Step Number Background Accent */}
                 <span
                   className="position-absolute end-0 top-0 fw-bold text-navy opacity-10 pe-3 pt-2"
@@ -90,7 +90,7 @@ export default function BranchVisitGuideSection({
         </div>
 
         {/* Action Button */}
-        <div className="text-center mt-5">
+        <div className="text-center mt-5 reveal">
           <Link
             href="/contact"
             className="btn btn-navy btn-md rounded-pill px-4 me-2 mb-2 shadow-sm"

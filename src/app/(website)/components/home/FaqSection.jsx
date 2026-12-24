@@ -42,11 +42,11 @@ export default function FaqSection({
           </h2>
         </div>
 
-        <div className="faq" data-reveal>
+        <div className="faq">
           {faqs.map((item, idx) => {
             const isOpen = openIdx === idx;
             return (
-              <div key={idx} className={`faq__item ${isOpen ? "is-open" : ""}`}>
+              <div key={idx} className={`faq__item ${isOpen ? "is-open" : ""}`} data-reveal>
                 <button
                   type="button"
                   className="faq__q"
@@ -56,14 +56,7 @@ export default function FaqSection({
                   <span>{item.q}</span>
                   <i></i>
                 </button>
-                <div
-                  className="faq__a"
-                  style={{
-                    height: isOpen ? "auto" : "0px",
-                    overflow: "hidden",
-                    transition: "height 0.4s cubic-bezier(.22,.8,.24,1)",
-                  }}
-                >
+                <div className="faq__a">
                   <p>{item.a}</p>
                 </div>
               </div>

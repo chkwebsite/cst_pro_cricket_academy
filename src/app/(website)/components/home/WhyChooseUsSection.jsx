@@ -200,9 +200,9 @@ export default function WhyChooseUsSection({
           {FEATURES_DATA.map((item, idx) => (
             <div
               className="feature feature--clickable"
-              data-reveal
-              style={{ "--d": idx }}
               key={item.id}
+              data-reveal
+              style={{ "--d": idx % 4 }}
               onClick={() => setSelectedFeature(item)}
               role="button"
               tabIndex={0}
@@ -349,7 +349,6 @@ export default function WhyChooseUsSection({
               </div>
             </div>
           </div>
-        </div>
       )}
     </section>
   );

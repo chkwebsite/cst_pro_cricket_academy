@@ -344,10 +344,9 @@ export default function ProgramsListSection() {
 
                 return (
                   <article
+                    key={p.id}
                     className="card program d-flex flex-column h-100"
                     data-reveal
-                    style={{ "--d": i % 4 }}
-                    key={p.id}
                   >
                     <div
                       className="media ratio-43 position-relative"

@@ -16,31 +16,31 @@ export default function CtaSection({
   return (
     <section className="section" id="cta">
       <div className="container">
-        <div className="cta" data-reveal="zoom">
-          <h2 className="title">
-            {title.includes("JOURNEY") ? (
-              <>
-                YOUR CRICKET JOURNEY<br />STARTS HERE.
-              </>
-            ) : (
-              title
-            )}
-          </h2>
-          <p className="lead">{subtitle}</p>
-          <div className="hero__cta">
-            <button
-              type="button"
-              className="btn btn--red"
-              onClick={openModal}
-            >
-              {buttonText}
-            </button>
-            <Link className="btn btn--ghost" href={contactLink}>
-              {contactText}
-            </Link>
+        <div className="cta" data-reveal>
+            <h2 className="title">
+              {title.includes("JOURNEY") ? (
+                <>
+                  YOUR CRICKET JOURNEY<br />STARTS HERE.
+                </>
+              ) : (
+                title
+              )}
+            </h2>
+            <p className="lead">{subtitle}</p>
+            <div className="hero__cta">
+              <button
+                type="button"
+                className="btn btn--red"
+                onClick={openModal}
+              >
+                {buttonText}
+              </button>
+              <Link className="btn btn--ghost" href={contactLink}>
+                {contactText}
+              </Link>
+            </div>
           </div>
         </div>
-      </div>
     </section>
   );
 }

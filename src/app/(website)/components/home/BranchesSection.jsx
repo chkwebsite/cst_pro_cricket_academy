@@ -720,7 +720,7 @@ export default function BranchesSection({
         )}
 
         {/* Bottom CTA */}
-        <div className="center" style={{ marginTop: "40px" }} data-reveal>
+        <div className="center" data-reveal style={{ marginTop: "40px" }}>
           <Link className="btn btn--navy" href={targetLink}>
             View All Branches →
           </Link>

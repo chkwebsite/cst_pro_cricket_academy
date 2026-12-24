@@ -202,7 +202,7 @@ export default function MisPreviewShowcase({
                 cursor: "pointer",
                 background: isSelected ? "#FF6B35" : "rgba(255,255,255,0.08)",
                 color: "#FFFFFF",
-                transition: "background-color 0.18s ease",
+                transition: "all 0.2s ease",
               }}
             >
               <Icon size={15} />

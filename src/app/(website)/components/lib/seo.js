@@ -11,7 +11,7 @@ export const CORE_PILLAR_KEYWORDS = [
   "Cricket Academy Management System",
   "Cricket Academy MIS",
   "Sports Management System",
-  "CST MIS",
+  "Cricket ERP",
 ];
 
 export const PRIMARY_SEO_KEYWORDS = [
@@ -22,16 +22,29 @@ export const PRIMARY_SEO_KEYWORDS = [
   "Academy MIS",
   "Cricket MIS",
   "CST MIS",
+  "Sports MIS",
+  "MIS Cricket",
   "Sports Academy Management Software",
   "Sports Management System",
+  "Sports Academy ERP Software",
+  "Cricket ERP",
+  "Sports ERP",
+  "ERP Software",
+  "Cricket Software",
+  "Academy Software",
+  "Academy Management",
+  "Cricket Management",
   "Cricket Academy Fee Management Software",
+  "Academy Fee Management Software",
+  "Match Fee Management",
   "Cricket Player Management Software",
   "Cricket Coaching Management Software",
-  "Academy Fee Management Software",
   "Cricket Attendance Management System",
   "Cricket Match Management Software",
   "Cricket Tournament Management Software",
-  "Sports Academy ERP Software",
+  "Cricket Team Management",
+  "Cricket Ground Management",
+  "Ground Management",
   "Multi Branch Academy Management Software",
 ];
 
@@ -94,6 +107,40 @@ export function buildBreadcrumbSchema(items = []) {
       name: item.name,
       item: buildAbsoluteUrl(item.path),
     })),
+  };
+}
+
+export function buildFaqSchema(faqs = []) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: (Array.isArray(faqs) ? faqs : []).map((item) => ({
+      "@type": "Question",
+      name: item.q,
+      acceptedAnswer: {
+        "@type": "Answer",
+        text: item.a,
+      },
+    })),
+  };
+}
+
+export function buildWebPageSchema({
+  title,
+  description,
+  path = "/",
+}) {
+  const url = buildAbsoluteUrl(path);
+  return {
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    "@id": `${url}#webpage`,
+    url,
+    name: title,
+    description,
+    inLanguage: "en-IN",
+    isPartOf: { "@id": `${SITE_URL}/#website` },
+    about: { "@id": `${SITE_URL}/#software` },
   };
 }
 

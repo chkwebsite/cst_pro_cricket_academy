@@ -9,24 +9,28 @@ import FeatureCardsGrid from "../components/saas/FeatureCardsGrid";
 import MisPreviewShowcase from "../components/saas/MisPreviewShowcase";
 
 export const metadata = createWebsiteMetadata({
-  title: "15 Academy Management Modules & Features",
+  title: "15 Academy Management Modules, Cricket ERP & MIS Features",
   description:
-    "Explore 15 modules in CST Sports MIS: player admissions, 12-month sports fee management, batch attendance, coaches, branches, matches, and tournaments.",
+    "Explore 15 live modules in CST Sports MIS: Cricket ERP, player management, 12-month fee software, match fee management, digital attendance, ground management, and tournaments.",
   path: "/features",
   keywords: [
     "Sports Academy ERP Software",
+    "Cricket ERP",
+    "Sports ERP",
     "Cricket Player Management Software",
     "Cricket Attendance Management System",
     "Cricket Academy Fee Management Software",
-    "Cricket Coaching Management Software",
+    "Match Fee Management",
+    "Cricket Ground Management",
+    "Cricket Team Management",
     "Cricket Academy MIS",
   ],
-  ogTitle: "CST Sports MIS Features — 15 Modules for Sports Academies",
+  ogTitle: "CST Sports MIS Features — 15 Modules & Cricket ERP Capabilities",
   ogDescription:
-    "Player records, admissions, 12-month fee matrix, attendance tracking, multi-branch isolation, matches, tournaments, and role-based access control.",
-  twitterTitle: "15 Sports Academy Management Features | CST Sports MIS",
+    "Player records, admissions, 12-month fee matrix, match fees, digital attendance, own & external ground management, tournaments, and RBAC.",
+  twitterTitle: "15 Cricket ERP & Academy Management Features | CST Sports MIS",
   twitterDescription:
-    "See every implemented module inside CST Sports MIS, from player onboarding and fee collection to live match scorecards.",
+    "See every implemented module inside CST Sports MIS, from player onboarding and fee collection to external ground bookings and live scorecards.",
 });
 
 export default function FeaturesPage() {

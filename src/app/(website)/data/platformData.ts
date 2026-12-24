@@ -582,6 +582,16 @@ export const SAAS_FAQS: FaqItem[] = [
     a: "Yes. CST Sports enforces role-based access control, academy-wise & branch-wise tenant data isolation, secure token authentication, and parameterized MySQL queries.",
   },
   {
+    category: "Ground & Match Ops",
+    q: "How does Cricket Ground Management & External Ground Booking work?",
+    a: "Academies can manage their own turf pitch slots or book shared external grounds right inside the Match Creation workflow. Before any booking is submitted, the platform runs a cross-academy conflict check across all dates and time slots, creates a linked Pending request for Super Admin review, and synchronizes status updates (Confirmed, Rejected, or Cancelled) directly to match details.",
+  },
+  {
+    category: "Matches & Fees",
+    q: "Does CST Sports MIS handle Cricket Team Management and Match Fee Management?",
+    a: "Yes. You can build internal academy squads and external club rosters, enforce squad readiness before match scoring, and automatically calculate or track Team A, Team B, per-player match fees, and umpire payment ledgers alongside monthly program fees.",
+  },
+  {
     category: "Demo",
     q: "How can I book a free demo?",
     a: "Fill out the demo enquiry form on our Contact Us page or at the bottom of the homepage with your academy name, contact number, city, and player count. Your enquiry saves directly to our lead team for a personalized walkthrough.",

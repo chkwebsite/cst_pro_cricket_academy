@@ -280,7 +280,7 @@ export default async function CoachDetailPage({ params }) {
                 <div className="col-6 col-md-3">
                   <div className="stat-card p-3">
                     <div className="num" style={{ fontSize: "2.2rem" }}>
-                      {Number(coach.experience_years || 0)}
+                      {coach.experience_years || "5+"}
                     </div>
                     <small>Years Exp.</small>
                   </div>
