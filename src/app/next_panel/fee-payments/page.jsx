@@ -5,6 +5,9 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useUser } from "../components/UserContext";
 import Pagination from "../components/Pagination";
+import useCurrentUser, { ROLES } from "../teams/useCurrentUser";
+import useOrgOptions from "../teams/useOrgOptions";
+import OrganizationScopeFilters from "../components/OrganizationScopeFilters";
 
 const PAYMENT_MODES = ["Cash", "UPI", "Card", "Bank Transfer", "Cheque"];
 const PAYMENT_STATUSES = ["Paid", "Refunded", "Cancelled"];
@@ -58,6 +61,8 @@ export default function FeePaymentsPage() {
     const PAGE_SIZE = 10;
 
     // Filters (all supported server-side by GET /api/fee-payments)
+    const [academyId, setAcademyId] = useState("");
+    const [branchId, setBranchId] = useState("");
     const [search, setSearch] = useState(""); // client-side only
     const [paymentMode, setPaymentMode] = useState("");
     const [status, setStatus] = useState("");
@@ -65,10 +70,13 @@ export default function FeePaymentsPage() {
     const [dateTo, setDateTo] = useState("");
 
     const { user } = useUser();
+    const me = useCurrentUser();
+    const { academies, branches } = useOrgOptions(me);
     const hasSessionUser = Boolean(user);
-    const userAcademyId = user?.academy_id;
-    const hasAssignedAcademy =
-        userAcademyId !== null && userAcademyId !== undefined && userAcademyId !== "" && Number(userAcademyId) !== 0;
+    const isSuperAdmin = me.isSuper;
+    const isBranchAdmin = me.role === ROLES.BRANCH;
+    const effectiveAcademyId = isSuperAdmin ? academyId : (me.academyId ? String(me.academyId) : "");
+    const effectiveBranchId = isBranchAdmin ? (me.branchId ? String(me.branchId) : "") : branchId;
 
     // If navigated with fee_status_id query param, forward immediately to record payment form
     useEffect(() => {
@@ -89,6 +97,8 @@ export default function FeePaymentsPage() {
             setError(null);
             try {
                 const params = new URLSearchParams();
+                if (effectiveAcademyId) params.set("academy_id", effectiveAcademyId);
+                if (effectiveBranchId) params.set("branch_id", effectiveBranchId);
                 if (paymentMode) params.set("payment_mode", paymentMode);
                 if (status) params.set("status", status);
                 if (dateFrom) params.set("date_from", dateFrom);
@@ -110,12 +120,9 @@ export default function FeePaymentsPage() {
             clearTimeout(timer);
             controller.abort();
         };
-    }, [hasSessionUser, paymentMode, status, dateFrom, dateTo]);
+    }, [hasSessionUser, effectiveAcademyId, effectiveBranchId, paymentMode, status, dateFrom, dateTo]);
 
-    // The API has no academy filter on payments, so academy-bound users only see their own
-    const scoped = hasAssignedAcademy
-        ? payments.filter((p) => Number(p.academy_id) === Number(userAcademyId))
-        : payments;
+    const scoped = payments;
 
     // The API has no text search, so this filters the loaded rows
     const needle = search.trim().toLowerCase();
@@ -129,7 +136,7 @@ export default function FeePaymentsPage() {
 
     useEffect(() => {
         setPage(1);
-    }, [search, paymentMode, status, dateFrom, dateTo]);
+    }, [effectiveAcademyId, effectiveBranchId, search, paymentMode, status, dateFrom, dateTo]);
 
     const totalPages = Math.ceil(visible.length / PAGE_SIZE) || 1;
     const pagedItems = visible.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
@@ -143,6 +150,8 @@ export default function FeePaymentsPage() {
 
     const handleClear = (e) => {
         e.preventDefault();
+        setAcademyId("");
+        setBranchId("");
         setSearch("");
         setPaymentMode("");
         setStatus("");
@@ -184,6 +193,21 @@ export default function FeePaymentsPage() {
 
                 <div className="col-sm-12">
                     <div className="d-flex flex-wrap align-items-center gap-3">
+                        <OrganizationScopeFilters
+                            me={me}
+                            academies={academies}
+                            branches={branches}
+                            academyId={academyId}
+                            branchId={branchId}
+                            hideLabels
+                            idPrefix="fee-payments"
+                            onAcademyChange={(val) => {
+                                setAcademyId(val);
+                                setBranchId("");
+                            }}
+                            onBranchChange={(val) => setBranchId(val)}
+                        />
+
                         <div className="input-group" style={{ maxWidth: "260px" }}>
                             <span className="input-group-text bg-white"><Search size={18} /></span>
                             <input type="text" className="form-control" placeholder="Txn no, fee type, player, remarks" value={search} onChange={(e) => setSearch(e.target.value)} />

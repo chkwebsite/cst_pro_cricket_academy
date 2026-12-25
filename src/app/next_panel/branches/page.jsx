@@ -57,13 +57,6 @@ export default function BranchesPage() {
     const effectiveAcademyId = isSuper ? academyId : (userAcademyId || academyId);
 
     const loadBranches = async () => {
-        // If super admin and no academy is selected yet, do not fetch
-        if (isSuper && !effectiveAcademyId) {
-            setBranches([]);
-            setLoading(false);
-            return;
-        }
-
         setLoading(true);
         setError(null);
 
@@ -102,7 +95,6 @@ export default function BranchesPage() {
         setStatus("");
         if (isSuper) {
             setAcademyId("");
-            setBranches([]);
         } else {
             setTimeout(() => loadBranches(), 0);
         }
@@ -198,10 +190,7 @@ export default function BranchesPage() {
                                 title="Filter branch list by academy"
                             >
                                 {isSuper && (
-                                    <>
-                                        <option value="">-- Select Academy --</option>
-                                        <option value="all">All Academies</option>
-                                    </>
+                                    <option value="">All Academies</option>
                                 )}
                                 {academies.map((ac) => (
                                     <option key={ac.id} value={ac.id}>
@@ -227,15 +216,6 @@ export default function BranchesPage() {
 
                         {loading ? (
                             <div className="text-center py-5 text-muted">Loading branches...</div>
-                        ) : isSuper && !academyId ? (
-                            <div className="text-center py-5">
-                                <div className="text-muted fw-semibold mb-1">
-                                    Please select an academy to view its branch list.
-                                </div>
-                                <small className="text-secondary">
-                                    Super Admin: Use the Academy dropdown above to choose an academy.
-                                </small>
-                            </div>
                         ) : branches.length === 0 ? (
                             <div className="text-center py-5 text-muted">No branches found for selected filters.</div>
                         ) : (

@@ -24,6 +24,9 @@ import {
 } from "lucide-react";
 import { useUser } from "../components/UserContext";
 import Pagination from "../components/Pagination";
+import useCurrentUser, { ROLES } from "../teams/useCurrentUser";
+import useOrgOptions from "../teams/useOrgOptions";
+import OrganizationScopeFilters from "../components/OrganizationScopeFilters";
 
 const STATUS_BADGE = {
     Active: "bg-success-subtle text-success border border-success",
@@ -45,23 +48,27 @@ const DAY_ABBR = {
 
 export default function IndividualTrainingPage() {
     const { user } = useUser();
+    const me = useCurrentUser();
+    const { academies, branches } = useOrgOptions(me);
     const hasSessionUser = Boolean(user);
-    const userAcademyId = user?.academy_id;
-    const hasAssignedAcademy =
-        userAcademyId !== null && userAcademyId !== undefined && userAcademyId !== "" && Number(userAcademyId) !== 0;
+    const isSuperAdmin = me.isSuper;
+    const isBranchAdmin = me.role === ROLES.BRANCH;
 
     // Filter states
     const [search, setSearch] = useState("");
+    const [academyId, setAcademyId] = useState("");
     const [branchId, setBranchId] = useState("");
     const [coachId, setCoachId] = useState("");
     const [trainingDay, setTrainingDay] = useState("");
     const [status, setStatus] = useState("");
 
+    const effectiveAcademyId = isSuperAdmin ? academyId : (me.academyId ? String(me.academyId) : "");
+    const effectiveBranchId = isBranchAdmin ? (me.branchId ? String(me.branchId) : "") : branchId;
+
     // Data lists
     const [trainings, setTrainings] = useState([]);
     const [page, setPage] = useState(1);
     const PAGE_SIZE = 10;
-    const [branches, setBranches] = useState([]);
     const [coaches, setCoaches] = useState([]);
 
     // UI states
@@ -77,22 +84,20 @@ export default function IndividualTrainingPage() {
         let cancelled = false;
         (async () => {
             try {
-                const branchQuery = hasAssignedAcademy ? `?academy_id=${userAcademyId}` : "";
-                const [brRes, coachRes, userRolesRes] = await Promise.all([
-                    fetch(`/api/branch${branchQuery}`),
-                    fetch("/api/users?status=1"),
+                const userParams = new URLSearchParams({ status: "1" });
+                if (effectiveAcademyId) userParams.set("academy_id", effectiveAcademyId);
+                if (effectiveBranchId) userParams.set("branch_id", effectiveBranchId);
+                const [coachRes, userRolesRes] = await Promise.all([
+                    fetch(`/api/users?${userParams.toString()}`),
                     fetch("/api/user-roles?role_id=5&limit=1000"),
                 ]);
 
-                const [brJson, coachJson, userRolesJson] = await Promise.all([
-                    brRes.json().catch(() => ({})),
+                const [coachJson, userRolesJson] = await Promise.all([
                     coachRes.json().catch(() => ({})),
                     userRolesRes.json().catch(() => ({})),
                 ]);
 
                 if (!cancelled) {
-                    if (brRes.ok && brJson.success) setBranches(brJson.data || []);
-
                     // Extract user IDs that have role_id = 5 from /api/user-roles
                     const role5UserIds = new Set(
                         (userRolesJson?.data || [])
@@ -111,21 +116,23 @@ export default function IndividualTrainingPage() {
                         return isCoachType || hasRole5;
                     });
 
-                    // Ensure any user from user-roles (role_id=5) is included if missing
-                    const existingCoachIds = new Set(coachList.map((c) => Number(c.id)));
-                    (userRolesJson?.data || []).forEach((ur) => {
-                        if (Number(ur.role_id) === 5 && ur.user_id && !existingCoachIds.has(Number(ur.user_id))) {
-                            existingCoachIds.add(Number(ur.user_id));
-                            coachList.push({
-                                id: ur.user_id,
-                                first_name: ur.first_name,
-                                last_name: ur.last_name,
-                                email: ur.email,
-                                user_type: "Coach",
-                                role_id: 5,
-                            });
-                        }
-                    });
+                    // Ensure any user from user-roles (role_id=5) is included if missing when unscoped
+                    if (!effectiveAcademyId && !effectiveBranchId) {
+                        const existingCoachIds = new Set(coachList.map((c) => Number(c.id)));
+                        (userRolesJson?.data || []).forEach((ur) => {
+                            if (Number(ur.role_id) === 5 && ur.user_id && !existingCoachIds.has(Number(ur.user_id))) {
+                                existingCoachIds.add(Number(ur.user_id));
+                                coachList.push({
+                                    id: ur.user_id,
+                                    first_name: ur.first_name,
+                                    last_name: ur.last_name,
+                                    email: ur.email,
+                                    user_type: "Coach",
+                                    role_id: 5,
+                                });
+                            }
+                        });
+                    }
 
                     setCoaches(coachList);
                 }
@@ -137,7 +144,7 @@ export default function IndividualTrainingPage() {
         return () => {
             cancelled = true;
         };
-    }, [hasSessionUser, hasAssignedAcademy, userAcademyId]);
+    }, [hasSessionUser, effectiveAcademyId, effectiveBranchId]);
 
     // Fetch individual training records
     const loadTrainings = async () => {
@@ -145,8 +152,8 @@ export default function IndividualTrainingPage() {
         setError(null);
         try {
             const params = new URLSearchParams();
-            if (hasAssignedAcademy) params.set("academy_id", String(userAcademyId));
-            if (branchId) params.set("branch_id", branchId);
+            if (effectiveAcademyId) params.set("academy_id", effectiveAcademyId);
+            if (effectiveBranchId) params.set("branch_id", effectiveBranchId);
             if (coachId) params.set("coach_user_id", coachId);
             if (trainingDay) params.set("training_day", trainingDay);
             if (status) params.set("status", status);
@@ -170,11 +177,11 @@ export default function IndividualTrainingPage() {
     useEffect(() => {
         if (!hasSessionUser) return;
         loadTrainings();
-    }, [hasSessionUser, branchId, coachId, trainingDay, status]);
+    }, [hasSessionUser, effectiveAcademyId, effectiveBranchId, coachId, trainingDay, status]);
 
     useEffect(() => {
         setPage(1);
-    }, [search, branchId, coachId, trainingDay, status]);
+    }, [search, effectiveAcademyId, effectiveBranchId, coachId, trainingDay, status]);
 
     const totalPages = Math.ceil(trainings.length / PAGE_SIZE) || 1;
     const pagedTrainings = trainings.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
@@ -186,6 +193,7 @@ export default function IndividualTrainingPage() {
 
     const handleReset = () => {
         setSearch("");
+        setAcademyId("");
         setBranchId("");
         setCoachId("");
         setTrainingDay("");
@@ -399,21 +407,25 @@ export default function IndividualTrainingPage() {
                                 </div>
                             </div>
 
-                            {/* Branch */}
-                            <div className="col-lg-2 col-md-3 col-sm-6">
-                                <select
-                                    className="form-select bg-light"
-                                    value={branchId}
-                                    onChange={(e) => setBranchId(e.target.value)}
-                                >
-                                    <option value="">All Branches</option>
-                                    {branches.map((b) => (
-                                        <option key={b.id} value={b.id}>
-                                            {b.branch_name} ({b.branch_code})
-                                        </option>
-                                    ))}
-                                </select>
-                            </div>
+                            <OrganizationScopeFilters
+                                me={me}
+                                academies={academies}
+                                branches={branches}
+                                academyId={academyId}
+                                branchId={branchId}
+                                hideLabels
+                                colClass="col-lg-2 col-md-3 col-sm-6"
+                                idPrefix="individual-training"
+                                onAcademyChange={(val) => {
+                                    setAcademyId(val);
+                                    setBranchId("");
+                                    setCoachId("");
+                                }}
+                                onBranchChange={(val) => {
+                                    setBranchId(val);
+                                    setCoachId("");
+                                }}
+                            />
 
                             {/* Coach */}
                             <div className="col-lg-2 col-md-3 col-sm-6">
@@ -468,7 +480,7 @@ export default function IndividualTrainingPage() {
                                 <button type="submit" className="btn btn-primary flex-fill" title="Apply Search">
                                     <Search size={16} />
                                 </button>
-                                {(search || branchId || coachId || trainingDay || status) && (
+                                {(search || academyId || branchId || coachId || trainingDay || status) && (
                                     <button
                                         type="button"
                                         className="btn btn-outline-secondary"

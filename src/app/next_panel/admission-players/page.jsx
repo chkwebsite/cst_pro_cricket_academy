@@ -5,6 +5,9 @@ import Link from "next/link";
 import { useState, useEffect } from "react";
 import { useUser } from "../components/UserContext";
 import Pagination from "../components/Pagination";
+import useCurrentUser, { ROLES } from "../teams/useCurrentUser";
+import useOrgOptions from "../teams/useOrgOptions";
+import OrganizationScopeFilters from "../components/OrganizationScopeFilters";
 
 const formatDate = (val) => {
     if (!val) return "—";
@@ -17,10 +20,10 @@ export default function AdmissionPlayersPage() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
     const [players, setPlayers] = useState([]);
-    const [branches, setBranches] = useState([]);
     const [roles, setRoles] = useState([]);
 
     const [search, setSearch] = useState("");
+    const [academyId, setAcademyId] = useState("");
     const [branchId, setBranchId] = useState("");
     const [roleId, setRoleId] = useState("");
     const [status, setStatus] = useState("");
@@ -28,38 +31,29 @@ export default function AdmissionPlayersPage() {
     const [page, setPage] = useState(1);
     const PAGE_SIZE = 10;
     const {user} = useUser();
+    const me = useCurrentUser();
+    const { academies, branches: orgBranches } = useOrgOptions(me);
     const hasSessionUser = Boolean(user);
-    const userAcademyId = user?.academy_id;
-    const hasAssignedAcademy =
-        userAcademyId !== null &&
-        userAcademyId !== undefined &&
-        userAcademyId !== "" &&
-        Number(userAcademyId) !== 0;
-    const effectiveAcademyId = hasAssignedAcademy ? String(userAcademyId) : "";
+    const isSuperAdmin = me.isSuper;
+    const isBranchAdmin = me.role === ROLES.BRANCH;
+    const effectiveAcademyId = isSuperAdmin ? academyId : (me.academyId ? String(me.academyId) : "");
+    const effectiveBranchId = isBranchAdmin ? (me.branchId ? String(me.branchId) : "") : branchId;
 
-    // LOAD BRANCHES + ROLES (once, for filters)
+    // LOAD ROLES (once, for filters)
     useEffect(() => {
         if (!hasSessionUser) return;
 
         const loadFilterOptions = async () => {
             try {
-                const branchUrl = effectiveAcademyId
-                    ? `/api/branch?academy_id=${effectiveAcademyId}`
-                    : "/api/branch";
-                const [branchRes, roleRes] = await Promise.all([
-                    fetch(branchUrl),
-                    fetch("/api/roles"),
-                ]);
-                const branchJson = await branchRes.json();
+                const roleRes = await fetch("/api/roles");
                 const roleJson = await roleRes.json();
-                if (branchRes.ok && branchJson.success) setBranches(branchJson.data || []);
                 if (roleRes.ok && roleJson.success) setRoles(roleJson.data || []);
             } catch {
                 // non-fatal — filters just won't populate
             }
         };
         loadFilterOptions();
-    }, [hasSessionUser, effectiveAcademyId]);
+    }, [hasSessionUser]);
 
     const loadPlayers = async () => {
         setLoading(true);
@@ -67,8 +61,8 @@ export default function AdmissionPlayersPage() {
         try {
             const params = new URLSearchParams();
             if (search.trim()) params.set("search", search.trim());
-            if (branchId) params.set("branch_id", branchId);
             if (effectiveAcademyId) params.set("academy_id", effectiveAcademyId);
+            if (effectiveBranchId) params.set("branch_id", effectiveBranchId);
             if (roleId) params.set("role_id", roleId);
             if (status !== "") params.set("status", status);
             if (underAge !== "") params.set("under_age", underAge);
@@ -95,7 +89,7 @@ export default function AdmissionPlayersPage() {
         // eslint-disable-next-line react-hooks/set-state-in-effect
         loadPlayers();
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [hasSessionUser, effectiveAcademyId, branchId, roleId, status, underAge]);
+    }, [hasSessionUser, effectiveAcademyId, effectiveBranchId, roleId, status, underAge]);
 
     const handleSearch = (e) => {
         e.preventDefault();
@@ -105,6 +99,7 @@ export default function AdmissionPlayersPage() {
     const handleClear = (e) => {
         e.preventDefault();
         setSearch("");
+        setAcademyId("");
         setBranchId("");
         setRoleId("");
         setStatus("");
@@ -161,45 +156,23 @@ export default function AdmissionPlayersPage() {
                             <button type="button" className="btn btn-outline-danger" onClick={handleClear}><SearchSlash /></button>
                         </div>
 
-                        <select className="form-select" value={branchId} onChange={(e) => setBranchId(e.target.value)} style={{ maxWidth: '180px' }}>
-                            <option value="">All Branches</option>
-                            {/* {branches.map((b) => (
-                                <option key={b.id} value={b.id}>{b.branch_name}</option>
-                            ))} */}
-                            {branches
-    .filter((br) => {
-
-        // No academy assigned → show all branches
-        if (!user.academy_id) {
-            return true;
-        }
-
-        // Academy Admin → show all branches
-        // of his academy
-        if (user.user_type === "Academy Admin") {
-            return (
-                Number(br.academy_id) ===
-                Number(user.academy_id)
-            );
-        }
-
-        // Other users → academy + branch restriction
-        return (
-            Number(br.academy_id) ===
-                Number(user.academy_id) &&
-            Number(br.id) ===
-                Number(user.branch_id)
-        );
-    })
-    .map((branch) => (
-        <option
-            key={branch.id}
-            value={branch.id}
-        >
-            {branch.branch_name}
-        </option>
-    ))}
-                        </select>
+                        <OrganizationScopeFilters
+                            me={me}
+                            academies={academies}
+                            branches={orgBranches}
+                            academyId={academyId}
+                            branchId={branchId}
+                            hideLabels
+                            onAcademyChange={(val) => {
+                                setAcademyId(val);
+                                setBranchId("");
+                                setPage(1);
+                            }}
+                            onBranchChange={(val) => {
+                                setBranchId(val);
+                                setPage(1);
+                            }}
+                        />
 
                         <select className="form-select" value={roleId} onChange={(e) => setRoleId(e.target.value)} style={{ maxWidth: '180px' }}>
                             <option value="">All Roles</option>

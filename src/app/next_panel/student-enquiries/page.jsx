@@ -30,24 +30,32 @@ import {
     formatDateTime,
 } from "./enquiryHelpers";
 import Pagination from "../components/Pagination";
+import useCurrentUser, { ROLES } from "../teams/useCurrentUser";
+import useOrgOptions from "../teams/useOrgOptions";
+import OrganizationScopeFilters from "../components/OrganizationScopeFilters";
 
 export default function StudentEnquiriesPage() {
+    const me = useCurrentUser();
+    const { academies, branches } = useOrgOptions(me);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
     const [notice, setNotice] = useState(null);
     const [enquiries, setEnquiries] = useState([]);
     const [page, setPage] = useState(1);
     const PAGE_SIZE = 10;
-    const [branches, setBranches] = useState([]);
     const [programs, setPrograms] = useState([]);
 
     // Filters
     const [search, setSearch] = useState("");
+    const [academyFilter, setAcademyFilter] = useState("");
     const [statusFilter, setStatusFilter] = useState("");
     const [sourceFilter, setSourceFilter] = useState("");
     const [branchFilter, setBranchFilter] = useState("");
     const [programFilter, setProgramFilter] = useState("");
     const [reload, setReload] = useState(0);
+
+    const effectiveAcademyId = me.isSuper ? academyFilter : (me.academyId ? String(me.academyId) : "");
+    const effectiveBranchId = me.role === ROLES.BRANCH ? (me.branchId ? String(me.branchId) : "") : branchFilter;
 
     // Detail Modal State
     const [selectedEnquiry, setSelectedEnquiry] = useState(null);
@@ -63,26 +71,27 @@ export default function StudentEnquiriesPage() {
     const [followupError, setFollowupError] = useState("");
     const [followupNotice, setFollowupNotice] = useState("");
 
-    // Load branch and program options
+    // Load program options scoped by selected academy / branch
     useEffect(() => {
+        if (!me.ready) return;
         (async () => {
             try {
-                const [bRes, pRes] = await Promise.all([
-                    fetch("/api/branch"),
-                    fetch("/api/programs"),
-                ]);
-                const bJson = await bRes.json();
+                const params = new URLSearchParams();
+                if (effectiveAcademyId) params.set("academy_id", effectiveAcademyId);
+                if (effectiveBranchId) params.set("branch_id", effectiveBranchId);
+                const q = params.toString();
+                const pRes = await fetch(`/api/programs${q ? `?${q}` : ""}`);
                 const pJson = await pRes.json();
-                if (bRes.ok && bJson.success) setBranches(bJson.data || []);
                 if (pRes.ok && pJson.success) setPrograms(pJson.data || []);
             } catch {
                 /* non-fatal */
             }
         })();
-    }, []);
+    }, [me.ready, effectiveAcademyId, effectiveBranchId]);
 
     // Load enquiries
     useEffect(() => {
+        if (!me.ready) return;
         const controller = new AbortController();
         const timer = setTimeout(async () => {
             setLoading(true);
@@ -90,9 +99,10 @@ export default function StudentEnquiriesPage() {
             try {
                 const params = new URLSearchParams();
                 if (search.trim()) params.set("search", search.trim());
+                if (effectiveAcademyId) params.set("academy_id", effectiveAcademyId);
+                if (effectiveBranchId) params.set("branch_id", effectiveBranchId);
                 if (statusFilter) params.set("enquiry_status", statusFilter);
                 if (sourceFilter) params.set("enquiry_source", sourceFilter);
-                if (branchFilter) params.set("branch_id", branchFilter);
                 if (programFilter) params.set("program_id", programFilter);
 
                 const query = params.toString();
@@ -115,11 +125,11 @@ export default function StudentEnquiriesPage() {
             clearTimeout(timer);
             controller.abort();
         };
-    }, [search, statusFilter, sourceFilter, branchFilter, programFilter, reload]);
+    }, [me.ready, search, effectiveAcademyId, effectiveBranchId, statusFilter, sourceFilter, programFilter, reload]);
 
     useEffect(() => {
         setPage(1);
-    }, [search, statusFilter, sourceFilter, branchFilter, programFilter]);
+    }, [search, effectiveAcademyId, effectiveBranchId, statusFilter, sourceFilter, programFilter]);
 
     const totalPages = Math.ceil(enquiries.length / PAGE_SIZE) || 1;
     const pagedEnquiries = enquiries.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
@@ -127,6 +137,7 @@ export default function StudentEnquiriesPage() {
     const handleClear = (e) => {
         e.preventDefault();
         setSearch("");
+        setAcademyFilter("");
         setStatusFilter("");
         setSourceFilter("");
         setBranchFilter("");
@@ -354,19 +365,23 @@ export default function StudentEnquiriesPage() {
                             ))}
                         </select>
 
-                        <select
-                            className="form-select"
-                            style={{ maxWidth: "200px" }}
-                            value={branchFilter}
-                            onChange={(e) => setBranchFilter(e.target.value)}
-                        >
-                            <option value="">All Branches</option>
-                            {branches.map((b) => (
-                                <option key={b.id} value={b.id}>
-                                    {b.branch_name}
-                                </option>
-                            ))}
-                        </select>
+                        <OrganizationScopeFilters
+                            me={me}
+                            academies={academies}
+                            branches={branches}
+                            academyId={academyFilter}
+                            branchId={branchFilter}
+                            hideLabels
+                            onAcademyChange={(val) => {
+                                setAcademyFilter(val);
+                                setBranchFilter("");
+                                setProgramFilter("");
+                            }}
+                            onBranchChange={(val) => {
+                                setBranchFilter(val);
+                                setProgramFilter("");
+                            }}
+                        />
 
                         <select
                             className="form-select"

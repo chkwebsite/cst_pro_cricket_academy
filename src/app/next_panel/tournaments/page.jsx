@@ -6,6 +6,9 @@ import { ArrowLeft, BarChart3, Pencil, Plus, Search, Shield, Swords, Trash2, Use
 import { useUser } from "../components/UserContext";
 import { BASE, STATUSES, STATUS_BADGE, formatDate, formatFee } from "./shared";
 import Pagination from "../components/Pagination";
+import useCurrentUser, { ROLES } from "../teams/useCurrentUser";
+import useOrgOptions from "../teams/useOrgOptions";
+import OrganizationScopeFilters from "../components/OrganizationScopeFilters";
 
 const EMPTY_FILTERS = { tournament_name: "", tournament_code: "", tournament_type: "", status: "" };
 
@@ -17,20 +20,22 @@ export default function TournamentsPage({
     onOpenTournamentStandings,
 } = {}) {
     const { user } = useUser();
+    const me = useCurrentUser();
+    const { academies, branches } = useOrgOptions(me);
     const hasSessionUser = Boolean(user);
-    const userRole = String(user?.user_type || "")
-        .trim()
-        .toLowerCase()
-        .replace(/[_-]+/g, " ");
-    const isSuperAdmin = ["super admin", "superadmin", "admin"].includes(userRole);
-    const isBranchAdmin = userRole === "branch admin";
-    const isAcademyAdmin = userRole === "academy admin";
+    const isSuperAdmin = me.isSuper;
+    const isBranchAdmin = me.role === ROLES.BRANCH;
+    const isAcademyAdmin = me.role === ROLES.ACADEMY;
     const userAcademyId = user?.academy_id && Number(user.academy_id) !== 0
         ? String(user.academy_id)
         : "";
     const userBranchId = user?.branch_id && Number(user.branch_id) !== 0
         ? String(user.branch_id)
         : "";
+    const [academyId, setAcademyId] = useState("");
+    const [branchId, setBranchId] = useState("");
+    const effectiveAcademyId = isSuperAdmin ? academyId : userAcademyId;
+    const effectiveBranchId = isBranchAdmin ? userBranchId : branchId;
     const [rows, setRows] = useState([]);
     const [page, setPage] = useState(1);
     const PAGE_SIZE = 10;
@@ -133,13 +138,17 @@ export default function TournamentsPage({
                 } else if (isAcademyAdmin) {
                     if (!userAcademyId) throw new Error("Your account is not assigned to an academy.");
                     params.set("academy_id", userAcademyId);
+                    if (effectiveBranchId) params.set("branch_id", effectiveBranchId);
                 } else {
                     if (userAcademyId) params.set("academy_id", userAcademyId);
-                    if (userBranchId) params.set("branch_id", userBranchId);
+                    if (effectiveBranchId) params.set("branch_id", effectiveBranchId);
                     if (!userAcademyId && !userBranchId) {
                         throw new Error("Your account does not have an academy or branch assignment.");
                     }
                 }
+            } else {
+                if (effectiveAcademyId) params.set("academy_id", effectiveAcademyId);
+                if (effectiveBranchId) params.set("branch_id", effectiveBranchId);
             }
             Object.entries(applied).forEach(([key, value]) => {
                 if (value.trim()) params.set(key, value.trim());
@@ -154,7 +163,7 @@ export default function TournamentsPage({
         } finally {
             if (!signal?.aborted) setLoading(false);
         }
-    }, [applied, hasSessionUser, isSuperAdmin, isBranchAdmin, isAcademyAdmin, userAcademyId, userBranchId]);
+    }, [applied, hasSessionUser, isSuperAdmin, isBranchAdmin, isAcademyAdmin, userAcademyId, userBranchId, effectiveAcademyId, effectiveBranchId]);
 
     useEffect(() => {
         const controller = new AbortController();
@@ -243,7 +252,25 @@ export default function TournamentsPage({
                                     ))}
                                 </select>
                             </div>
-                            <div className="col-6 col-md-3">
+                            <OrganizationScopeFilters
+                                me={me}
+                                academies={academies}
+                                branches={branches}
+                                academyId={academyId}
+                                branchId={branchId}
+                                colClass="col-12 col-md-2"
+                                idPrefix="tournaments"
+                                onAcademyChange={(val) => {
+                                    setAcademyId(val);
+                                    setBranchId("");
+                                    setPage(1);
+                                }}
+                                onBranchChange={(val) => {
+                                    setBranchId(val);
+                                    setPage(1);
+                                }}
+                            />
+                            <div className="col-6 col-md-2">
                                 <label htmlFor="f-status" className="form-label small text-muted mb-1">Status</label>
                                 <select
                                     id="f-status"

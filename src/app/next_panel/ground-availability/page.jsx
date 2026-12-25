@@ -4,6 +4,9 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, CalendarCheck, ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { useUser } from "../components/UserContext";
+import useCurrentUser, { ROLES } from "../teams/useCurrentUser";
+import useOrgOptions from "../teams/useOrgOptions";
+import OrganizationScopeFilters from "../components/OrganizationScopeFilters";
 
 // Bookings that take a slot out of circulation. Cancelled ones free it up,
 // which matches the API's own overlap check. Completed bookings (past days)
@@ -34,6 +37,8 @@ const hhmm = (t) => (t ? t.slice(0, 5) : "");
 
 export default function GroundAvailabilityPage() {
     const { user } = useUser();
+    const me = useCurrentUser();
+    const { academies, branches } = useOrgOptions(me);
     const session = typeof window !== "undefined"
         ? JSON.parse(sessionStorage.getItem("auth_session") || "null")
         : null;
@@ -42,8 +47,8 @@ export default function GroundAvailabilityPage() {
         .trim()
         .toLowerCase()
         .replace(/[_-]+/g, " ");
-    const isSuperAdmin = ["super admin", "superadmin", "admin"].includes(userRole);
-    const isBranchAdmin = userRole === "branch admin";
+    const isSuperAdmin = me.isSuper || ["super admin", "superadmin", "admin"].includes(userRole);
+    const isBranchAdmin = me.role === ROLES.BRANCH || userRole === "branch admin";
     const isPlayer = userRole.includes("player") || String(user?.user_type) === "7";
 
     const permissions = Array.isArray(session?.permissions) ? session.permissions : [];
@@ -57,9 +62,14 @@ export default function GroundAvailabilityPage() {
 
     const todayKey = useMemo(() => toKey(new Date()), []);
 
+    const [academyId, setAcademyId] = useState("");
+    const [branchId, setBranchId] = useState("");
     const [grounds, setGrounds] = useState([]);
     const [groundId, setGroundId] = useState("");
     const [selectedKey, setSelectedKey] = useState(todayKey);
+
+    const effectiveAcademyId = isSuperAdmin ? academyId : (scope.academy_id || (me.academyId ? String(me.academyId) : ""));
+    const effectiveBranchId = isBranchAdmin ? (scope.branch_id || (me.branchId ? String(me.branchId) : "")) : branchId;
 
     const [slots, setSlots] = useState([]);
     const [bookings, setBookings] = useState([]);
@@ -115,7 +125,7 @@ export default function GroundAvailabilityPage() {
         return () => { cancelled = true; };
     }, [user, isSuperAdmin, userAcademyId, userBranchId]);
 
-    // Grounds
+    // Grounds (scoped by selected academy & branch)
     useEffect(() => {
         if (!user) return;
 
@@ -123,13 +133,8 @@ export default function GroundAvailabilityPage() {
         (async () => {
             try {
                 const params = new URLSearchParams({ status: "1" });
-                if (!isSuperAdmin) {
-                    if (scope.branch_id) {
-                        params.set("branch_id", scope.branch_id);
-                    } else if (scope.academy_id) {
-                        params.set("academy_id", scope.academy_id);
-                    }
-                }
+                if (effectiveAcademyId) params.set("academy_id", effectiveAcademyId);
+                if (effectiveBranchId) params.set("branch_id", effectiveBranchId);
 
                 const res = await fetch(`/api/ground?${params.toString()}`, { cache: "no-store" });
                 const json = await res.json().catch(() => ({}));
@@ -152,7 +157,7 @@ export default function GroundAvailabilityPage() {
             }
         })();
         return () => { cancelled = true; };
-    }, [user, isSuperAdmin, scope.academy_id, scope.branch_id]);
+    }, [user, effectiveAcademyId, effectiveBranchId]);
 
     // Slots - a ground's slot list does not depend on the date.
     useEffect(() => {
@@ -336,7 +341,25 @@ export default function GroundAvailabilityPage() {
                 <div className="col-12">
                     <div className="bg-white rounded-4 shadow-sm p-3">
                         <div className="row g-3 align-items-end">
-                            <div className="col-12 col-md-4">
+                            <OrganizationScopeFilters
+                                me={me}
+                                academies={academies}
+                                branches={branches}
+                                academyId={academyId}
+                                branchId={branchId}
+                                colClass="col-12 col-md-3"
+                                idPrefix="ground-availability"
+                                onAcademyChange={(val) => {
+                                    setAcademyId(val);
+                                    setBranchId("");
+                                    setGroundId("");
+                                }}
+                                onBranchChange={(val) => {
+                                    setBranchId(val);
+                                    setGroundId("");
+                                }}
+                            />
+                            <div className="col-12 col-md-3">
                                 <label htmlFor="ga-ground" className="form-label small text-muted mb-1">Ground</label>
                                 <select
                                     id="ga-ground"

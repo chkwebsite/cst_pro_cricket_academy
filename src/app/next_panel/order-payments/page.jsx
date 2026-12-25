@@ -25,6 +25,9 @@ import {
 } from "lucide-react";
 import { useUser } from "../components/UserContext";
 import Pagination from "../components/Pagination";
+import useCurrentUser, { ROLES } from "../teams/useCurrentUser";
+import useOrgOptions from "../teams/useOrgOptions";
+import OrganizationScopeFilters from "../components/OrganizationScopeFilters";
 
 const PAYMENT_METHODS = ["Cash", "UPI", "Card", "Bank Transfer", "COD"];
 const PAYMENT_STATUSES = ["Pending", "Success", "Failed", "Refunded"];
@@ -44,20 +47,26 @@ function formatPaymentDate(dateVal) {
 
 export default function OrderPaymentsPage() {
     const { user } = useUser();
-    const isSuperAdmin = Boolean(
+    const me = useCurrentUser();
+    const { academies, branches } = useOrgOptions(me);
+    const isSuperAdmin = me.isSuper || Boolean(
         Number(user?.role_id) === 1 ||
         String(user?.user_type || "").toLowerCase().includes("super")
     );
+    const isBranchAdmin = me.role === ROLES.BRANCH;
 
     const [payments, setPayments] = useState([]);
-    const [academies, setAcademies] = useState([]);
     const [academyFilter, setAcademyFilter] = useState("");
+    const [branchFilter, setBranchFilter] = useState("");
     const [page, setPage] = useState(1);
     const PAGE_SIZE = 10;
     const [orders, setOrders] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
     const [notice, setNotice] = useState(null);
+
+    const effectiveAcademyId = isSuperAdmin ? academyFilter : (me.academyId ? String(me.academyId) : "");
+    const effectiveBranchId = isBranchAdmin ? (me.branchId ? String(me.branchId) : "") : branchFilter;
 
     // Filters
     const [search, setSearch] = useState("");
@@ -66,20 +75,6 @@ export default function OrderPaymentsPage() {
     const [startDate, setStartDate] = useState("");
     const [endDate, setEndDate] = useState("");
     const [reloadCount, setReloadCount] = useState(0);
-
-    // Load Academies for Super Admin
-    useEffect(() => {
-        if (!isSuperAdmin) return;
-        (async () => {
-            try {
-                const res = await fetch("/api/academies");
-                const json = await res.json();
-                if (res.ok && json.success) setAcademies(json.data || []);
-            } catch {
-                /* non-fatal */
-            }
-        })();
-    }, [isSuperAdmin]);
 
     // Modal states
     const [showRecordModal, setShowRecordModal] = useState(false);
@@ -116,7 +111,8 @@ export default function OrderPaymentsPage() {
                 if (statusFilter) params.set("payment_status", statusFilter);
                 if (startDate) params.set("start_date", startDate);
                 if (endDate) params.set("end_date", endDate);
-                if (isSuperAdmin && academyFilter) params.set("academy_id", academyFilter);
+                if (effectiveAcademyId) params.set("academy_id", effectiveAcademyId);
+                if (effectiveBranchId) params.set("branch_id", effectiveBranchId);
 
                 const res = await fetch(`/api/order-payments?${params.toString()}`);
                 const json = await res.json();
@@ -133,7 +129,7 @@ export default function OrderPaymentsPage() {
         return () => {
             isMounted = false;
         };
-    }, [search, methodFilter, statusFilter, startDate, endDate, reloadCount, isSuperAdmin, academyFilter]);
+    }, [search, methodFilter, statusFilter, startDate, endDate, reloadCount, effectiveAcademyId, effectiveBranchId]);
 
     // Fetch recent orders for the record payment modal dropdown
     useEffect(() => {
@@ -157,7 +153,7 @@ export default function OrderPaymentsPage() {
 
     useEffect(() => {
         setPage(1);
-    }, [search, methodFilter, statusFilter, startDate, endDate, academyFilter]);
+    }, [search, methodFilter, statusFilter, startDate, endDate, effectiveAcademyId, effectiveBranchId]);
 
     const totalPages = Math.ceil(payments.length / PAGE_SIZE) || 1;
     const pagedPayments = payments.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
@@ -434,22 +430,21 @@ export default function OrderPaymentsPage() {
                         </div>
                     </div>
 
-                    {isSuperAdmin && (
-                        <div className="col-6 col-md-2">
-                            <select
-                                className="form-select bg-light"
-                                value={academyFilter}
-                                onChange={(e) => setAcademyFilter(e.target.value)}
-                            >
-                                <option value="">All Academies</option>
-                                {academies.map((ac) => (
-                                    <option key={ac.id} value={ac.id}>
-                                        {ac.academy_name}
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
-                    )}
+                    <OrganizationScopeFilters
+                        me={me}
+                        academies={academies}
+                        branches={branches}
+                        academyId={academyFilter}
+                        branchId={branchFilter}
+                        hideLabels
+                        colClass="col-6 col-md-2"
+                        idPrefix="order-payments"
+                        onAcademyChange={(val) => {
+                            setAcademyFilter(val);
+                            setBranchFilter("");
+                        }}
+                        onBranchChange={(val) => setBranchFilter(val)}
+                    />
 
                     <div className="col-6 col-md-2">
                         <select

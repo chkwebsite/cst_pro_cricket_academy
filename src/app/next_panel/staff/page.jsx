@@ -5,16 +5,19 @@ import Link from "next/link";
 import { useState, useEffect } from "react";
 import { useUser } from "../components/UserContext";
 import Pagination from "../components/Pagination";
+import useCurrentUser, { ROLES } from "../teams/useCurrentUser";
+import useOrgOptions from "../teams/useOrgOptions";
+import OrganizationScopeFilters from "../components/OrganizationScopeFilters";
 
 export default function StaffPage() {
     // STATES
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
     const [staff, setStaff] = useState([]);
-    const [branches, setBranches] = useState([]);
     const [roles, setRoles] = useState([]);
 
     const [search, setSearch] = useState("");
+    const [academyId, setAcademyId] = useState("");
     const [branchId, setBranchId] = useState("");
     const [roleId, setRoleId] = useState("");
     const [status, setStatus] = useState("");
@@ -23,56 +26,47 @@ export default function StaffPage() {
     const [viewLoading, setViewLoading] = useState(false);
     const PAGE_SIZE = 10;
     const {user} = useUser();
+    const me = useCurrentUser();
+    const { academies, branches: orgBranches } = useOrgOptions(me);
     const hasSessionUser = Boolean(user);
+    const isSuperAdmin = me.isSuper;
+    const isBranchAdmin = me.role === ROLES.BRANCH;
     const userAcademyId = user?.academy_id;
     const userBranchId = user?.branch_id;
     const hasAssignedAcademy =
+        !isSuperAdmin &&
         userAcademyId !== null &&
         userAcademyId !== undefined &&
         userAcademyId !== "" &&
-        Number(userAcademyId) !== 0;
-    const isAcademyAdmin = user?.user_type === "Academy Admin";
-    const effectiveAcademyId = hasAssignedAcademy ? String(userAcademyId) : "";
+        Number(userAcademyId) > 0;
+    const isAcademyAdmin = !isSuperAdmin && (Boolean(user?.isAcademyAdmin) || user?.user_type === "Academy Admin");
+    const effectiveAcademyId = isSuperAdmin ? academyId : (hasAssignedAcademy ? String(userAcademyId) : "");
     const hasAssignedBranch =
+        !isSuperAdmin &&
         userBranchId !== null &&
         userBranchId !== undefined &&
         userBranchId !== "" &&
         Number(userBranchId) > 0;
-    const isBranchRestricted = hasAssignedAcademy && !isAcademyAdmin;
+    const isBranchRestricted = !isSuperAdmin && hasAssignedAcademy && !isAcademyAdmin && (isBranchAdmin || hasAssignedBranch);
     const effectiveBranchId = isBranchRestricted
         ? hasAssignedBranch ? String(userBranchId) : "0"
         : branchId;
 
-    // LOAD BRANCHES + ROLES (once, for filters)
+    // LOAD ROLES (once, for filters)
     useEffect(() => {
         if (!hasSessionUser) return;
 
         const loadFilterOptions = async () => {
             try {
-                const branchUrl = effectiveAcademyId
-                    ? `/api/branch?academy_id=${effectiveAcademyId}`
-                    : "/api/branch";
-                const [branchRes, roleRes] = await Promise.all([
-                    fetch(branchUrl),
-                    fetch("/api/roles"),
-                ]);
-                const branchJson = await branchRes.json();
+                const roleRes = await fetch("/api/roles");
                 const roleJson = await roleRes.json();
-                if (branchRes.ok && branchJson.success) {
-                    const branchList = branchJson.data || [];
-                    setBranches(
-                        isBranchRestricted
-                            ? branchList.filter((branch) => Number(branch.id) === Number(userBranchId))
-                            : branchList
-                    );
-                }
                 if (roleRes.ok && roleJson.success) setRoles(roleJson.data || []);
             } catch {
                 // non-fatal — filters just won't populate
             }
         };
         loadFilterOptions();
-    }, [hasSessionUser, effectiveAcademyId, isBranchRestricted, userBranchId]);
+    }, [hasSessionUser]);
 
     const loadStaff = async () => {
         setLoading(true);
@@ -118,6 +112,7 @@ export default function StaffPage() {
     const handleClear = (e) => {
         e.preventDefault();
         setSearch("");
+        setAcademyId("");
         setBranchId("");
         setRoleId("");
         setStatus("");
@@ -254,21 +249,23 @@ export default function StaffPage() {
                             <button type="button" className="btn btn-outline-danger" onClick={handleClear}><SearchSlash /></button>
                         </div>
 
-                        <select
-                            className="form-select"
-                            value={effectiveBranchId}
-                            disabled={isBranchRestricted}
-                            onChange={(e) => setBranchId(e.target.value)}
-                            style={{ maxWidth: '200px' }}
-                        >
-                            {!isBranchRestricted && <option value="">All Branches</option>}
-                            {isBranchRestricted && !hasAssignedBranch && (
-                                <option value="0">No branch assigned</option>
-                            )}
-                            {branches.map((branch) => (
-                                <option key={branch.id} value={branch.id}>{branch.branch_name}</option>
-                            ))}
-                        </select>
+                        <OrganizationScopeFilters
+                            me={me}
+                            academies={academies}
+                            branches={orgBranches}
+                            academyId={academyId}
+                            branchId={branchId}
+                            hideLabels
+                            onAcademyChange={(val) => {
+                                setAcademyId(val);
+                                setBranchId("");
+                                setPage(1);
+                            }}
+                            onBranchChange={(val) => {
+                                setBranchId(val);
+                                setPage(1);
+                            }}
+                        />
 
                         <select className="form-select" value={roleId} onChange={(e) => setRoleId(e.target.value)} style={{ maxWidth: '200px' }}>
                             <option value="">All Roles</option>

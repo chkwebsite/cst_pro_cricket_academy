@@ -20,8 +20,10 @@ import {
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
-import useCurrentUser from "../teams/useCurrentUser";
+import useCurrentUser, { ROLES } from "../teams/useCurrentUser";
+import useOrgOptions from "../teams/useOrgOptions";
 import useTournamentOptions from "../tournament-teams/useTournamentOptions";
+import OrganizationScopeFilters from "../components/OrganizationScopeFilters";
 
 const ROUND_TYPES = ["League", "Round Robin", "Quarter Final", "Semi Final", "Final", "Qualifier", "Eliminator", "Custom"];
 const STATUS_BADGE = {
@@ -41,8 +43,11 @@ const formatDate = (val) => {
 function TournamentResultsContent({ embeddedInTournamentManagement }) {
     const searchParams = useSearchParams();
     const me = useCurrentUser();
+    const { academies, branches } = useOrgOptions(me);
     const { tournaments, loading: tournamentsLoading } = useTournamentOptions(me);
 
+    const [academyId, setAcademyId] = useState("");
+    const [branchId, setBranchId] = useState("");
     const [selectedTournamentId, setSelectedTournamentId] = useState(searchParams.get("tournament_id") || "");
     const [roundType, setRoundType] = useState("");
     const [groupName, setGroupName] = useState("");
@@ -51,13 +56,27 @@ function TournamentResultsContent({ embeddedInTournamentManagement }) {
     const [error, setError] = useState(null);
     const [data, setData] = useState(null);
 
-    // Auto-select first active tournament if not in URL
+    const effectiveAcademyId = me.isSuper ? academyId : (me.academyId ? String(me.academyId) : "");
+    const effectiveBranchId = me.role === ROLES.BRANCH ? (me.branchId ? String(me.branchId) : "") : branchId;
+    const tournamentOptions = tournaments.filter(
+        (t) =>
+            (!effectiveAcademyId || Number(t.academy_id) === Number(effectiveAcademyId)) &&
+            (!effectiveBranchId || !t.branch_id || Number(t.branch_id) === Number(effectiveBranchId))
+    );
+
+    // Auto-select first active tournament from filtered list if not in URL
     useEffect(() => {
-        if (!selectedTournamentId && tournaments && tournaments.length > 0) {
-            const active = tournaments.find((t) => t.status === "Running" || t.status === "Ongoing") || tournaments[0];
-            setSelectedTournamentId(String(active.id));
+        if (selectedTournamentId && tournamentOptions.some((t) => String(t.id) === String(selectedTournamentId))) {
+            return;
         }
-    }, [tournaments, selectedTournamentId]);
+        if (tournamentOptions.length > 0) {
+            const active = tournamentOptions.find((t) => t.status === "Running" || t.status === "Ongoing") || tournamentOptions[0];
+            setSelectedTournamentId(String(active.id));
+        } else {
+            setSelectedTournamentId("");
+            setData(null);
+        }
+    }, [tournamentOptions, selectedTournamentId]);
 
     const loadResults = async (tournId) => {
         if (!tournId) return;
@@ -118,15 +137,34 @@ function TournamentResultsContent({ embeddedInTournamentManagement }) {
                     </div>
 
                     <div className="d-flex flex-wrap align-items-center gap-2">
+                        <OrganizationScopeFilters
+                            me={me}
+                            academies={academies}
+                            branches={branches}
+                            academyId={academyId}
+                            branchId={branchId}
+                            hideLabels
+                            idPrefix="t-results"
+                            onAcademyChange={(val) => {
+                                setAcademyId(val);
+                                setBranchId("");
+                                setSelectedTournamentId("");
+                            }}
+                            onBranchChange={(val) => {
+                                setBranchId(val);
+                                setSelectedTournamentId("");
+                            }}
+                        />
+
                         <select
                             className="form-select"
-                            style={{ minWidth: "260px" }}
+                            style={{ minWidth: "260px", maxWidth: "300px" }}
                             value={selectedTournamentId}
                             onChange={(e) => setSelectedTournamentId(e.target.value)}
                             disabled={loading || tournamentsLoading}
                         >
                             <option value="">Choose Tournament...</option>
-                            {tournaments.map((t) => (
+                            {tournamentOptions.map((t) => (
                                 <option key={t.id} value={t.id}>
                                     {t.tournament_name} ({t.status || "Draft"})
                                 </option>

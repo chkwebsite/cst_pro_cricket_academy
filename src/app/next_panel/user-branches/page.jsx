@@ -10,6 +10,9 @@ import {
     Trash2,
 } from "lucide-react";
 import { useUser } from "../components/UserContext";
+import useCurrentUser, { ROLES } from "../teams/useCurrentUser";
+import useOrgOptions from "../teams/useOrgOptions";
+import OrganizationScopeFilters from "../components/OrganizationScopeFilters";
 
 async function readJson(res) {
     const text = await res.text();
@@ -29,8 +32,10 @@ async function readJson(res) {
 
 export default function UserBranchesPage() {
     const { user } = useUser() || {};
+    const me = useCurrentUser();
+    const { academies, branches } = useOrgOptions(me);
     const roleStr = String(user?.role || user?.role_name || user?.user_type || "").toLowerCase();
-    const isSuper = Boolean(
+    const isSuper = me.isSuper || Boolean(
         user?.isSuperAdmin ||
         roleStr === "super_admin" ||
         roleStr === "super admin" ||
@@ -39,16 +44,16 @@ export default function UserBranchesPage() {
         user?.user_type === "1" ||
         user?.role_id === 1
     );
-    const userAcademyId = user?.academy_id ? String(user.academy_id) : "";
+    const userAcademyId = !isSuper && user?.academy_id ? String(user.academy_id) : "";
 
     const [rows, setRows] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
 
-    const [academies, setAcademies] = useState([]);
     const [selectedAcademy, setSelectedAcademy] = useState(
         !isSuper && userAcademyId ? userAcademyId : ""
     );
+    const [selectedBranch, setSelectedBranch] = useState("");
     const [search, setSearch] = useState("");
     const [status, setStatus] = useState("");
     const [isPrimary, setIsPrimary] = useState("");
@@ -67,22 +72,6 @@ export default function UserBranchesPage() {
         }
     }, [isSuper, userAcademyId]);
 
-    // Load academies for filter
-    useEffect(() => {
-        async function loadAcademies() {
-            try {
-                const res = await fetch("/api/academies?status=1");
-                const json = await readJson(res);
-                if (res.ok && json.success) {
-                    setAcademies(json.data || []);
-                }
-            } catch (err) {
-                console.error("Failed to load academies:", err);
-            }
-        }
-        loadAcademies();
-    }, []);
-
     // =====================================================
     // LOAD USER BRANCHES
     // =====================================================
@@ -98,8 +87,12 @@ export default function UserBranchesPage() {
             });
 
             const effectiveAcademy = isSuper ? selectedAcademy : (userAcademyId || selectedAcademy);
+            const effectiveBranch = me.role === ROLES.BRANCH ? (me.branchId ? String(me.branchId) : "") : selectedBranch;
             if (effectiveAcademy) {
                 p.set("academy_id", effectiveAcademy);
+            }
+            if (effectiveBranch) {
+                p.set("branch_id", effectiveBranch);
             }
 
             if (search.trim()) {
@@ -150,7 +143,7 @@ export default function UserBranchesPage() {
 
     useEffect(() => {
         load(1);
-    }, [status, isPrimary, selectedAcademy]);
+    }, [status, isPrimary, selectedAcademy, selectedBranch]);
 
     // =====================================================
     // SEARCH
@@ -172,6 +165,7 @@ export default function UserBranchesPage() {
         if (isSuper) {
             setSelectedAcademy("");
         }
+        setSelectedBranch("");
         setTimeout(() => {
             load(1);
         }, 0);
@@ -304,23 +298,19 @@ export default function UserBranchesPage() {
                                 </div>
                             </form>
 
-                            <select
-                                className="form-select"
-                                style={{
-                                    maxWidth: 220,
+                            <OrganizationScopeFilters
+                                me={me}
+                                academies={academies}
+                                branches={branches}
+                                academyId={selectedAcademy}
+                                branchId={selectedBranch}
+                                hideLabels
+                                onAcademyChange={(val) => {
+                                    setSelectedAcademy(val);
+                                    setSelectedBranch("");
                                 }}
-                                value={isSuper ? selectedAcademy : (userAcademyId || selectedAcademy)}
-                                onChange={(e) => setSelectedAcademy(e.target.value)}
-                                disabled={!isSuper && Boolean(userAcademyId)}
-                                title="Filter user branches by academy"
-                            >
-                                {isSuper && <option value="">All Academies</option>}
-                                {academies.map((a) => (
-                                    <option key={a.id} value={a.id}>
-                                        {a.academy_name} {a.academy_code ? `(${a.academy_code})` : ""}
-                                    </option>
-                                ))}
-                            </select>
+                                onBranchChange={(val) => setSelectedBranch(val)}
+                            />
 
                             <select
                                 className="form-select"

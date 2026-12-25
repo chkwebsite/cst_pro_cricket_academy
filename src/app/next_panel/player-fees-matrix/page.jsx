@@ -22,6 +22,9 @@ import {
 } from "lucide-react";
 import { useUser } from "../components/UserContext";
 import Pagination from "../components/Pagination";
+import useCurrentUser, { ROLES } from "../teams/useCurrentUser";
+import useOrgOptions from "../teams/useOrgOptions";
+import OrganizationScopeFilters from "../components/OrganizationScopeFilters";
 
 const STATUS_CONFIG = {
     Paid: {
@@ -49,17 +52,23 @@ export default function PlayerFeesMatrixPage() {
     const searchParams = useSearchParams();
     const notice = searchParams?.get("notice");
     const { user } = useUser();
+    const me = useCurrentUser();
+    const { academies, branches } = useOrgOptions(me);
     const hasSessionUser = Boolean(user);
-    const userAcademyId = user?.academy_id;
-    const hasAssignedAcademy =
-        userAcademyId !== null && userAcademyId !== undefined && userAcademyId !== "" && Number(userAcademyId) !== 0;
+    const isSuperAdmin = me.isSuper;
+    const isBranchAdmin = me.role === ROLES.BRANCH;
 
     // Filters
     const currentYear = new Date().getFullYear();
     const [selectedYear, setSelectedYear] = useState(currentYear);
+    const [academyId, setAcademyId] = useState("");
+    const [branchId, setBranchId] = useState("");
     const [search, setSearch] = useState("");
     const [programId, setProgramId] = useState("");
     const [paymentStatus, setPaymentStatus] = useState("");
+
+    const effectiveAcademyId = isSuperAdmin ? academyId : (me.academyId ? String(me.academyId) : "");
+    const effectiveBranchId = isBranchAdmin ? (me.branchId ? String(me.branchId) : "") : branchId;
 
     // Data state
     const [programs, setPrograms] = useState([]);
@@ -127,9 +136,13 @@ export default function PlayerFeesMatrixPage() {
     // Load programs for dropdown
     useEffect(() => {
         if (!hasSessionUser) return;
+        const scopeParams = new URLSearchParams();
+        if (effectiveAcademyId) scopeParams.set("academy_id", effectiveAcademyId);
+        if (effectiveBranchId) scopeParams.set("branch_id", effectiveBranchId);
+        const sq = scopeParams.toString();
         (async () => {
             try {
-                const res = await fetch("/api/programs");
+                const res = await fetch(`/api/programs${sq ? `?${sq}` : ""}`);
                 const json = await res.json();
                 if (res.ok && json.success) {
                     setPrograms(json.data || []);
@@ -138,7 +151,7 @@ export default function PlayerFeesMatrixPage() {
                 /* ignore */
             }
         })();
-    }, [hasSessionUser]);
+    }, [hasSessionUser, effectiveAcademyId, effectiveBranchId]);
 
     // Load matrix data
     const loadMatrixData = async () => {
@@ -147,7 +160,8 @@ export default function PlayerFeesMatrixPage() {
         try {
             const params = new URLSearchParams();
             params.set("year", String(selectedYear));
-            if (hasAssignedAcademy) params.set("academy_id", String(userAcademyId));
+            if (effectiveAcademyId) params.set("academy_id", effectiveAcademyId);
+            if (effectiveBranchId) params.set("branch_id", effectiveBranchId);
             if (programId) params.set("program_id", programId);
             if (paymentStatus) params.set("payment_status", paymentStatus);
             if (search.trim()) params.set("search", search.trim());
@@ -168,7 +182,7 @@ export default function PlayerFeesMatrixPage() {
     useEffect(() => {
         if (!hasSessionUser) return;
         loadMatrixData();
-    }, [hasSessionUser, selectedYear, programId, paymentStatus]);
+    }, [hasSessionUser, effectiveAcademyId, effectiveBranchId, selectedYear, programId, paymentStatus]);
 
     const handleSearchSubmit = (e) => {
         e.preventDefault();
@@ -176,6 +190,8 @@ export default function PlayerFeesMatrixPage() {
     };
 
     const handleReset = () => {
+        setAcademyId("");
+        setBranchId("");
         setSearch("");
         setProgramId("");
         setPaymentStatus("");
@@ -211,7 +227,7 @@ export default function PlayerFeesMatrixPage() {
 
     useEffect(() => {
         setPage(1);
-    }, [selectedYear, search, programId, paymentStatus]);
+    }, [effectiveAcademyId, effectiveBranchId, selectedYear, search, programId, paymentStatus]);
 
     const totalPages = Math.ceil(rows.length / PAGE_SIZE) || 1;
     const pagedRows = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
@@ -382,8 +398,29 @@ export default function PlayerFeesMatrixPage() {
                             </div>
                         </div>
 
+                        <OrganizationScopeFilters
+                            me={me}
+                            academies={academies}
+                            branches={branches}
+                            academyId={academyId}
+                            branchId={branchId}
+                            compact
+                            hideLabels
+                            colClass="col-12 col-sm-6 col-md-2"
+                            idPrefix="player-fees-matrix"
+                            onAcademyChange={(val) => {
+                                setAcademyId(val);
+                                setBranchId("");
+                                setProgramId("");
+                            }}
+                            onBranchChange={(val) => {
+                                setBranchId(val);
+                                setProgramId("");
+                            }}
+                        />
+
                         {/* Search Input */}
-                        <div className="col-12 col-sm-6 col-md-3">
+                        <div className="col-12 col-sm-6 col-md-2">
                             <form onSubmit={handleSearchSubmit} className="input-group input-group-sm">
                                 <input
                                     type="text"

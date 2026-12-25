@@ -20,6 +20,9 @@ import {
 import { useUser } from "../components/UserContext";
 import BatchNavigationTabs from "../components/BatchNavigationTabs";
 import Pagination from "../components/Pagination";
+import useCurrentUser, { ROLES } from "../teams/useCurrentUser";
+import useOrgOptions from "../teams/useOrgOptions";
+import OrganizationScopeFilters from "../components/OrganizationScopeFilters";
 
 const ROLE_BADGE = {
     "Head Coach": "bg-primary text-white",
@@ -30,16 +33,22 @@ const ROLE_BADGE = {
 
 export default function BatchCoachesPage() {
     const { user } = useUser();
+    const me = useCurrentUser();
+    const { academies, branches } = useOrgOptions(me);
     const hasSessionUser = Boolean(user);
-    const userAcademyId = user?.academy_id;
-    const hasAssignedAcademy =
-        userAcademyId !== null && userAcademyId !== undefined && userAcademyId !== "" && Number(userAcademyId) !== 0;
+    const isSuperAdmin = me.isSuper;
+    const isBranchAdmin = me.role === ROLES.BRANCH;
 
     // Filters
     const [search, setSearch] = useState("");
+    const [academyId, setAcademyId] = useState("");
+    const [branchId, setBranchId] = useState("");
     const [batchId, setBatchId] = useState("");
     const [coachRole, setCoachRole] = useState("");
     const [status, setStatus] = useState("");
+
+    const effectiveAcademyId = isSuperAdmin ? academyId : (me.academyId ? String(me.academyId) : "");
+    const effectiveBranchId = isBranchAdmin ? (me.branchId ? String(me.branchId) : "") : branchId;
 
     // Data lists
     const [assignments, setAssignments] = useState([]);
@@ -62,11 +71,13 @@ export default function BatchCoachesPage() {
         (async () => {
             try {
                 const params = new URLSearchParams();
-                if (hasAssignedAcademy) params.set("academy_id", String(userAcademyId));
+                if (effectiveAcademyId) params.set("academy_id", effectiveAcademyId);
+                if (effectiveBranchId) params.set("branch_id", effectiveBranchId);
+                const q = params.toString();
 
                 const [batchRes, plRes] = await Promise.all([
-                    fetch(`/api/batches?${params.toString()}`),
-                    fetch("/api/batch-players?status=Active"),
+                    fetch(`/api/batches${q ? `?${q}` : ""}`),
+                    fetch(`/api/batch-players?status=Active${q ? `&${q}` : ""}`),
                 ]);
 
                 const [batchJson, plJson] = await Promise.all([
@@ -91,7 +102,7 @@ export default function BatchCoachesPage() {
         return () => {
             cancelled = true;
         };
-    }, [hasSessionUser, hasAssignedAcademy, userAcademyId]);
+    }, [hasSessionUser, effectiveAcademyId, effectiveBranchId]);
 
     // Load coach assignments
     const loadAssignments = async () => {
@@ -99,7 +110,8 @@ export default function BatchCoachesPage() {
         setError(null);
         try {
             const params = new URLSearchParams();
-            if (hasAssignedAcademy) params.set("academy_id", String(userAcademyId));
+            if (effectiveAcademyId) params.set("academy_id", effectiveAcademyId);
+            if (effectiveBranchId) params.set("branch_id", effectiveBranchId);
             if (batchId) params.set("batch_id", batchId);
             if (coachRole) params.set("coach_role", coachRole);
             if (status !== "") params.set("status", status);
@@ -123,11 +135,11 @@ export default function BatchCoachesPage() {
     useEffect(() => {
         if (!hasSessionUser) return;
         loadAssignments();
-    }, [hasSessionUser, batchId, coachRole, status]);
+    }, [hasSessionUser, effectiveAcademyId, effectiveBranchId, batchId, coachRole, status]);
 
     useEffect(() => {
         setPage(1);
-    }, [search, batchId, coachRole, status]);
+    }, [search, effectiveAcademyId, effectiveBranchId, batchId, coachRole, status]);
 
     const totalPages = Math.ceil(assignments.length / PAGE_SIZE) || 1;
     const pagedAssignments = assignments.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
@@ -139,6 +151,8 @@ export default function BatchCoachesPage() {
 
     const handleReset = () => {
         setSearch("");
+        setAcademyId("");
+        setBranchId("");
         setBatchId("");
         setCoachRole("");
         setStatus("");
@@ -274,7 +288,28 @@ export default function BatchCoachesPage() {
                             </form>
                         </div>
 
-                        <div className="col-md-3">
+                        <OrganizationScopeFilters
+                            me={me}
+                            academies={academies}
+                            branches={branches}
+                            academyId={academyId}
+                            branchId={branchId}
+                            compact
+                            hideLabels
+                            colClass="col-md-2"
+                            idPrefix="batch-coaches"
+                            onAcademyChange={(val) => {
+                                setAcademyId(val);
+                                setBranchId("");
+                                setBatchId("");
+                            }}
+                            onBranchChange={(val) => {
+                                setBranchId(val);
+                                setBatchId("");
+                            }}
+                        />
+
+                        <div className="col-md-2">
                             <select
                                 className="form-select form-select-sm"
                                 value={batchId}

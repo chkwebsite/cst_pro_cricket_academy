@@ -5,6 +5,9 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useUser } from "../components/UserContext";
 import { normalizeUploadUrl } from "@/app/components/lib/upload-path";
+import useCurrentUser, { ROLES } from "../teams/useCurrentUser";
+import useOrgOptions from "../teams/useOrgOptions";
+import OrganizationScopeFilters from "../components/OrganizationScopeFilters";
 
 export default function GroundImagesPage({ initialGroundId = "" } = {}) {
     const [loading, setLoading] = useState(true);
@@ -18,16 +21,17 @@ export default function GroundImagesPage({ initialGroundId = "" } = {}) {
         }
         return "";
     });
+    const [academyId, setAcademyId] = useState("");
+    const [branchId, setBranchId] = useState("");
     const [busyId, setBusyId] = useState(null);
     const {user} = useUser();
+    const me = useCurrentUser();
+    const { academies, branches } = useOrgOptions(me);
     const hasSessionUser = Boolean(user);
-    const userAcademyId = user?.academy_id;
-    const hasAssignedAcademy =
-        userAcademyId !== null &&
-        userAcademyId !== undefined &&
-        userAcademyId !== "" &&
-        Number(userAcademyId) !== 0;
-    const effectiveAcademyId = hasAssignedAcademy ? String(userAcademyId) : "";
+    const isSuperAdmin = me.isSuper;
+    const isBranchAdmin = me.role === ROLES.BRANCH;
+    const effectiveAcademyId = isSuperAdmin ? academyId : (me.academyId ? String(me.academyId) : "");
+    const effectiveBranchId = isBranchAdmin ? (me.branchId ? String(me.branchId) : "") : branchId;
 
     // Grounds list for the filter dropdown + name lookup
     useEffect(() => {
@@ -37,6 +41,7 @@ export default function GroundImagesPage({ initialGroundId = "" } = {}) {
             try {
                 const params = new URLSearchParams({ status: "1" });
                 if (effectiveAcademyId) params.set("academy_id", effectiveAcademyId);
+                if (effectiveBranchId) params.set("branch_id", effectiveBranchId);
                 const res = await fetch(`/api/ground?${params.toString()}`);
                 const json = await res.json();
                 if (res.ok && json.success) setGrounds(json.data || []);
@@ -45,7 +50,7 @@ export default function GroundImagesPage({ initialGroundId = "" } = {}) {
             }
         };
         loadGrounds();
-    }, [hasSessionUser, effectiveAcademyId]);
+    }, [hasSessionUser, effectiveAcademyId, effectiveBranchId]);
 
     const loadImages = useCallback(async (signal) => {
         setLoading(true);
@@ -54,6 +59,7 @@ export default function GroundImagesPage({ initialGroundId = "" } = {}) {
             const params = new URLSearchParams();
             if (groundId) params.set("ground_id", groundId);
             if (effectiveAcademyId) params.set("academy_id", effectiveAcademyId);
+            if (effectiveBranchId) params.set("branch_id", effectiveBranchId);
             const query = params.toString();
             const res = await fetch(`/api/ground-images${query ? `?${query}` : ""}`, { signal });
             const json = await res.json();
@@ -66,7 +72,7 @@ export default function GroundImagesPage({ initialGroundId = "" } = {}) {
         } finally {
             if (!signal?.aborted) setLoading(false);
         }
-    }, [groundId, effectiveAcademyId]);
+    }, [groundId, effectiveAcademyId, effectiveBranchId]);
 
     useEffect(() => {
         if (!hasSessionUser) return;
@@ -150,6 +156,25 @@ export default function GroundImagesPage({ initialGroundId = "" } = {}) {
                 {/* Filters */}
                 <div className="col-sm-12">
                     <div className="d-flex flex-wrap align-items-center gap-3">
+                        <OrganizationScopeFilters
+                            me={me}
+                            academies={academies}
+                            branches={branches}
+                            academyId={academyId}
+                            branchId={branchId}
+                            hideLabels
+                            idPrefix="ground-images"
+                            onAcademyChange={(val) => {
+                                setAcademyId(val);
+                                setBranchId("");
+                                setGroundId("");
+                            }}
+                            onBranchChange={(val) => {
+                                setBranchId(val);
+                                setGroundId("");
+                            }}
+                        />
+
                         <select
                             className="form-select"
                             value={groundId}
@@ -167,7 +192,11 @@ export default function GroundImagesPage({ initialGroundId = "" } = {}) {
                         <button
                             type="button"
                             className="btn btn-outline-danger"
-                            onClick={() => setGroundId("")}
+                            onClick={() => {
+                                setAcademyId("");
+                                setBranchId("");
+                                setGroundId("");
+                            }}
                             aria-label="Clear filters"
                         >
                             <SearchSlash />

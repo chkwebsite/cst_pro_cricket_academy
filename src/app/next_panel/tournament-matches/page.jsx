@@ -4,8 +4,10 @@ import { Activity, AlertTriangle, ArrowLeft, Calendar, Edit, ExternalLink, Lock,
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import GroundDetailsModal from "../components/GroundDetailsModal";
-import useCurrentUser from "../teams/useCurrentUser";
+import useCurrentUser, { ROLES } from "../teams/useCurrentUser";
+import useOrgOptions from "../teams/useOrgOptions";
 import useTournamentOptions from "../tournament-teams/useTournamentOptions";
+import OrganizationScopeFilters from "../components/OrganizationScopeFilters";
 import Pagination from "../components/Pagination";
 import {
     MIN_MATCH_PLAYERS_PER_TEAM,
@@ -63,6 +65,7 @@ export default function TournamentMatchesPage({
     onInitialTournamentApplied,
 } = {}) {
     const me = useCurrentUser();
+    const { academies, branches } = useOrgOptions(me);
     const { tournaments } = useTournamentOptions(me);
 
     const [loading, setLoading] = useState(true);
@@ -74,6 +77,8 @@ export default function TournamentMatchesPage({
     const [groundDetailsId, setGroundDetailsId] = useState(null);
 
     const [search, setSearch] = useState("");
+    const [academyId, setAcademyId] = useState("");
+    const [branchId, setBranchId] = useState("");
     const [tournamentId, setTournamentId] = useState(() => String(initialTournamentId || ""));
     const [roundType, setRoundType] = useState("");
     const [groupName, setGroupName] = useState("");
@@ -81,6 +86,14 @@ export default function TournamentMatchesPage({
     const [dateFrom, setDateFrom] = useState("");
     const [dateTo, setDateTo] = useState("");
     const [reload, setReload] = useState(0);
+
+    const effectiveAcademyId = me.isSuper ? academyId : (me.academyId ? String(me.academyId) : "");
+    const effectiveBranchId = me.role === ROLES.BRANCH ? (me.branchId ? String(me.branchId) : "") : branchId;
+    const tournamentOptions = tournaments.filter(
+        (t) =>
+            (!effectiveAcademyId || Number(t.academy_id) === Number(effectiveAcademyId)) &&
+            (!effectiveBranchId || !t.branch_id || Number(t.branch_id) === Number(effectiveBranchId))
+    );
 
     useEffect(() => {
         if (initialTournamentId) onInitialTournamentApplied?.();
@@ -258,6 +271,8 @@ export default function TournamentMatchesPage({
             setPage(1);
             try {
                 const params = new URLSearchParams();
+                if (effectiveAcademyId) params.set("academy_id", effectiveAcademyId);
+                if (effectiveBranchId) params.set("branch_id", effectiveBranchId);
                 if (search.trim()) params.set("search", search.trim());
                 if (tournamentId) params.set("tournament_id", tournamentId);
                 if (roundType) params.set("round_type", roundType);
@@ -282,11 +297,13 @@ export default function TournamentMatchesPage({
             clearTimeout(timer);
             controller.abort();
         };
-    }, [search, tournamentId, roundType, status, dateFrom, dateTo, reload]);
+    }, [search, effectiveAcademyId, effectiveBranchId, tournamentId, roundType, groupName, status, dateFrom, dateTo, reload]);
 
     const handleClear = (e) => {
         e.preventDefault();
         setSearch("");
+        setAcademyId("");
+        setBranchId("");
         setTournamentId("");
         setRoundType("");
         setGroupName("");
@@ -350,9 +367,28 @@ export default function TournamentMatchesPage({
                             />
                         </div>
 
+                        <OrganizationScopeFilters
+                            me={me}
+                            academies={academies}
+                            branches={branches}
+                            academyId={academyId}
+                            branchId={branchId}
+                            hideLabels
+                            idPrefix="t-matches"
+                            onAcademyChange={(val) => {
+                                setAcademyId(val);
+                                setBranchId("");
+                                setTournamentId("");
+                            }}
+                            onBranchChange={(val) => {
+                                setBranchId(val);
+                                setTournamentId("");
+                            }}
+                        />
+
                         <select className="form-select" value={tournamentId} onChange={(e) => setTournamentId(e.target.value)} style={{ maxWidth: "220px" }}>
                             <option value="">Choose Tournament</option>
-                            {tournaments.map((t) => (
+                            {tournamentOptions.map((t) => (
                                 <option key={t.id} value={t.id}>{t.tournament_name}</option>
                             ))}
                         </select>

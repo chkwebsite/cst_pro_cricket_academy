@@ -6,6 +6,9 @@ import { useState, useEffect } from "react";
 import { useUser } from "../components/UserContext";
 import Pagination from "../components/Pagination";
 import { normalizeUploadUrl } from "@/app/components/lib/upload-path";
+import useCurrentUser, { ROLES } from "../teams/useCurrentUser";
+import useOrgOptions from "../teams/useOrgOptions";
+import OrganizationScopeFilters from "../components/OrganizationScopeFilters";
 
 export default function GroundsListPage({ onOpenGroundPhotos }) {
     const [loading, setLoading] = useState(true);
@@ -19,41 +22,17 @@ export default function GroundsListPage({ onOpenGroundPhotos }) {
     const [address, setAddress] = useState("");
     const [status, setStatus] = useState("");
     const [academyId, setAcademyId] = useState("");
-    const [academies, setAcademies] = useState([]);
+    const [branchId, setBranchId] = useState("");
     const [page, setPage] = useState(1);
     const PAGE_SIZE = 10;
     const {user} = useUser();
+    const me = useCurrentUser();
+    const { academies, branches } = useOrgOptions(me);
     const hasSessionUser = Boolean(user);
-    const userAcademyId = user?.academy_id;
-    const hasAssignedAcademy =
-        userAcademyId !== null &&
-        userAcademyId !== undefined &&
-        userAcademyId !== "" &&
-        Number(userAcademyId) !== 0;
-    const effectiveAcademyId = hasAssignedAcademy ? String(userAcademyId) : academyId;
-
-    // Academies for the filter dropdown
-    useEffect(() => {
-        if (!hasSessionUser) return;
-
-        const loadAcademies = async () => {
-            try {
-                const res = await fetch("/api/academies");
-                const json = await res.json();
-                if (res.ok && json.success) {
-                    const academyList = Array.isArray(json.data) ? json.data : [];
-                    setAcademies(
-                        hasAssignedAcademy
-                            ? academyList.filter((academy) => Number(academy.id) === Number(userAcademyId))
-                            : academyList
-                    );
-                }
-            } catch {
-                /* filter just stays empty */
-            }
-        };
-        loadAcademies();
-    }, [hasSessionUser, hasAssignedAcademy, userAcademyId]);
+    const isSuperAdmin = me.isSuper;
+    const isBranchAdmin = me.role === ROLES.BRANCH;
+    const effectiveAcademyId = isSuperAdmin ? academyId : (me.academyId ? String(me.academyId) : "");
+    const effectiveBranchId = isBranchAdmin ? (me.branchId ? String(me.branchId) : "") : branchId;
 
     // Debounced fetch so we don't hit the API on every keystroke
     useEffect(() => {
@@ -67,6 +46,7 @@ export default function GroundsListPage({ onOpenGroundPhotos }) {
             try {
                 const params = new URLSearchParams();
                 if (effectiveAcademyId) params.set("academy_id", effectiveAcademyId);
+                if (effectiveBranchId) params.set("branch_id", effectiveBranchId);
                 if (name.trim()) params.set("name", name.trim());
                 if (code.trim()) params.set("code", code.trim());
                 if (phone.trim()) params.set("phone", phone.trim());
@@ -94,7 +74,7 @@ export default function GroundsListPage({ onOpenGroundPhotos }) {
             clearTimeout(timer);
             controller.abort();
         };
-    }, [hasSessionUser, effectiveAcademyId, name, code, phone, address, status]);
+    }, [hasSessionUser, effectiveAcademyId, effectiveBranchId, name, code, phone, address, status]);
 
     const handleClear = (e) => {
         e.preventDefault();
@@ -104,6 +84,7 @@ export default function GroundsListPage({ onOpenGroundPhotos }) {
         setAddress("");
         setStatus("");
         setAcademyId("");
+        setBranchId("");
     };
 
     const handleDelete = async (id, groundName) => {
@@ -152,20 +133,24 @@ export default function GroundsListPage({ onOpenGroundPhotos }) {
                 <div className="col-sm-12">
                     <div className="bg-white border rounded-4 shadow-sm p-3">
                         <div className="row g-2 align-items-end">
-                            <div className="col-12 col-sm-6 col-xl-2">
-                                <label className="form-label small fw-semibold text-muted mb-1">Academy</label>
-                                <select
-                                    className="form-select"
-                                    value={effectiveAcademyId}
-                                    disabled={hasAssignedAcademy}
-                                    onChange={(e) => setAcademyId(e.target.value)}
-                                >
-                                    {!hasAssignedAcademy && <option value="">All Academies</option>}
-                                    {academies.map((a) => (
-                                        <option key={a.id} value={a.id}>{a.academy_name}</option>
-                                    ))}
-                                </select>
-                            </div>
+                            <OrganizationScopeFilters
+                                me={me}
+                                academies={academies}
+                                branches={branches}
+                                academyId={academyId}
+                                branchId={branchId}
+                                colClass="col-12 col-sm-6 col-xl-2"
+                                idPrefix="grounds"
+                                onAcademyChange={(val) => {
+                                    setAcademyId(val);
+                                    setBranchId("");
+                                    setPage(1);
+                                }}
+                                onBranchChange={(val) => {
+                                    setBranchId(val);
+                                    setPage(1);
+                                }}
+                            />
 
                             <div className="col-12 col-sm-6 col-xl-2">
                                 <label className="form-label small fw-semibold text-muted mb-1">Ground Name</label>

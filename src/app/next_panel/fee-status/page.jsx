@@ -5,6 +5,9 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useUser } from "../components/UserContext";
 import Pagination from "../components/Pagination";
+import useCurrentUser, { ROLES } from "../teams/useCurrentUser";
+import useOrgOptions from "../teams/useOrgOptions";
+import OrganizationScopeFilters from "../components/OrganizationScopeFilters";
 
 const FEE_TYPES = ["Tournament Team", "Tournament Player", "Match Team", "Match Player", "Ground Booking", "Program Fee", "Other"];
 const FEE_STATUSES = ["Pending", "Partial", "Paid", "Cancelled"];
@@ -149,12 +152,16 @@ export default function FeeStatusPage() {
     const [batchId, setBatchId] = useState("");
     const [batches, setBatches] = useState([]);
     const [academyId, setAcademyId] = useState("");
-    const [academies, setAcademies] = useState([]);
+    const [branchId, setBranchId] = useState("");
     const [page, setPage] = useState(1);
     const PAGE_SIZE = 10;
 
     const { user } = useUser();
+    const me = useCurrentUser();
+    const { academies, branches } = useOrgOptions(me);
     const hasSessionUser = Boolean(user);
+    const isSuperAdmin = me.isSuper;
+    const isBranchAdmin = me.role === ROLES.BRANCH;
     const userRole = String(user?.user_type || "").trim().toLowerCase().replace(/[_-]+/g, " ");
     const isPlayer = userRole.includes("player") || String(user?.user_type) === "7";
     const isCoach = userRole.includes("coach") || String(user?.user_type) === "3" || Boolean(user?.isCoach);
@@ -175,44 +182,10 @@ export default function FeeStatusPage() {
         ? FEE_TYPES.filter((t) => t !== "Tournament Team" && t !== "Match Team")
         : FEE_TYPES;
 
-    const userAcademyId = user?.academy_id;
-    const hasAssignedAcademy =
-        userAcademyId !== null && userAcademyId !== undefined && userAcademyId !== "" && Number(userAcademyId) !== 0;
-    const effectiveAcademyId = hasAssignedAcademy ? String(userAcademyId) : academyId;
+    const effectiveAcademyId = isSuperAdmin ? academyId : (me.academyId ? String(me.academyId) : "");
+    const effectiveBranchId = isBranchAdmin ? (me.branchId ? String(me.branchId) : "") : branchId;
 
-    useEffect(() => {
-        if (!hasSessionUser) return;
-        (async () => {
-            try {
-                const res = await fetch("/api/academies");
-                const json = await res.json();
-                if (res.ok && json.success) {
-                    const list = Array.isArray(json.data) ? json.data : [];
-                    setAcademies(hasAssignedAcademy ? list.filter((a) => Number(a.id) === Number(userAcademyId)) : list);
-                }
-            } catch {
-                /* filter just stays empty */
-            }
-        })();
-    }, [hasSessionUser, hasAssignedAcademy, userAcademyId]);
-
-    // Batches
-    useEffect(() => {
-        if (!hasSessionUser) return;
-        (async () => {
-            try {
-                const res = await fetch("/api/batches");
-                const json = await res.json();
-                if (res.ok && json.success) {
-                    setBatches(Array.isArray(json.data) ? json.data : []);
-                }
-            } catch {
-                /* filter just stays empty */
-            }
-        })();
-    }, [hasSessionUser]);
-
-    // Matches (scoped by selected academy when applicable)
+    // Batches (scoped by selected academy & branch)
     useEffect(() => {
         if (!hasSessionUser) return;
         let cancelled = false;
@@ -220,6 +193,31 @@ export default function FeeStatusPage() {
             try {
                 const params = new URLSearchParams();
                 if (effectiveAcademyId) params.set("academy_id", effectiveAcademyId);
+                if (effectiveBranchId) params.set("branch_id", effectiveBranchId);
+                const q = params.toString();
+                const res = await fetch(`/api/batches${q ? `?${q}` : ""}`);
+                const json = await res.json();
+                if (!cancelled && res.ok && json.success) {
+                    setBatches(Array.isArray(json.data) ? json.data : []);
+                }
+            } catch {
+                /* filter just stays empty */
+            }
+        })();
+        return () => {
+            cancelled = true;
+        };
+    }, [hasSessionUser, effectiveAcademyId, effectiveBranchId]);
+
+    // Matches (scoped by selected academy & branch)
+    useEffect(() => {
+        if (!hasSessionUser) return;
+        let cancelled = false;
+        (async () => {
+            try {
+                const params = new URLSearchParams();
+                if (effectiveAcademyId) params.set("academy_id", effectiveAcademyId);
+                if (effectiveBranchId) params.set("branch_id", effectiveBranchId);
                 const query = params.toString();
                 const res = await fetch(`/api/matches${query ? `?${query}` : ""}`);
                 const json = await res.json();
@@ -237,7 +235,7 @@ export default function FeeStatusPage() {
         return () => {
             cancelled = true;
         };
-    }, [hasSessionUser, effectiveAcademyId]);
+    }, [hasSessionUser, effectiveAcademyId, effectiveBranchId]);
 
     useEffect(() => {
         if (!hasSessionUser) return;
@@ -249,6 +247,7 @@ export default function FeeStatusPage() {
             try {
                 const params = new URLSearchParams();
                 if (effectiveAcademyId) params.set("academy_id", effectiveAcademyId);
+                if (effectiveBranchId) params.set("branch_id", effectiveBranchId);
                 if (feeType) params.set("fee_type", feeType);
                 if (status) params.set("status", status);
                 if (matchId) params.set("match_id", matchId);
@@ -279,7 +278,7 @@ export default function FeeStatusPage() {
             clearTimeout(timer);
             controller.abort();
         };
-    }, [hasSessionUser, effectiveAcademyId, feeType, status, matchId, batchId, isPlayer, user?.id, refreshIndex]);
+    }, [hasSessionUser, effectiveAcademyId, effectiveBranchId, feeType, status, matchId, batchId, isPlayer, user?.id, refreshIndex]);
 
     // The API has no text search, so this filters the loaded rows
     const needle = search.trim().toLowerCase();
@@ -333,6 +332,7 @@ export default function FeeStatusPage() {
         setMatchId("");
         setBatchId("");
         setAcademyId("");
+        setBranchId("");
     };
 
     const handleDelete = async (item) => {
@@ -380,18 +380,28 @@ export default function FeeStatusPage() {
 
                 <div className="col-sm-12">
                     <div className="d-flex flex-wrap align-items-center gap-3">
-                        <select
-                            className="form-select"
-                            value={effectiveAcademyId}
-                            disabled={hasAssignedAcademy}
-                            onChange={(e) => setAcademyId(e.target.value)}
-                            style={{ maxWidth: "220px" }}
-                        >
-                            {!hasAssignedAcademy && <option value="">All Academies</option>}
-                            {academies.map((a) => (
-                                <option key={a.id} value={a.id}>{a.academy_name}</option>
-                            ))}
-                        </select>
+                        <OrganizationScopeFilters
+                            me={me}
+                            academies={academies}
+                            branches={branches}
+                            academyId={academyId}
+                            branchId={branchId}
+                            hideLabels
+                            idPrefix="fee-status"
+                            onAcademyChange={(val) => {
+                                setAcademyId(val);
+                                setBranchId("");
+                                setMatchId("");
+                                setBatchId("");
+                                setPage(1);
+                            }}
+                            onBranchChange={(val) => {
+                                setBranchId(val);
+                                setMatchId("");
+                                setBatchId("");
+                                setPage(1);
+                            }}
+                        />
 
                         <div className="input-group" style={{ maxWidth: "260px" }}>
                             <span className="input-group-text bg-white"><Search size={18} /></span>

@@ -4,6 +4,9 @@ import { Edit, IndianRupee, Search, SearchSlash, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useState, useEffect } from "react";
 import Pagination from "../components/Pagination";
+import useCurrentUser, { ROLES } from "../teams/useCurrentUser";
+import useOrgOptions from "../teams/useOrgOptions";
+import OrganizationScopeFilters from "../components/OrganizationScopeFilters";
 
 const PAYMENT_MODES = ["Cash", "UPI", "Card", "Bank Transfer", "Cheque"];
 
@@ -20,11 +23,15 @@ const formatAmount = (value) => {
 };
 
 export default function GroundPaymentsPage() {
+    const me = useCurrentUser();
+    const { academies, branches } = useOrgOptions(me);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
     const [payments, setPayments] = useState([]);
 
     // Filters (all supported server-side by GET /api/ground-payments)
+    const [academyId, setAcademyId] = useState("");
+    const [branchId, setBranchId] = useState("");
     const [bookingId, setBookingId] = useState("");
     const [bookingNo, setBookingNo] = useState("");
     const [paymentDate, setPaymentDate] = useState("");
@@ -33,8 +40,12 @@ export default function GroundPaymentsPage() {
     const [page, setPage] = useState(1);
     const PAGE_SIZE = 10;
 
+    const effectiveAcademyId = me.isSuper ? academyId : (me.academyId ? String(me.academyId) : "");
+    const effectiveBranchId = me.role === ROLES.BRANCH ? (me.branchId ? String(me.branchId) : "") : branchId;
+
     // Debounced fetch so we don't hit the API on every keystroke
     useEffect(() => {
+        if (!me.ready) return;
         const controller = new AbortController();
 
         const timer = setTimeout(async () => {
@@ -42,6 +53,8 @@ export default function GroundPaymentsPage() {
             setError(null);
             try {
                 const params = new URLSearchParams();
+                if (effectiveAcademyId) params.set("academy_id", effectiveAcademyId);
+                if (effectiveBranchId) params.set("branch_id", effectiveBranchId);
                 if (bookingId.trim()) params.set("booking_id", bookingId.trim());
                 if (bookingNo.trim()) params.set("booking_no", bookingNo.trim());
                 if (paymentDate) params.set("payment_date", paymentDate);
@@ -69,10 +82,12 @@ export default function GroundPaymentsPage() {
             clearTimeout(timer);
             controller.abort();
         };
-    }, [bookingId, bookingNo, paymentDate, paymentMode, transactionNo]);
+    }, [me.ready, effectiveAcademyId, effectiveBranchId, bookingId, bookingNo, paymentDate, paymentMode, transactionNo]);
 
     const handleClear = (e) => {
         e.preventDefault();
+        setAcademyId("");
+        setBranchId("");
         setBookingId("");
         setBookingNo("");
         setPaymentDate("");
@@ -120,6 +135,25 @@ console.log("payment", payments);
                 {/* Filters */}
                 <div className="col-sm-12">
                     <div className="d-flex flex-wrap align-items-center gap-3">
+                        <OrganizationScopeFilters
+                            me={me}
+                            academies={academies}
+                            branches={branches}
+                            academyId={academyId}
+                            branchId={branchId}
+                            hideLabels
+                            idPrefix="ground-payments"
+                            onAcademyChange={(val) => {
+                                setAcademyId(val);
+                                setBranchId("");
+                                setPage(1);
+                            }}
+                            onBranchChange={(val) => {
+                                setBranchId(val);
+                                setPage(1);
+                            }}
+                        />
+
                         <div className="input-group" style={{ maxWidth: "200px" }}>
                             <span className="input-group-text bg-white"><Search size={18} /></span>
                             <input

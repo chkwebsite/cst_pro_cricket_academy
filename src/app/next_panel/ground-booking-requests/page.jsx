@@ -43,10 +43,15 @@ import {
     toDateInput,
 } from "./bookingRequestUtils";
 import Pagination from "../components/Pagination";
+import useCurrentUser, { ROLES } from "../teams/useCurrentUser";
+import useOrgOptions from "../teams/useOrgOptions";
+import OrganizationScopeFilters from "../components/OrganizationScopeFilters";
 
 function GroundBookingRequestsList() {
     const router = useRouter();
     const searchParams = useSearchParams();
+    const me = useCurrentUser();
+    const { academies, branches } = useOrgOptions(me);
 
     const [requests, setRequests] = useState([]);
     const [grounds, setGrounds] = useState([]);
@@ -55,6 +60,8 @@ function GroundBookingRequestsList() {
     const [error, setError] = useState(null);
 
     // Filters
+    const [academyId, setAcademyId] = useState("");
+    const [branchId, setBranchId] = useState("");
     const [searchTerm, setSearchTerm] = useState(searchParams.get("search") || "");
     const [selectedGround, setSelectedGround] = useState(searchParams.get("ground_id") || "");
     const [selectedStatus, setSelectedStatus] = useState(searchParams.get("status") || "");
@@ -62,6 +69,9 @@ function GroundBookingRequestsList() {
     const [selectedPurpose, setSelectedPurpose] = useState("");
     const [page, setPage] = useState(1);
     const PAGE_SIZE = 10;
+
+    const effectiveAcademyId = me.isSuper ? academyId : (me.academyId ? String(me.academyId) : "");
+    const effectiveBranchId = me.role === ROLES.BRANCH ? (me.branchId ? String(me.branchId) : "") : branchId;
 
     // Modal state for quick view & status update
     const [activeModalRequest, setActiveModalRequest] = useState(null);
@@ -71,12 +81,16 @@ function GroundBookingRequestsList() {
     const [modalMessage, setModalMessage] = useState(null);
     const [copiedId, setCopiedId] = useState(null);
 
-    // Fetch Grounds
+    // Fetch Grounds (scoped by selected academy & branch)
     useEffect(() => {
+        if (!me.ready) return;
         let isMounted = true;
         async function loadGrounds() {
             try {
-                const res = await fetch("/api/ground?status=1", { cache: "no-store" });
+                const params = new URLSearchParams({ status: "1" });
+                if (effectiveAcademyId) params.set("academy_id", effectiveAcademyId);
+                if (effectiveBranchId) params.set("branch_id", effectiveBranchId);
+                const res = await fetch(`/api/ground?${params.toString()}`, { cache: "no-store" });
                 const json = await res.json();
                 if (isMounted && res.ok && json.success) {
                     setGrounds(json.data || []);
@@ -89,7 +103,7 @@ function GroundBookingRequestsList() {
         return () => {
             isMounted = false;
         };
-    }, []);
+    }, [me.ready, effectiveAcademyId, effectiveBranchId]);
 
     // Fetch Requests with debouncing
     const fetchRequests = useCallback(async (isManualRefresh = false) => {
@@ -99,6 +113,8 @@ function GroundBookingRequestsList() {
 
         try {
             const params = new URLSearchParams();
+            if (effectiveAcademyId) params.set("academy_id", effectiveAcademyId);
+            if (effectiveBranchId) params.set("branch_id", effectiveBranchId);
             if (searchTerm.trim()) params.set("search", searchTerm.trim());
             if (selectedGround) params.set("ground_id", selectedGround);
             if (selectedStatus) params.set("status", selectedStatus);
@@ -120,7 +136,7 @@ function GroundBookingRequestsList() {
             setLoading(false);
             setRefreshing(false);
         }
-    }, [searchTerm, selectedGround, selectedStatus, selectedDate]);
+    }, [effectiveAcademyId, effectiveBranchId, searchTerm, selectedGround, selectedStatus, selectedDate]);
 
     useEffect(() => {
         const timer = setTimeout(() => {
@@ -149,6 +165,8 @@ function GroundBookingRequestsList() {
     }, [requests]);
 
     const handleClearFilters = () => {
+        setAcademyId("");
+        setBranchId("");
         setSearchTerm("");
         setSelectedGround("");
         setSelectedStatus("");
@@ -412,6 +430,25 @@ function GroundBookingRequestsList() {
                                     onChange={(e) => setSearchTerm(e.target.value)}
                                 />
                             </div>
+
+                            <OrganizationScopeFilters
+                                me={me}
+                                academies={academies}
+                                branches={branches}
+                                academyId={academyId}
+                                branchId={branchId}
+                                hideLabels
+                                idPrefix="ground-requests"
+                                onAcademyChange={(val) => {
+                                    setAcademyId(val);
+                                    setBranchId("");
+                                    setSelectedGround("");
+                                }}
+                                onBranchChange={(val) => {
+                                    setBranchId(val);
+                                    setSelectedGround("");
+                                }}
+                            />
 
                             {/* Ground Filter */}
                             <select

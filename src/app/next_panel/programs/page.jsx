@@ -4,14 +4,17 @@ import { Edit, Search, SearchSlash, Trash2, GraduationCap } from "lucide-react";
 import Link from "next/link";
 import { useState, useEffect, useMemo } from "react";
 import Pagination from "../components/Pagination";
+import useCurrentUser, { ROLES } from "../teams/useCurrentUser";
+import useOrgOptions from "../teams/useOrgOptions";
+import OrganizationScopeFilters from "../components/OrganizationScopeFilters";
 
 export default function ProgramsPage() {
     // STATES
+    const me = useCurrentUser();
+    const { academies, branches } = useOrgOptions(me);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
     const [programs, setPrograms] = useState([]);
-    const [academies, setAcademies] = useState([]);
-    const [branches, setBranches] = useState([]);
 
     const [search, setSearch] = useState("");
     const [academyId, setAcademyId] = useState("");
@@ -20,47 +23,17 @@ export default function ProgramsPage() {
     const [page, setPage] = useState(1);
     const PAGE_SIZE = 10;
 
-    // LOAD ACADEMIES (once)
-    useEffect(() => {
-        const loadAcademies = async () => {
-            try {
-                const res = await fetch("/api/academies");
-                const json = await res.json();
-                if (res.ok && json.success)
-                    setAcademies(json.data || []);
-            } catch {
-                // non-fatal for the page — filters just won't populate
-            }
-        };
-        loadAcademies();
-    }, []);
-
-    // LOAD BRANCHES WHEN ACADEMY FILTER CHANGES
-    useEffect(() => {
-        if (!academyId) {
-            setBranches([]);
-            setBranchId("");
-            return;
-        }
-        const loadBranches = async () => {
-            try {
-                const res = await fetch(`/api/branch?academy_id=${academyId}`);
-                const json = await res.json();
-                if (res.ok && json.success) setBranches(json.data || []);
-            } catch {
-                // non-fatal
-            }
-        };
-        loadBranches();
-    }, [academyId]);
+    const effectiveAcademyId = me.isSuper ? academyId : (me.academyId ? String(me.academyId) : "");
+    const effectiveBranchId = me.role === ROLES.BRANCH ? (me.branchId ? String(me.branchId) : "") : branchId;
 
     const loadPrograms = async () => {
+        if (!me.ready) return;
         setLoading(true);
         setError(null);
         try {
             const params = new URLSearchParams();
-            if (academyId) params.set("academy_id", academyId);
-            if (branchId) params.set("branch_id", branchId);
+            if (effectiveAcademyId) params.set("academy_id", effectiveAcademyId);
+            if (effectiveBranchId) params.set("branch_id", effectiveBranchId);
             if (status !== "") params.set("status", status);
 
             const query = params.toString();
@@ -78,9 +51,10 @@ export default function ProgramsPage() {
     };
 
     useEffect(() => {
+        if (!me.ready) return;
         loadPrograms();
         setPage(1);
-    }, [academyId, branchId, status]);
+    }, [me.ready, effectiveAcademyId, effectiveBranchId, status]);
 
     // Client-side text filter — the API has no text search param, so we filter
     // the already-fetched list by program name / code.
@@ -161,30 +135,23 @@ export default function ProgramsPage() {
                             </button>
                         </div>
 
-                        <select
-                            className="form-select"
-                            value={academyId}
-                            onChange={(e) => setAcademyId(e.target.value)}
-                            style={{ maxWidth: '220px' }}
-                        >
-                            <option value="">All Academies</option>
-                            {academies.map((a) => (
-                                <option key={a.id} value={a.id}>{a.academy_name}</option>
-                            ))}
-                        </select>
-
-                        <select
-                            className="form-select"
-                            value={branchId}
-                            onChange={(e) => setBranchId(e.target.value)}
-                            disabled={!academyId}
-                            style={{ maxWidth: '220px' }}
-                        >
-                            <option value="">All Branches</option>
-                            {branches.map((b) => (
-                                <option key={b.id} value={b.id}>{b.branch_name}</option>
-                            ))}
-                        </select>
+                        <OrganizationScopeFilters
+                            me={me}
+                            academies={academies}
+                            branches={branches}
+                            academyId={academyId}
+                            branchId={branchId}
+                            hideLabels
+                            onAcademyChange={(val) => {
+                                setAcademyId(val);
+                                setBranchId("");
+                                setPage(1);
+                            }}
+                            onBranchChange={(val) => {
+                                setBranchId(val);
+                                setPage(1);
+                            }}
+                        />
 
                         <select
                             className="form-select"

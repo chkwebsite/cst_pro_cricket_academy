@@ -23,17 +23,22 @@ import {
 import { useUser } from "../components/UserContext";
 import BatchNavigationTabs from "../components/BatchNavigationTabs";
 import Pagination from "../components/Pagination";
+import useCurrentUser, { ROLES } from "../teams/useCurrentUser";
+import useOrgOptions from "../teams/useOrgOptions";
+import OrganizationScopeFilters from "../components/OrganizationScopeFilters";
 
 export default function BatchesPage() {
     const { user } = useUser();
+    const me = useCurrentUser();
+    const { academies, branches } = useOrgOptions(me);
     const isCoach = String(user?.user_type || "").toLowerCase().includes("coach") || String(user?.user_type || "") === "3" || Boolean(user?.isCoach);
     const hasSessionUser = Boolean(user);
-    const userAcademyId = user?.academy_id;
-    const hasAssignedAcademy =
-        userAcademyId !== null && userAcademyId !== undefined && userAcademyId !== "" && Number(userAcademyId) !== 0;
+    const isSuperAdmin = me.isSuper;
+    const isBranchAdmin = me.role === ROLES.BRANCH;
 
     // Filters
     const [search, setSearch] = useState("");
+    const [academyId, setAcademyId] = useState("");
     const [branchId, setBranchId] = useState("");
     const [programId, setProgramId] = useState("");
     const [ageGroupId, setAgeGroupId] = useState("");
@@ -41,9 +46,11 @@ export default function BatchesPage() {
     const [page, setPage] = useState(1);
     const PAGE_SIZE = 10;
 
+    const effectiveAcademyId = isSuperAdmin ? academyId : (me.academyId ? String(me.academyId) : "");
+    const effectiveBranchId = isBranchAdmin ? (me.branchId ? String(me.branchId) : "") : branchId;
+
     // Data lists
     const [batches, setBatches] = useState([]);
-    const [branches, setBranches] = useState([]);
     const [programs, setPrograms] = useState([]);
     const [ageGroups, setAgeGroups] = useState([]);
 
@@ -56,24 +63,26 @@ export default function BatchesPage() {
     const [error, setError] = useState(null);
     const [notice, setNotice] = useState(null);
 
-    // Load filter options (branches, programs, age groups)
+    // Load filter options (programs, age groups, counts)
     useEffect(() => {
         if (!hasSessionUser) return;
 
         let cancelled = false;
         (async () => {
             try {
-                const branchQuery = hasAssignedAcademy ? `?academy_id=${userAcademyId}` : "";
-                const [brRes, prRes, agRes, coachRes, plRes] = await Promise.all([
-                    fetch(`/api/branch${branchQuery}`),
-                    fetch("/api/programs"),
+                const scopeParams = new URLSearchParams();
+                if (effectiveAcademyId) scopeParams.set("academy_id", effectiveAcademyId);
+                if (effectiveBranchId) scopeParams.set("branch_id", effectiveBranchId);
+                const scopeQuery = scopeParams.toString();
+
+                const [prRes, agRes, coachRes, plRes] = await Promise.all([
+                    fetch(`/api/programs${scopeQuery ? `?${scopeQuery}` : ""}`),
                     fetch("/api/age-groups?status=1"),
-                    fetch("/api/batch-coaches?status=1"),
-                    fetch("/api/batch-players?status=Active"),
+                    fetch(`/api/batch-coaches?status=1${scopeQuery ? `&${scopeQuery}` : ""}`),
+                    fetch(`/api/batch-players?status=Active${scopeQuery ? `&${scopeQuery}` : ""}`),
                 ]);
 
-                const [brJson, prJson, agJson, coachJson, plJson] = await Promise.all([
-                    brRes.json(),
+                const [prJson, agJson, coachJson, plJson] = await Promise.all([
                     prRes.json(),
                     agRes.json(),
                     coachRes.json(),
@@ -81,7 +90,6 @@ export default function BatchesPage() {
                 ]);
 
                 if (!cancelled) {
-                    if (brRes.ok && brJson.success) setBranches(brJson.data || []);
                     if (prRes.ok && prJson.success) setPrograms(prJson.data || []);
                     if (agRes.ok && agJson.success) setAgeGroups(agJson.data || []);
                     if (coachRes.ok && coachJson.success) setCoachesTotal(coachJson.total || 0);
@@ -95,7 +103,7 @@ export default function BatchesPage() {
         return () => {
             cancelled = true;
         };
-    }, [hasSessionUser, hasAssignedAcademy, userAcademyId]);
+    }, [hasSessionUser, effectiveAcademyId, effectiveBranchId]);
 
     // Load batches list
     const loadBatches = async () => {
@@ -103,8 +111,8 @@ export default function BatchesPage() {
         setError(null);
         try {
             const params = new URLSearchParams();
-            if (hasAssignedAcademy) params.set("academy_id", String(userAcademyId));
-            if (branchId) params.set("branch_id", branchId);
+            if (effectiveAcademyId) params.set("academy_id", effectiveAcademyId);
+            if (effectiveBranchId) params.set("branch_id", effectiveBranchId);
             if (programId) params.set("program_id", programId);
             if (ageGroupId) params.set("age_group_id", ageGroupId);
             if (status !== "") params.set("status", status);
@@ -128,7 +136,7 @@ export default function BatchesPage() {
     useEffect(() => {
         if (!hasSessionUser) return;
         loadBatches();
-    }, [hasSessionUser, branchId, programId, ageGroupId, status]);
+    }, [hasSessionUser, effectiveAcademyId, effectiveBranchId, programId, ageGroupId, status]);
 
     const handleSearchSubmit = (e) => {
         e.preventDefault();
@@ -137,6 +145,7 @@ export default function BatchesPage() {
 
     const handleReset = () => {
         setSearch("");
+        setAcademyId("");
         setBranchId("");
         setProgramId("");
         setAgeGroupId("");
@@ -292,20 +301,28 @@ export default function BatchesPage() {
                             </form>
                         </div>
 
-                        <div className="col-md-2">
-                            <select
-                                className="form-select form-select-sm"
-                                value={branchId}
-                                onChange={(e) => setBranchId(e.target.value)}
-                            >
-                                <option value="">All Branches</option>
-                                {branches.map((b) => (
-                                    <option key={b.id} value={b.id}>
-                                        {b.branch_name}
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
+                        <OrganizationScopeFilters
+                            me={me}
+                            academies={academies}
+                            branches={branches}
+                            academyId={academyId}
+                            branchId={branchId}
+                            compact
+                            hideLabels
+                            colClass="col-md-2"
+                            idPrefix="batches"
+                            onAcademyChange={(val) => {
+                                setAcademyId(val);
+                                setBranchId("");
+                                setProgramId("");
+                                setPage(1);
+                            }}
+                            onBranchChange={(val) => {
+                                setBranchId(val);
+                                setProgramId("");
+                                setPage(1);
+                            }}
+                        />
 
                         <div className="col-md-2">
                             <select

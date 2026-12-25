@@ -3,8 +3,10 @@
 import { ArrowLeft, Award, CheckCircle2, ChevronRight, Layers, RefreshCw, Shield, Trophy, Users } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import useCurrentUser from "../teams/useCurrentUser";
+import useCurrentUser, { ROLES } from "../teams/useCurrentUser";
+import useOrgOptions from "../teams/useOrgOptions";
 import useTournamentOptions from "../tournament-teams/useTournamentOptions";
+import OrganizationScopeFilters from "../components/OrganizationScopeFilters";
 
 export default function TournamentStandingsPage({
     embeddedInTournamentManagement = false,
@@ -12,8 +14,11 @@ export default function TournamentStandingsPage({
     onInitialTournamentApplied,
 } = {}) {
     const me = useCurrentUser();
+    const { academies, branches } = useOrgOptions(me);
     const { tournaments, loading: tournamentsLoading } = useTournamentOptions(me);
 
+    const [academyId, setAcademyId] = useState("");
+    const [branchId, setBranchId] = useState("");
     const [selectedTournamentId, setSelectedTournamentId] = useState(() => String(initialTournamentId || ""));
     const [selectedGroup, setSelectedGroup] = useState("ALL");
     const [loading, setLoading] = useState(false);
@@ -21,17 +26,31 @@ export default function TournamentStandingsPage({
     const [error, setError] = useState(null);
     const [data, setData] = useState(null);
 
+    const effectiveAcademyId = me.isSuper ? academyId : (me.academyId ? String(me.academyId) : "");
+    const effectiveBranchId = me.role === ROLES.BRANCH ? (me.branchId ? String(me.branchId) : "") : branchId;
+    const tournamentOptions = tournaments.filter(
+        (t) =>
+            (!effectiveAcademyId || Number(t.academy_id) === Number(effectiveAcademyId)) &&
+            (!effectiveBranchId || !t.branch_id || Number(t.branch_id) === Number(effectiveBranchId))
+    );
+
     useEffect(() => {
         if (initialTournamentId) onInitialTournamentApplied?.();
     }, [initialTournamentId, onInitialTournamentApplied]);
 
-    // Auto-select first active tournament
+    // Auto-select first active tournament from filtered list
     useEffect(() => {
-        if (!selectedTournamentId && tournaments && tournaments.length > 0) {
-            const active = tournaments.find((t) => t.status === "Running" || t.status === "Ongoing") || tournaments[0];
-            setSelectedTournamentId(String(active.id));
+        if (selectedTournamentId && tournamentOptions.some((t) => String(t.id) === String(selectedTournamentId))) {
+            return;
         }
-    }, [tournaments, selectedTournamentId]);
+        if (tournamentOptions.length > 0) {
+            const active = tournamentOptions.find((t) => t.status === "Running" || t.status === "Ongoing") || tournamentOptions[0];
+            setSelectedTournamentId(String(active.id));
+        } else {
+            setSelectedTournamentId("");
+            setData(null);
+        }
+    }, [tournamentOptions, selectedTournamentId]);
 
     const loadStandings = async (tournId, isSync = false) => {
         if (!tournId) return;
@@ -92,15 +111,34 @@ export default function TournamentStandingsPage({
 
                     {/* Tournament Selector & Refresh */}
                     <div className="d-flex flex-wrap align-items-center gap-2">
+                        <OrganizationScopeFilters
+                            me={me}
+                            academies={academies}
+                            branches={branches}
+                            academyId={academyId}
+                            branchId={branchId}
+                            hideLabels
+                            idPrefix="t-standings"
+                            onAcademyChange={(val) => {
+                                setAcademyId(val);
+                                setBranchId("");
+                                setSelectedTournamentId("");
+                            }}
+                            onBranchChange={(val) => {
+                                setBranchId(val);
+                                setSelectedTournamentId("");
+                            }}
+                        />
+
                         <select
                             className="form-select"
-                            style={{ minWidth: "260px" }}
+                            style={{ minWidth: "260px", maxWidth: "300px" }}
                             value={selectedTournamentId}
                             onChange={(e) => setSelectedTournamentId(e.target.value)}
                             disabled={loading || tournamentsLoading}
                         >
                             <option value="">Choose Tournament...</option>
-                            {tournaments.map((t) => (
+                            {tournamentOptions.map((t) => (
                                 <option key={t.id} value={t.id}>
                                     {t.tournament_name} ({t.status || "Draft"})
                                 </option>

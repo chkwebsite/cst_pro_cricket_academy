@@ -33,6 +33,8 @@ export async function GET(request) {
 
         const enquiry_id = searchParams.get("enquiry_id");
         const enquiry_status = searchParams.get("enquiry_status");
+        const academy_id = searchParams.get("academy_id");
+        const branch_id = searchParams.get("branch_id");
 
         let sql = `
             SELECT
@@ -43,10 +45,14 @@ export async function GET(request) {
                 e.program_id,
                 e.academy_id,
                 e.branch_id,
+                a.academy_name,
+                b.branch_name,
                 p.program_name,
                 CONCAT_WS(' ', u.first_name, u.last_name) AS created_by_name
             FROM cst_student_enquiries_flowup f
             INNER JOIN cst_student_enquiries e ON e.id = f.enquiry_id
+            LEFT JOIN cst_academy a ON a.id = e.academy_id
+            LEFT JOIN cst_branch b ON b.id = e.branch_id
             LEFT JOIN cst_programs p ON p.id = e.program_id
             LEFT JOIN cst_users u ON u.id = f.created_by
             WHERE e.is_deleted = 0
@@ -61,6 +67,10 @@ export async function GET(request) {
         } else if (authUser.isAcademyAdmin && authUser.academy_id) {
             sql += " AND e.academy_id = ?";
             values.push(authUser.academy_id);
+            if (branch_id) {
+                sql += " AND e.branch_id = ?";
+                values.push(branch_id);
+            }
         } else if (!authUser.isSuperAdmin && authUser.academy_id) {
             sql += " AND e.academy_id = ?";
             values.push(authUser.academy_id);
@@ -69,6 +79,15 @@ export async function GET(request) {
                 : (authUser.branch_id ? [authUser.branch_id] : [-1]);
             sql += ` AND e.branch_id IN (${allowed.map(() => "?").join(",")})`;
             values.push(...allowed);
+        } else if (authUser.isSuperAdmin) {
+            if (academy_id) {
+                sql += " AND e.academy_id = ?";
+                values.push(academy_id);
+            }
+            if (branch_id) {
+                sql += " AND e.branch_id = ?";
+                values.push(branch_id);
+            }
         }
 
         if (enquiry_id) {

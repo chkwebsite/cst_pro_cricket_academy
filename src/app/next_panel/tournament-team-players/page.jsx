@@ -3,8 +3,10 @@
 import { Edit, Search, SearchSlash, Trash2, Users, Trophy, Phone, ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { useState, useEffect, useMemo } from "react";
-import useCurrentUser from "../teams/useCurrentUser";
+import useCurrentUser, { ROLES } from "../teams/useCurrentUser";
+import useOrgOptions from "../teams/useOrgOptions";
 import useTournamentOptions from "../tournament-teams/useTournamentOptions";
+import OrganizationScopeFilters from "../components/OrganizationScopeFilters";
 import Pagination from "../components/Pagination";
 
 const PLAYER_ROLES = ["Player", "Captain", "Vice Captain", "Wicket Keeper", "All Rounder", "Bowler", "Batter"];
@@ -54,6 +56,7 @@ export default function TournamentTeamPlayersPage({
     onInitialFiltersApplied,
 } = {}) {
     const me = useCurrentUser();
+    const { academies, branches } = useOrgOptions(me);
     const { tournaments, error: tournamentError } = useTournamentOptions(me);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
@@ -64,6 +67,8 @@ export default function TournamentTeamPlayersPage({
     const PAGE_SIZE = 10;
 
     // Filters (all supported server-side by GET /api/tournament-team-players)
+    const [academyId, setAcademyId] = useState("");
+    const [branchId, setBranchId] = useState("");
     const [tournamentId, setTournamentId] = useState(() => String(initialFilters?.tournamentId || ""));
     const [tournamentTeams, setTournamentTeams] = useState([]);
     const [teamId, setTeamId] = useState(() => String(initialFilters?.teamId || ""));
@@ -71,6 +76,14 @@ export default function TournamentTeamPlayersPage({
     const [playerRole, setPlayerRole] = useState("");
     const [paymentStatus, setPaymentStatus] = useState("");
     const [status, setStatus] = useState("");
+
+    const effectiveAcademyId = me.isSuper ? academyId : (me.academyId ? String(me.academyId) : "");
+    const effectiveBranchId = me.role === ROLES.BRANCH ? (me.branchId ? String(me.branchId) : "") : branchId;
+    const tournamentOptions = tournaments.filter(
+        (t) =>
+            (!effectiveAcademyId || Number(t.academy_id) === Number(effectiveAcademyId)) &&
+            (!effectiveBranchId || !t.branch_id || Number(t.branch_id) === Number(effectiveBranchId))
+    );
 
     const selectedTournamentTeams = tournamentTeams.filter(
         (registration) => Number(registration.tournament_id) === Number(tournamentId)
@@ -115,6 +128,8 @@ export default function TournamentTeamPlayersPage({
             setError(null);
             try {
                 const params = new URLSearchParams();
+                if (effectiveAcademyId) params.set("academy_id", effectiveAcademyId);
+                if (effectiveBranchId) params.set("branch_id", effectiveBranchId);
                 if (tournamentId) params.set("tournament_id", tournamentId);
                 if (teamId) params.set("team_id", teamId);
                 if (jerseyNo.trim()) params.set("jersey_no", jerseyNo.trim());
@@ -143,7 +158,7 @@ export default function TournamentTeamPlayersPage({
             clearTimeout(timer);
             controller.abort();
         };
-    }, [tournamentId, teamId, jerseyNo, playerRole, paymentStatus, status]);
+    }, [effectiveAcademyId, effectiveBranchId, tournamentId, teamId, jerseyNo, playerRole, paymentStatus, status]);
 
     const visible = useMemo(() => {
         const q = search.trim().toLowerCase();
@@ -153,7 +168,7 @@ export default function TournamentTeamPlayersPage({
 
     useEffect(() => {
         setPage(1);
-    }, [search, tournamentId, teamId, jerseyNo, playerRole, paymentStatus, status]);
+    }, [search, effectiveAcademyId, effectiveBranchId, tournamentId, teamId, jerseyNo, playerRole, paymentStatus, status]);
 
     const totalPages = Math.ceil(visible.length / PAGE_SIZE) || 1;
     const pagedItems = visible.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
@@ -161,6 +176,8 @@ export default function TournamentTeamPlayersPage({
     const handleClear = (e) => {
         e.preventDefault();
         setSearch("");
+        setAcademyId("");
+        setBranchId("");
         setTournamentId("");
         setTeamId("");
         setJerseyNo("");
@@ -252,6 +269,27 @@ export default function TournamentTeamPlayersPage({
                             />
                         </div>
 
+                        <OrganizationScopeFilters
+                            me={me}
+                            academies={academies}
+                            branches={branches}
+                            academyId={academyId}
+                            branchId={branchId}
+                            hideLabels
+                            idPrefix="t-players"
+                            onAcademyChange={(val) => {
+                                setAcademyId(val);
+                                setBranchId("");
+                                setTournamentId("");
+                                setTeamId("");
+                            }}
+                            onBranchChange={(val) => {
+                                setBranchId(val);
+                                setTournamentId("");
+                                setTeamId("");
+                            }}
+                        />
+
                         <select
                             className="form-select"
                             style={{ maxWidth: "240px" }}
@@ -262,7 +300,7 @@ export default function TournamentTeamPlayersPage({
                             }}
                         >
                             <option value="">Choose Tournament</option>
-                            {tournaments.map((tournament) => (
+                            {tournamentOptions.map((tournament) => (
                                 <option key={tournament.id} value={tournament.id}>{tournament.tournament_name}</option>
                             ))}
                         </select>

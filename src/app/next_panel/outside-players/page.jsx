@@ -9,9 +9,16 @@ import { normalizeUploadUrl } from "@/app/components/lib/upload-path";
 
 export default function OutsidePlayersPage() {
     const { user } = useUser();
-    const isSuperAdmin = !user?.academy_id || user?.user_type === "Super Admin";
-    const isAcademyAdmin = user?.user_type === "Academy Admin";
-    const isBranchAdmin = user?.user_type === "Branch Admin" || (!isSuperAdmin && !isAcademyAdmin && Boolean(user?.branch_id));
+    const userRoleStr = String(user?.role || user?.role_name || user?.user_type || "").toLowerCase();
+    const isSuperAdmin = Boolean(
+        user?.isSuperAdmin ||
+        Number(user?.role_id) === 1 ||
+        String(user?.user_type) === "1" ||
+        userRoleStr.includes("super") ||
+        !user?.academy_id
+    );
+    const isAcademyAdmin = !isSuperAdmin && (Boolean(user?.isAcademyAdmin) || user?.user_type === "Academy Admin");
+    const isBranchAdmin = !isSuperAdmin && !isAcademyAdmin && (Boolean(user?.isBranchAdmin) || user?.user_type === "Branch Admin" || Boolean(user?.branch_id));
 
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
@@ -75,10 +82,10 @@ export default function OutsidePlayersPage() {
         return () => { isMounted = false; };
     }, [isSuperAdmin]);
 
-    // Load branches for Super Admin (by selected academyId) or Academy Admin (by user.academy_id)
+    // Load branches for Super Admin (all or filtered by selected academyId) or Academy Admin (by user.academy_id)
     useEffect(() => {
         const targetAcad = isSuperAdmin ? academyId : user?.academy_id;
-        if (!targetAcad) {
+        if (!isSuperAdmin && !targetAcad) {
             setBranches([]);
             return;
         }
@@ -86,7 +93,8 @@ export default function OutsidePlayersPage() {
         let isMounted = true;
         (async () => {
             try {
-                const res = await fetch(`/api/branch?academy_id=${targetAcad}`);
+                const url = targetAcad ? `/api/branch?academy_id=${targetAcad}` : "/api/branch";
+                const res = await fetch(url);
                 const json = await res.json();
                 if (isMounted && res.ok && json.success) {
                     setBranches(json.data || []);

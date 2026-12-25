@@ -32,8 +32,16 @@ export default function UsersPage() {
 
     const {user} = useUser();
     const hasSessionUser = Boolean(user);
+    const userRoleStr = String(user?.role || user?.role_name || user?.user_type || "").toLowerCase();
+    const isSuperAdmin = Boolean(
+        user?.isSuperAdmin ||
+        Number(user?.role_id) === 1 ||
+        String(user?.user_type) === "1" ||
+        userRoleStr.includes("super")
+    );
     const userAcademyId = user?.academy_id;
     const hasAssignedAcademy =
+        !isSuperAdmin &&
         userAcademyId !== null &&
         userAcademyId !== undefined &&
         userAcademyId !== "" &&

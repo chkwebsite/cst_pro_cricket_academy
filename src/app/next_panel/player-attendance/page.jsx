@@ -17,6 +17,9 @@ import {
 } from "lucide-react";
 import { useUser } from "../components/UserContext";
 import Pagination from "../components/Pagination";
+import useCurrentUser, { ROLES } from "../teams/useCurrentUser";
+import useOrgOptions from "../teams/useOrgOptions";
+import OrganizationScopeFilters from "../components/OrganizationScopeFilters";
 
 const STATUS_BADGE = {
     Present: "bg-success text-white",
@@ -27,10 +30,11 @@ const STATUS_BADGE = {
 
 export default function PlayerAttendancePage() {
     const { user } = useUser();
+    const me = useCurrentUser();
+    const { academies, branches } = useOrgOptions(me);
     const hasSessionUser = Boolean(user);
-    const userAcademyId = user?.academy_id;
-    const hasAssignedAcademy =
-        userAcademyId !== null && userAcademyId !== undefined && userAcademyId !== "" && Number(userAcademyId) !== 0;
+    const isSuperAdmin = me.isSuper;
+    const isBranchAdmin = me.role === ROLES.BRANCH;
     const userRole = String(user?.user_type || "").trim().toLowerCase().replace(/[_-]+/g, " ");
     const isCoach = userRole.includes("coach") || String(user?.user_type) === "3" || Boolean(user?.isCoach);
 
@@ -43,6 +47,8 @@ export default function PlayerAttendancePage() {
 
     // Filters
     const [search, setSearch] = useState("");
+    const [academyId, setAcademyId] = useState("");
+    const [branchId, setBranchId] = useState("");
     const [attendanceDate, setAttendanceDate] = useState("");
     const [month, setMonth] = useState("");
     const [status, setStatus] = useState("");
@@ -51,12 +57,20 @@ export default function PlayerAttendancePage() {
     const [programs, setPrograms] = useState([]);
     const [batches, setBatches] = useState([]);
 
-    // Load programs and batches for filter dropdown
+    const effectiveAcademyId = isSuperAdmin ? academyId : (me.academyId ? String(me.academyId) : "");
+    const effectiveBranchId = isBranchAdmin ? (me.branchId ? String(me.branchId) : "") : branchId;
+
+    // Load programs and batches for filter dropdown (bound to selected academy & branch)
     useEffect(() => {
         if (!hasSessionUser) return;
+        const scopeParams = new URLSearchParams();
+        if (effectiveAcademyId) scopeParams.set("academy_id", effectiveAcademyId);
+        if (effectiveBranchId) scopeParams.set("branch_id", effectiveBranchId);
+        const sq = scopeParams.toString();
+
         (async () => {
             try {
-                const res = await fetch("/api/programs");
+                const res = await fetch(`/api/programs${sq ? `?${sq}` : ""}`);
                 const json = await res.json();
                 if (res.ok && json.success) setPrograms(json.data || []);
             } catch {
@@ -65,14 +79,14 @@ export default function PlayerAttendancePage() {
         })();
         (async () => {
             try {
-                const res = await fetch("/api/batches");
+                const res = await fetch(`/api/batches${sq ? `?${sq}` : ""}`);
                 const json = await res.json();
                 if (res.ok && json.success) setBatches(json.data || []);
             } catch {
                 /* ignore */
             }
         })();
-    }, [hasSessionUser]);
+    }, [hasSessionUser, effectiveAcademyId, effectiveBranchId]);
 
     // Fetch attendance records
     const loadAttendance = async () => {
@@ -80,7 +94,8 @@ export default function PlayerAttendancePage() {
         setError(null);
         try {
             const params = new URLSearchParams();
-            if (hasAssignedAcademy) params.set("academy_id", String(userAcademyId));
+            if (effectiveAcademyId) params.set("academy_id", effectiveAcademyId);
+            if (effectiveBranchId) params.set("branch_id", effectiveBranchId);
             if (attendanceDate) params.set("attendance_date", attendanceDate);
             if (month) params.set("month", month);
             if (status) params.set("attendance_status", status);
@@ -102,11 +117,11 @@ export default function PlayerAttendancePage() {
     useEffect(() => {
         if (!hasSessionUser) return;
         loadAttendance();
-    }, [hasSessionUser, attendanceDate, month, status, programId, batchId]);
+    }, [hasSessionUser, effectiveAcademyId, effectiveBranchId, attendanceDate, month, status, programId, batchId]);
 
     useEffect(() => {
         setPage(1);
-    }, [attendanceDate, month, status, programId, batchId, search]);
+    }, [effectiveAcademyId, effectiveBranchId, attendanceDate, month, status, programId, batchId, search]);
 
     const totalPages = Math.ceil(attendanceList.length / PAGE_SIZE) || 1;
     const pagedAttendance = attendanceList.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
@@ -118,6 +133,8 @@ export default function PlayerAttendancePage() {
 
     const handleClear = () => {
         setSearch("");
+        setAcademyId("");
+        setBranchId("");
         setAttendanceDate("");
         setMonth("");
         setStatus("");
@@ -219,6 +236,27 @@ export default function PlayerAttendancePage() {
             <div className="card shadow-sm border-0 mb-4">
                 <div className="card-body">
                     <form onSubmit={handleSearch} className="row g-3 align-items-end">
+                        <OrganizationScopeFilters
+                            me={me}
+                            academies={academies}
+                            branches={branches}
+                            academyId={academyId}
+                            branchId={branchId}
+                            colClass="col-md-2"
+                            idPrefix="player-attendance"
+                            onAcademyChange={(val) => {
+                                setAcademyId(val);
+                                setBranchId("");
+                                setProgramId("");
+                                setBatchId("");
+                            }}
+                            onBranchChange={(val) => {
+                                setBranchId(val);
+                                setProgramId("");
+                                setBatchId("");
+                            }}
+                        />
+
                         <div className="col-md-2">
                             <label className="form-label small fw-semibold">Search Player</label>
                             <div className="input-group">

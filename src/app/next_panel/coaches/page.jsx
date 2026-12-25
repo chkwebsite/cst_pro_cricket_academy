@@ -60,15 +60,24 @@ export default function CoachesPage() {
     const [deleting, setDeleting] = useState(false);
 
     const hasSessionUser = Boolean(user);
+    const userRoleStr = String(user?.role || user?.role_name || user?.user_type || "").toLowerCase();
+    const isSuperAdmin = Boolean(
+        user?.isSuperAdmin ||
+        Number(user?.role_id) === 1 ||
+        String(user?.user_type) === "1" ||
+        userRoleStr.includes("super")
+    );
     const userAcademyId = user?.academy_id;
     const userBranchId = user?.branch_id;
-    const isAcademyAdmin = user?.user_type === "Academy Admin";
+    const isAcademyAdmin = !isSuperAdmin && (Boolean(user?.isAcademyAdmin) || user?.user_type === "Academy Admin" || Number(user?.role_id) === 2);
     const hasAssignedAcademy =
+        !isSuperAdmin &&
         userAcademyId !== null &&
         userAcademyId !== undefined &&
         userAcademyId !== "" &&
         Number(userAcademyId) > 0;
     const hasAssignedBranch =
+        !isSuperAdmin &&
         userBranchId !== null &&
         userBranchId !== undefined &&
         userBranchId !== "" &&

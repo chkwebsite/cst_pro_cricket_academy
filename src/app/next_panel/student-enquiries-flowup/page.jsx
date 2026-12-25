@@ -23,8 +23,13 @@ import {
     formatDateTime,
 } from "../student-enquiries/enquiryHelpers";
 import Pagination from "../components/Pagination";
+import useCurrentUser, { ROLES } from "../teams/useCurrentUser";
+import useOrgOptions from "../teams/useOrgOptions";
+import OrganizationScopeFilters from "../components/OrganizationScopeFilters";
 
 export default function StudentEnquiriesFlowupPage() {
+    const me = useCurrentUser();
+    const { academies, branches } = useOrgOptions(me);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
     const [notice, setNotice] = useState(null);
@@ -34,16 +39,24 @@ export default function StudentEnquiriesFlowupPage() {
 
     // Filters
     const [search, setSearch] = useState("");
+    const [academyId, setAcademyId] = useState("");
+    const [branchId, setBranchId] = useState("");
     const [statusFilter, setStatusFilter] = useState("");
     const [reload, setReload] = useState(0);
 
+    const effectiveAcademyId = me.isSuper ? academyId : (me.academyId ? String(me.academyId) : "");
+    const effectiveBranchId = me.role === ROLES.BRANCH ? (me.branchId ? String(me.branchId) : "") : branchId;
+
     useEffect(() => {
+        if (!me.ready) return;
         const controller = new AbortController();
         const timer = setTimeout(async () => {
             setLoading(true);
             setError(null);
             try {
                 const params = new URLSearchParams();
+                if (effectiveAcademyId) params.set("academy_id", effectiveAcademyId);
+                if (effectiveBranchId) params.set("branch_id", effectiveBranchId);
                 if (statusFilter) params.set("enquiry_status", statusFilter);
 
                 const query = params.toString();
@@ -64,7 +77,7 @@ export default function StudentEnquiriesFlowupPage() {
             clearTimeout(timer);
             controller.abort();
         };
-    }, [statusFilter, reload]);
+    }, [me.ready, effectiveAcademyId, effectiveBranchId, statusFilter, reload]);
 
     // Client-side text filter (student name, phone, email, remarks)
     const needle = search.trim().toLowerCase();
@@ -79,7 +92,7 @@ export default function StudentEnquiriesFlowupPage() {
 
     useEffect(() => {
         setPage(1);
-    }, [search, statusFilter]);
+    }, [search, effectiveAcademyId, effectiveBranchId, statusFilter]);
 
     const totalPages = Math.ceil(visibleFollowups.length / PAGE_SIZE) || 1;
     const pagedFollowups = visibleFollowups.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
@@ -87,6 +100,8 @@ export default function StudentEnquiriesFlowupPage() {
     const handleClear = (e) => {
         e.preventDefault();
         setSearch("");
+        setAcademyId("");
+        setBranchId("");
         setStatusFilter("");
     };
 
@@ -189,6 +204,20 @@ export default function StudentEnquiriesFlowupPage() {
                                 onChange={(e) => setSearch(e.target.value)}
                             />
                         </div>
+
+                        <OrganizationScopeFilters
+                            me={me}
+                            academies={academies}
+                            branches={branches}
+                            academyId={academyId}
+                            branchId={branchId}
+                            hideLabels
+                            onAcademyChange={(val) => {
+                                setAcademyId(val);
+                                setBranchId("");
+                            }}
+                            onBranchChange={(val) => setBranchId(val)}
+                        />
 
                         <select
                             className="form-select"

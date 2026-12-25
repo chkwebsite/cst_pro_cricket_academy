@@ -79,12 +79,12 @@ ga.*,
             sql += " AND ga.status = 1";
         }
 
-        if (academy_id !== null && academy_id !== "" && (!authUser || Number(authUser.role_id) === 1)) {
+        if (academy_id !== null && academy_id !== "" && (!authUser || authUser.isSuperAdmin || Number(authUser.role_id) === 1)) {
             sql += ` AND ga.academy_id = ? `;
             values.push(academy_id);
         }
 
-        if (branch_id !== null && branch_id !== "" && (!authUser || Number(authUser.role_id) === 1 || Number(authUser.role_id) === 2)) {
+        if (branch_id !== null && branch_id !== "" && (!authUser || authUser.isSuperAdmin || authUser.isAcademyAdmin || Number(authUser.role_id) === 1 || Number(authUser.role_id) === 2)) {
             sql += ` AND ga.branch_id = ? `;
             values.push(branch_id);
         }

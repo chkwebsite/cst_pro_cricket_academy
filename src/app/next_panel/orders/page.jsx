@@ -26,6 +26,9 @@ import {
 import { useEffect, useState } from "react";
 import { useUser } from "../components/UserContext";
 import Pagination from "../components/Pagination";
+import useCurrentUser, { ROLES } from "../teams/useCurrentUser";
+import useOrgOptions from "../teams/useOrgOptions";
+import OrganizationScopeFilters from "../components/OrganizationScopeFilters";
 
 const ORDER_STATUS_COLORS = {
     Pending: "bg-warning text-dark",
@@ -66,35 +69,27 @@ const formatDeliveryDate = (dateVal) => {
 
 export default function OrdersPage() {
     const { user } = useUser();
+    const me = useCurrentUser();
+    const { academies, branches } = useOrgOptions(me);
     const currentUserType = String(user?.user_type || "").toLowerCase().trim();
     const isPlayer = currentUserType.includes("player") || currentUserType === "7";
-    const isSuperAdmin = Boolean(
+    const isSuperAdmin = me.isSuper || Boolean(
         Number(user?.role_id) === 1 ||
         currentUserType.includes("super")
     );
+    const isBranchAdmin = me.role === ROLES.BRANCH;
 
     const [orders, setOrders] = useState([]);
-    const [academies, setAcademies] = useState([]);
     const [academyFilter, setAcademyFilter] = useState("");
+    const [branchFilter, setBranchFilter] = useState("");
     const [page, setPage] = useState(1);
     const PAGE_SIZE = 10;
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
     const [notice, setNotice] = useState(null);
 
-    // Load Academies for Super Admin
-    useEffect(() => {
-        if (!isSuperAdmin) return;
-        (async () => {
-            try {
-                const res = await fetch("/api/academies");
-                const json = await res.json();
-                if (res.ok && json.success) setAcademies(json.data || []);
-            } catch {
-                /* non-fatal */
-            }
-        })();
-    }, [isSuperAdmin]);
+    const effectiveAcademyId = isSuperAdmin ? academyFilter : (me.academyId ? String(me.academyId) : "");
+    const effectiveBranchId = isBranchAdmin ? (me.branchId ? String(me.branchId) : "") : branchFilter;
 
     // Filters
     const [search, setSearch] = useState("");
@@ -141,7 +136,8 @@ export default function OrdersPage() {
                 if (fulfillmentFilter) params.set("fulfillment_type", fulfillmentFilter);
                 if (startDate) params.set("start_date", startDate);
                 if (endDate) params.set("end_date", endDate);
-                if (isSuperAdmin && academyFilter) params.set("academy_id", academyFilter);
+                if (effectiveAcademyId) params.set("academy_id", effectiveAcademyId);
+                if (effectiveBranchId) params.set("fulfillment_branch_id", effectiveBranchId);
 
                 // If logged in user is a player, restrict to their orders
                 if (isPlayer && user?.id) {
@@ -164,11 +160,11 @@ export default function OrdersPage() {
 
         fetchOrders();
         return () => { cancelled = true; };
-    }, [search, statusFilter, paymentFilter, fulfillmentFilter, startDate, endDate, reloadCount, isPlayer, user, isSuperAdmin, academyFilter]);
+    }, [search, statusFilter, paymentFilter, fulfillmentFilter, startDate, endDate, reloadCount, isPlayer, user, effectiveAcademyId, effectiveBranchId]);
 
     useEffect(() => {
         setPage(1);
-    }, [search, statusFilter, paymentFilter, fulfillmentFilter, startDate, endDate, academyFilter]);
+    }, [search, statusFilter, paymentFilter, fulfillmentFilter, startDate, endDate, effectiveAcademyId, effectiveBranchId]);
 
     // KPI Metrics
     const totalOrders = orders.length;
@@ -433,19 +429,20 @@ export default function OrdersPage() {
                             />
                         </div>
 
-                        {isSuperAdmin && (
-                            <select
-                                className="form-select"
-                                value={academyFilter}
-                                onChange={(e) => setAcademyFilter(e.target.value)}
-                                style={{ maxWidth: "200px" }}
-                            >
-                                <option value="">All Academies</option>
-                                {academies.map((ac) => (
-                                    <option key={ac.id} value={ac.id}>{ac.academy_name}</option>
-                                ))}
-                            </select>
-                        )}
+                        <OrganizationScopeFilters
+                            me={me}
+                            academies={academies}
+                            branches={branches}
+                            academyId={academyFilter}
+                            branchId={branchFilter}
+                            hideLabels
+                            idPrefix="orders"
+                            onAcademyChange={(val) => {
+                                setAcademyFilter(val);
+                                setBranchFilter("");
+                            }}
+                            onBranchChange={(val) => setBranchFilter(val)}
+                        />
 
                         <select
                             className="form-select"

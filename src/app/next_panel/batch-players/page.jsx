@@ -20,6 +20,9 @@ import {
 import { useUser } from "../components/UserContext";
 import BatchNavigationTabs from "../components/BatchNavigationTabs";
 import Pagination from "../components/Pagination";
+import useCurrentUser, { ROLES } from "../teams/useCurrentUser";
+import useOrgOptions from "../teams/useOrgOptions";
+import OrganizationScopeFilters from "../components/OrganizationScopeFilters";
 
 const STATUS_BADGE = {
     Active: "bg-success-subtle text-success border border-success",
@@ -30,25 +33,29 @@ const STATUS_BADGE = {
 
 export default function BatchPlayersPage() {
     const { user } = useUser();
+    const me = useCurrentUser();
+    const { academies, branches } = useOrgOptions(me);
     const isCoach = String(user?.user_type || "").toLowerCase().includes("coach") || String(user?.user_type || "") === "3" || Boolean(user?.isCoach);
     const hasSessionUser = Boolean(user);
-    const userAcademyId = user?.academy_id;
-    const hasAssignedAcademy =
-        userAcademyId !== null && userAcademyId !== undefined && userAcademyId !== "" && Number(userAcademyId) !== 0;
+    const isSuperAdmin = me.isSuper;
+    const isBranchAdmin = me.role === ROLES.BRANCH;
 
     // Filters
     const [search, setSearch] = useState("");
+    const [academyId, setAcademyId] = useState("");
     const [batchId, setBatchId] = useState("");
     const [branchId, setBranchId] = useState("");
     const [programId, setProgramId] = useState("");
     const [status, setStatus] = useState("");
+
+    const effectiveAcademyId = isSuperAdmin ? academyId : (me.academyId ? String(me.academyId) : "");
+    const effectiveBranchId = isBranchAdmin ? (me.branchId ? String(me.branchId) : "") : branchId;
 
     // Data lists
     const [assignments, setAssignments] = useState([]);
     const [page, setPage] = useState(1);
     const PAGE_SIZE = 10;
     const [batches, setBatches] = useState([]);
-    const [branches, setBranches] = useState([]);
     const [programs, setPrograms] = useState([]);
     const [batchesCount, setBatchesCount] = useState(0);
     const [coachesCount, setCoachesCount] = useState(0);
@@ -65,17 +72,19 @@ export default function BatchPlayersPage() {
         let cancelled = false;
         (async () => {
             try {
-                const branchQuery = hasAssignedAcademy ? `?academy_id=${userAcademyId}` : "";
-                const [batchRes, brRes, prRes, coachRes] = await Promise.all([
-                    fetch("/api/batches?status=1"),
-                    fetch(`/api/branch${branchQuery}`),
-                    fetch("/api/programs"),
-                    fetch("/api/batch-coaches?status=1"),
+                const scopeParams = new URLSearchParams();
+                if (effectiveAcademyId) scopeParams.set("academy_id", effectiveAcademyId);
+                if (effectiveBranchId) scopeParams.set("branch_id", effectiveBranchId);
+                const scopeQuery = scopeParams.toString();
+
+                const [batchRes, prRes, coachRes] = await Promise.all([
+                    fetch(`/api/batches?status=1${scopeQuery ? `&${scopeQuery}` : ""}`),
+                    fetch(`/api/programs${scopeQuery ? `?${scopeQuery}` : ""}`),
+                    fetch(`/api/batch-coaches?status=1${scopeQuery ? `&${scopeQuery}` : ""}`),
                 ]);
 
-                const [batchJson, brJson, prJson, coachJson] = await Promise.all([
+                const [batchJson, prJson, coachJson] = await Promise.all([
                     batchRes.json(),
-                    brRes.json(),
                     prRes.json(),
                     coachRes.json(),
                 ]);
@@ -85,7 +94,6 @@ export default function BatchPlayersPage() {
                         setBatches(batchJson.data || []);
                         setBatchesCount(batchJson.total || 0);
                     }
-                    if (brRes.ok && brJson.success) setBranches(brJson.data || []);
                     if (prRes.ok && prJson.success) setPrograms(prJson.data || []);
                     if (coachRes.ok && coachJson.success) setCoachesCount(coachJson.total || 0);
                 }
@@ -97,7 +105,7 @@ export default function BatchPlayersPage() {
         return () => {
             cancelled = true;
         };
-    }, [hasSessionUser, hasAssignedAcademy, userAcademyId]);
+    }, [hasSessionUser, effectiveAcademyId, effectiveBranchId]);
 
     // Load assignments
     const loadAssignments = async () => {
@@ -105,9 +113,9 @@ export default function BatchPlayersPage() {
         setError(null);
         try {
             const params = new URLSearchParams();
-            if (hasAssignedAcademy) params.set("academy_id", String(userAcademyId));
+            if (effectiveAcademyId) params.set("academy_id", effectiveAcademyId);
+            if (effectiveBranchId) params.set("branch_id", effectiveBranchId);
             if (batchId) params.set("batch_id", batchId);
-            if (branchId) params.set("branch_id", branchId);
             if (programId) params.set("program_id", programId);
             if (status) params.set("status", status);
             if (search.trim()) params.set("search", search.trim());
@@ -130,11 +138,11 @@ export default function BatchPlayersPage() {
     useEffect(() => {
         if (!hasSessionUser) return;
         loadAssignments();
-    }, [hasSessionUser, batchId, branchId, programId, status]);
+    }, [hasSessionUser, effectiveAcademyId, effectiveBranchId, batchId, programId, status]);
 
     useEffect(() => {
         setPage(1);
-    }, [search, batchId, branchId, programId, status]);
+    }, [search, effectiveAcademyId, effectiveBranchId, batchId, programId, status]);
 
     const totalPages = Math.ceil(assignments.length / PAGE_SIZE) || 1;
     const pagedAssignments = assignments.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
@@ -146,6 +154,7 @@ export default function BatchPlayersPage() {
 
     const handleReset = () => {
         setSearch("");
+        setAcademyId("");
         setBatchId("");
         setBranchId("");
         setProgramId("");
@@ -296,7 +305,29 @@ export default function BatchPlayersPage() {
                             </form>
                         </div>
 
-                        <div className="col-md-3">
+                        <OrganizationScopeFilters
+                            me={me}
+                            academies={academies}
+                            branches={branches}
+                            academyId={academyId}
+                            branchId={branchId}
+                            compact
+                            hideLabels
+                            colClass="col-md-2"
+                            idPrefix="batch-players"
+                            onAcademyChange={(val) => {
+                                setAcademyId(val);
+                                setBranchId("");
+                                setBatchId("");
+                                setProgramId("");
+                            }}
+                            onBranchChange={(val) => {
+                                setBranchId(val);
+                                setBatchId("");
+                            }}
+                        />
+
+                        <div className="col-md-2">
                             <select
                                 className="form-select form-select-sm"
                                 value={batchId}
@@ -306,21 +337,6 @@ export default function BatchPlayersPage() {
                                 {batches.map((b) => (
                                     <option key={b.id} value={b.id}>
                                         {b.batch_name} ({b.batch_code})
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
-
-                        <div className="col-md-2">
-                            <select
-                                className="form-select form-select-sm"
-                                value={branchId}
-                                onChange={(e) => setBranchId(e.target.value)}
-                            >
-                                <option value="">All Branches</option>
-                                {branches.map((b) => (
-                                    <option key={b.id} value={b.id}>
-                                        {b.branch_name}
                                     </option>
                                 ))}
                             </select>

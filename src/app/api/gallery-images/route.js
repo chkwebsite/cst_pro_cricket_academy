@@ -46,6 +46,8 @@ export async function GET(request) {
         const authResult = isPublicScope ? null : await getAuthenticatedUser(request);
         const authUser = authResult?.user || authResult;
         const album_id = searchParams.get("album_id");
+        const academy_id = searchParams.get("academy_id");
+        const branch_id = searchParams.get("branch_id");
         const status = searchParams.get("status");
         const search = (searchParams.get("search") || "").trim();
 
@@ -61,13 +63,26 @@ export async function GET(request) {
 
         if (authUser) {
             const roleId = Number(authUser.role_id);
-            if (roleId === 2) {
+            if (authUser.isSuperAdmin || roleId === 1) {
+                if (academy_id) {
+                    sql += " AND ga.academy_id = ?";
+                    values.push(academy_id);
+                }
+                if (branch_id) {
+                    sql += " AND ga.branch_id = ?";
+                    values.push(branch_id);
+                }
+            } else if (authUser.isAcademyAdmin || roleId === 2) {
                 sql += " AND (ga.academy_id = ? OR ga.academy_id IS NULL)";
                 values.push(authUser.academy_id);
-            } else if (roleId === 3) {
+                if (branch_id) {
+                    sql += " AND ga.branch_id = ?";
+                    values.push(branch_id);
+                }
+            } else if (authUser.isBranchAdmin || roleId === 3) {
                 sql += " AND (ga.branch_id = ? OR (ga.academy_id = ? AND ga.branch_id IS NULL))";
                 values.push(authUser.branch_id, authUser.academy_id);
-            } else if (roleId !== 1) {
+            } else {
                 if (authUser.branchIds && authUser.branchIds.length > 0) {
                     const placeholders = authUser.branchIds.map(() => "?").join(", ");
                     sql += ` AND (ga.branch_id IN (${placeholders}) OR (ga.academy_id = ? AND ga.branch_id IS NULL))`;

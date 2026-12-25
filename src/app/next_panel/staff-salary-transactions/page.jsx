@@ -86,8 +86,13 @@ export default function StaffSalaryTransactionsPage() {
                 if (res.ok && json.success) {
                     const list = json.data || [];
                     setBranches(list);
-                    if (list.length > 0 && !selectedBranch) {
-                        setSelectedBranch(String(list[0].id));
+                    if (list.length > 0) {
+                        const exists = list.some((b) => String(b.id) === String(selectedBranch));
+                        if (!exists || !selectedBranch) {
+                            setSelectedBranch(String(list[0].id));
+                        }
+                    } else {
+                        setSelectedBranch("");
                     }
                 }
             } catch (err) {
@@ -188,7 +193,10 @@ export default function StaffSalaryTransactionsPage() {
                             <select
                                 className="form-select form-select-sm"
                                 value={selectedAcademy}
-                                onChange={(e) => setSelectedAcademy(e.target.value)}
+                                onChange={(e) => {
+                                    setSelectedAcademy(e.target.value);
+                                    setSelectedBranch("");
+                                }}
                             >
                                 {academies.map((a) => (
                                     <option key={a.id} value={a.id}>

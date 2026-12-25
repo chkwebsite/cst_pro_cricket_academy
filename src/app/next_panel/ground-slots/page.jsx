@@ -7,33 +7,26 @@ import { Suspense, useEffect, useState } from "react";
 import { useUser } from "../components/UserContext";
 import { formatPrice, formatTime } from "./slotUtils";
 import Pagination from "../components/Pagination";
+import useCurrentUser, { ROLES } from "../teams/useCurrentUser";
+import useOrgOptions from "../teams/useOrgOptions";
+import OrganizationScopeFilters from "../components/OrganizationScopeFilters";
 
 function GroundSlotsList() {
     const searchParams = useSearchParams();
     const { user } = useUser();
+    const me = useCurrentUser();
+    const { academies, branches } = useOrgOptions(me);
     const hasSessionUser = Boolean(user);
-    const userAcademyId = user?.academy_id;
-    const userBranchId = user?.branch_id;
-    const userRole = String(user?.user_type || "")
-        .trim()
-        .toLowerCase()
-        .replace(/[_-]+/g, " ");
-    const isSuperAdmin = ["super admin", "superadmin", "admin"].includes(userRole);
-    const isBranchAdmin = userRole === "branch admin";
-    const hasAssignedAcademy =
-        userAcademyId !== null &&
-        userAcademyId !== undefined &&
-        userAcademyId !== "" &&
-        Number(userAcademyId) !== 0;
-    const effectiveAcademyId = hasAssignedAcademy ? String(userAcademyId) : "";
+    const isSuperAdmin = me.isSuper;
+    const isBranchAdmin = me.role === ROLES.BRANCH;
 
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
     const [slots, setSlots] = useState([]);
     const [grounds, setGrounds] = useState([]);
 
-    // Filters (slot_name / start_time / status are server-side; ground is client-side
-    // because GET /api/ground-slots has no ground_id filter)
+    const [academyId, setAcademyId] = useState("");
+    const [branchId, setBranchId] = useState("");
     const [slotName, setSlotName] = useState("");
     const [startTime, setStartTime] = useState("");
     const [status, setStatus] = useState("");
@@ -41,20 +34,18 @@ function GroundSlotsList() {
     const [page, setPage] = useState(1);
     const PAGE_SIZE = 10;
 
-    // Grounds for the filter dropdown
+    const effectiveAcademyId = isSuperAdmin ? academyId : (me.academyId ? String(me.academyId) : "");
+    const effectiveBranchId = isBranchAdmin ? (me.branchId ? String(me.branchId) : "") : branchId;
+
+    // Grounds for the filter dropdown (bound to selected academy & branch)
     useEffect(() => {
         if (!hasSessionUser) return;
 
         (async () => {
             try {
                 const params = new URLSearchParams({ status: "1" });
-                if (!isSuperAdmin) {
-                    if (isBranchAdmin) {
-                        params.set("branch_id", String(userBranchId || 0));
-                    } else {
-                        params.set("academy_id", String(userAcademyId || 0));
-                    }
-                }
+                if (effectiveAcademyId) params.set("academy_id", effectiveAcademyId);
+                if (effectiveBranchId) params.set("branch_id", effectiveBranchId);
 
                 const res = await fetch(`/api/ground?${params.toString()}`, {
                     cache: "no-store",
@@ -65,7 +56,7 @@ function GroundSlotsList() {
                 /* dropdown just stays empty */
             }
         })();
-    }, [hasSessionUser, isSuperAdmin, isBranchAdmin, userAcademyId, userBranchId]);
+    }, [hasSessionUser, effectiveAcademyId, effectiveBranchId]);
 
     // Debounced fetch
     useEffect(() => {
@@ -79,7 +70,7 @@ function GroundSlotsList() {
             try {
                 const params = new URLSearchParams();
                 if (effectiveAcademyId) params.set("academy_id", effectiveAcademyId);
-                if (isBranchAdmin && userBranchId) params.set("branch_id", String(userBranchId));
+                if (effectiveBranchId) params.set("branch_id", effectiveBranchId);
                 if (slotName.trim()) params.set("slot_name", slotName.trim());
                 if (startTime) params.set("start_time", `${startTime}:00`);
                 if (status !== "") params.set("status", status);
@@ -106,10 +97,12 @@ function GroundSlotsList() {
             clearTimeout(timer);
             controller.abort();
         };
-    }, [hasSessionUser, effectiveAcademyId, isBranchAdmin, userBranchId, slotName, startTime, status]);
+    }, [hasSessionUser, effectiveAcademyId, effectiveBranchId, slotName, startTime, status]);
 
     const handleClear = (e) => {
         e.preventDefault();
+        setAcademyId("");
+        setBranchId("");
         setSlotName("");
         setStartTime("");
         setStatus("");
@@ -182,6 +175,25 @@ function GroundSlotsList() {
                 {/* Filters */}
                 <div className="col-sm-12">
                     <div className="d-flex flex-wrap align-items-center gap-3">
+                        <OrganizationScopeFilters
+                            me={me}
+                            academies={academies}
+                            branches={branches}
+                            academyId={academyId}
+                            branchId={branchId}
+                            hideLabels
+                            idPrefix="ground-slots"
+                            onAcademyChange={(val) => {
+                                setAcademyId(val);
+                                setBranchId("");
+                                setGroundId("");
+                            }}
+                            onBranchChange={(val) => {
+                                setBranchId(val);
+                                setGroundId("");
+                            }}
+                        />
+
                         <select
                             className="form-select"
                             style={{ maxWidth: "220px" }}

@@ -178,6 +178,17 @@ export async function GET(request) {
                 const allowed = (authUser.assignedBranchIds || [authUser.branch_id]).map(Number);
                 conditions.push(`t.academy_id = ? AND t.branch_id IN (${allowed.map(() => "?").join(",")})`);
                 params.push(authUser.academy_id, ...allowed);
+            } else if (authUser.isSuperAdmin) {
+                const academyIdParam = searchParams.get("academy_id");
+                const branchIdParam = searchParams.get("branch_id");
+                if (academyIdParam) {
+                    conditions.push("t.academy_id = ?");
+                    params.push(Number(academyIdParam));
+                }
+                if (branchIdParam) {
+                    conditions.push("t.branch_id = ?");
+                    params.push(Number(branchIdParam));
+                }
             }
         }
 

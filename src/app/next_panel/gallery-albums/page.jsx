@@ -17,8 +17,13 @@ import {
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import Pagination from "../components/Pagination";
+import useCurrentUser, { ROLES } from "../teams/useCurrentUser";
+import useOrgOptions from "../teams/useOrgOptions";
+import OrganizationScopeFilters from "../components/OrganizationScopeFilters";
 
 export default function GalleryAlbumsPage() {
+    const me = useCurrentUser();
+    const { academies, branches } = useOrgOptions(me);
     const [albums, setAlbums] = useState([]);
     const [page, setPage] = useState(1);
     const PAGE_SIZE = 10;
@@ -28,16 +33,24 @@ export default function GalleryAlbumsPage() {
     const [error, setError] = useState(null);
 
     // Filters
+    const [academyId, setAcademyId] = useState("");
+    const [branchId, setBranchId] = useState("");
     const [search, setSearch] = useState("");
     const [categoryId, setCategoryId] = useState("");
     const [status, setStatus] = useState("");
     const [isFeatured, setIsFeatured] = useState("");
 
+    const effectiveAcademyId = me.isSuper ? academyId : (me.academyId ? String(me.academyId) : "");
+    const effectiveBranchId = me.role === ROLES.BRANCH ? (me.branchId ? String(me.branchId) : "") : branchId;
+
     // Load Categories for dropdown
     useEffect(() => {
+        if (!me.ready) return;
         const loadCategories = async () => {
             try {
-                const res = await fetch("/api/gallery-categories?status=1");
+                const params = new URLSearchParams({ status: "1" });
+                if (effectiveAcademyId) params.set("academy_id", effectiveAcademyId);
+                const res = await fetch(`/api/gallery-categories?${params.toString()}`);
                 const json = await res.json();
                 if (res.ok && json.success) {
                     setCategories(json.data || []);
@@ -47,13 +60,16 @@ export default function GalleryAlbumsPage() {
             }
         };
         loadCategories();
-    }, []);
+    }, [me.ready, effectiveAcademyId]);
 
     const loadAlbums = useCallback(async () => {
+        if (!me.ready) return;
         setLoading(true);
         setError(null);
         try {
             const params = new URLSearchParams();
+            if (effectiveAcademyId) params.set("academy_id", effectiveAcademyId);
+            if (effectiveBranchId) params.set("branch_id", effectiveBranchId);
             if (search.trim()) params.set("search", search.trim());
             if (categoryId) params.set("category_id", categoryId);
             if (status !== "") params.set("status", status);
@@ -71,16 +87,16 @@ export default function GalleryAlbumsPage() {
         } finally {
             setLoading(false);
         }
-    }, [search, categoryId, status, isFeatured]);
+    }, [me.ready, effectiveAcademyId, effectiveBranchId, search, categoryId, status, isFeatured]);
 
     useEffect(() => {
         // eslint-disable-next-line react-hooks/set-state-in-effect
         loadAlbums();
-    }, [categoryId, status, isFeatured, loadAlbums]);
+    }, [effectiveAcademyId, effectiveBranchId, categoryId, status, isFeatured, loadAlbums]);
 
     useEffect(() => {
         setPage(1);
-    }, [search, categoryId, status, isFeatured]);
+    }, [effectiveAcademyId, effectiveBranchId, search, categoryId, status, isFeatured]);
 
     const totalPages = Math.ceil(albums.length / PAGE_SIZE) || 1;
     const pagedAlbums = albums.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
@@ -91,6 +107,8 @@ export default function GalleryAlbumsPage() {
     };
 
     const handleClear = () => {
+        setAcademyId("");
+        setBranchId("");
         setSearch("");
         setCategoryId("");
         setStatus("");
@@ -149,7 +167,23 @@ export default function GalleryAlbumsPage() {
                 <div className="col-12">
                     <div className="bg-white rounded-4 shadow-sm p-3 mb-4">
                         <div className="row g-3 align-items-center">
-                            <div className="col-12 col-md-4">
+                            <OrganizationScopeFilters
+                                me={me}
+                                academies={academies}
+                                branches={branches}
+                                academyId={academyId}
+                                branchId={branchId}
+                                hideLabels
+                                colClass="col-6 col-md-2"
+                                idPrefix="gallery-albums"
+                                onAcademyChange={(val) => {
+                                    setAcademyId(val);
+                                    setBranchId("");
+                                    setCategoryId("");
+                                }}
+                                onBranchChange={(val) => setBranchId(val)}
+                            />
+                            <div className="col-12 col-md-3">
                                 <form onSubmit={handleSearch}>
                                     <div className="input-group">
                                         <span className="input-group-text bg-white">

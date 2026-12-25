@@ -12,31 +12,48 @@ export default function OrganizationScopeFilters({
     branchId,
     onAcademyChange,
     onBranchChange,
+    showBranch = true,
+    compact = false,
+    hideLabels = false,
+    colClass = "",
+    idPrefix = "organization",
 }) {
     if (!me.ready || ![ROLES.SUPER, ROLES.ACADEMY, ROLES.BRANCH].includes(me.role)) {
         return null;
     }
 
     const isSuperAdmin = me.role === ROLES.SUPER;
+    const isBranchAdmin = me.role === ROLES.BRANCH;
     const selectedAcademyId = isSuperAdmin ? academyId : (me.academyId ?? "");
+    const selectedBranchId = isBranchAdmin ? (me.branchId ?? "") : branchId;
     const selectedAcademy = academies.find(
         (academy) => Number(academy.id) === Number(selectedAcademyId)
+    );
+    const selectedBranch = branches.find(
+        (branch) => Number(branch.id) === Number(selectedBranchId)
     );
     const branchOptions = branches.filter(
         (branch) => !selectedAcademyId || inAcademy(branch, selectedAcademyId)
     );
 
+    const wrapperClass = colClass || "flex-grow-1";
+    const wrapperStyle = colClass ? undefined : { minWidth: "200px", maxWidth: "300px" };
+    const selectClass = compact ? "form-select form-select-sm" : "form-select";
+    const inputGroupClass = compact ? "input-group input-group-sm" : "input-group";
+
     return (
         <>
-            <div className="flex-grow-1" style={{ minWidth: "200px", maxWidth: "300px" }}>
-                <label htmlFor="organization-academy-filter" className="form-label small fw-semibold text-muted mb-1">Academy</label>
-                <div className="input-group">
+            <div className={wrapperClass} style={wrapperStyle}>
+                {!hideLabels && (
+                    <label htmlFor={`${idPrefix}-academy-filter`} className="form-label small fw-semibold text-muted mb-1">Academy</label>
+                )}
+                <div className={inputGroupClass}>
                     <span className="input-group-text bg-light text-muted">
-                        <Building2 size={16} aria-hidden="true" />
+                        <Building2 size={compact ? 14 : 16} aria-hidden="true" />
                     </span>
                     <select
-                        className="form-select"
-                        id="organization-academy-filter"
+                        className={selectClass}
+                        id={`${idPrefix}-academy-filter`}
                         value={selectedAcademyId}
                         disabled={!isSuperAdmin}
                         onChange={(event) => onAcademyChange(event.target.value)}
@@ -60,28 +77,41 @@ export default function OrganizationScopeFilters({
                 </div>
             </div>
 
-            <div className="flex-grow-1" style={{ minWidth: "200px", maxWidth: "300px" }}>
-                <label htmlFor="organization-branch-filter" className="form-label small fw-semibold text-muted mb-1">Branch</label>
-                <div className="input-group">
-                    <span className="input-group-text bg-light text-muted">
-                        <GitBranch size={16} aria-hidden="true" />
-                    </span>
-                    <select
-                        className="form-select"
-                        id="organization-branch-filter"
-                        value={branchId}
-                        onChange={(event) => onBranchChange(event.target.value)}
-                        aria-label="Filter by branch"
-                    >
-                        <option value="">All Branches</option>
-                        {branchOptions.map((branch) => (
-                            <option key={branch.id} value={branch.id}>
-                                {branch.branch_name}{branch.academy_name ? ` (${branch.academy_name})` : ""}
-                            </option>
-                        ))}
-                    </select>
+            {showBranch && (
+                <div className={wrapperClass} style={wrapperStyle}>
+                    {!hideLabels && (
+                        <label htmlFor={`${idPrefix}-branch-filter`} className="form-label small fw-semibold text-muted mb-1">Branch</label>
+                    )}
+                    <div className={inputGroupClass}>
+                        <span className="input-group-text bg-light text-muted">
+                            <GitBranch size={compact ? 14 : 16} aria-hidden="true" />
+                        </span>
+                        <select
+                            className={selectClass}
+                            id={`${idPrefix}-branch-filter`}
+                            value={selectedBranchId}
+                            disabled={isBranchAdmin}
+                            onChange={(event) => onBranchChange(event.target.value)}
+                            aria-label="Filter by branch"
+                        >
+                            {isBranchAdmin ? (
+                                <option value={selectedBranchId}>
+                                    {selectedBranch?.branch_name || me.branchName || "Assigned Branch"}
+                                </option>
+                            ) : (
+                                <>
+                                    <option value="">All Branches</option>
+                                    {branchOptions.map((branch) => (
+                                        <option key={branch.id} value={branch.id}>
+                                            {branch.branch_name}{!selectedAcademyId && branch.academy_name ? ` (${branch.academy_name})` : ""}
+                                        </option>
+                                    ))}
+                                </>
+                            )}
+                        </select>
+                    </div>
                 </div>
-            </div>
+            )}
         </>
     );
 }

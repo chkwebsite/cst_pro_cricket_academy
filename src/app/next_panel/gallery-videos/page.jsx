@@ -15,6 +15,9 @@ import {
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import Pagination from "../components/Pagination";
+import useCurrentUser, { ROLES } from "../teams/useCurrentUser";
+import useOrgOptions from "../teams/useOrgOptions";
+import OrganizationScopeFilters from "../components/OrganizationScopeFilters";
 
 function getEmbedUrl(type, url) {
     if (!url) return null;
@@ -42,6 +45,8 @@ function getEmbedUrl(type, url) {
 }
 
 export default function GalleryVideosPage() {
+    const me = useCurrentUser();
+    const { academies, branches } = useOrgOptions(me);
     const [videos, setVideos] = useState([]);
     const [page, setPage] = useState(1);
     const PAGE_SIZE = 12;
@@ -51,6 +56,8 @@ export default function GalleryVideosPage() {
     const [error, setError] = useState(null);
 
     // Filters
+    const [academyId, setAcademyId] = useState("");
+    const [branchId, setBranchId] = useState("");
     const [albumId, setAlbumId] = useState(() => {
         if (typeof window !== "undefined") {
             const params = new URLSearchParams(window.location.search);
@@ -62,14 +69,21 @@ export default function GalleryVideosPage() {
     const [status, setStatus] = useState("");
     const [search, setSearch] = useState("");
 
+    const effectiveAcademyId = me.isSuper ? academyId : (me.academyId ? String(me.academyId) : "");
+    const effectiveBranchId = me.role === ROLES.BRANCH ? (me.branchId ? String(me.branchId) : "") : branchId;
+
     // Video Player Modal
     const [playingVideo, setPlayingVideo] = useState(null);
 
-    // Load albums for dropdown
+    // Load albums for dropdown (scoped by academy & branch)
     useEffect(() => {
+        if (!me.ready) return;
         const loadAlbums = async () => {
             try {
-                const res = await fetch("/api/gallery-albums?status=1");
+                const params = new URLSearchParams({ status: "1" });
+                if (effectiveAcademyId) params.set("academy_id", effectiveAcademyId);
+                if (effectiveBranchId) params.set("branch_id", effectiveBranchId);
+                const res = await fetch(`/api/gallery-albums?${params.toString()}`);
                 const json = await res.json();
                 if (res.ok && json.success) {
                     setAlbums(json.data || []);
@@ -79,13 +93,16 @@ export default function GalleryVideosPage() {
             }
         };
         loadAlbums();
-    }, []);
+    }, [me.ready, effectiveAcademyId, effectiveBranchId]);
 
     const loadVideos = useCallback(async () => {
+        if (!me.ready) return;
         setLoading(true);
         setError(null);
         try {
             const params = new URLSearchParams();
+            if (effectiveAcademyId) params.set("academy_id", effectiveAcademyId);
+            if (effectiveBranchId) params.set("branch_id", effectiveBranchId);
             if (albumId) params.set("album_id", albumId);
             if (videoType) params.set("video_type", videoType);
             if (status !== "") params.set("status", status);
@@ -103,16 +120,16 @@ export default function GalleryVideosPage() {
         } finally {
             setLoading(false);
         }
-    }, [albumId, videoType, status, search]);
+    }, [me.ready, effectiveAcademyId, effectiveBranchId, albumId, videoType, status, search]);
 
     useEffect(() => {
         // eslint-disable-next-line react-hooks/set-state-in-effect
         loadVideos();
-    }, [albumId, videoType, status, loadVideos]);
+    }, [effectiveAcademyId, effectiveBranchId, albumId, videoType, status, loadVideos]);
 
     useEffect(() => {
         setPage(1);
-    }, [albumId, videoType, status, search]);
+    }, [effectiveAcademyId, effectiveBranchId, albumId, videoType, status, search]);
 
     const totalPages = Math.ceil(videos.length / PAGE_SIZE) || 1;
     const pagedVideos = videos.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
@@ -123,6 +140,8 @@ export default function GalleryVideosPage() {
     };
 
     const handleClear = () => {
+        setAcademyId("");
+        setBranchId("");
         setSearch("");
         setAlbumId("");
         setVideoType("");
@@ -185,7 +204,26 @@ export default function GalleryVideosPage() {
                 <div className="col-12">
                     <div className="bg-white rounded-4 shadow-sm p-3 mb-4">
                         <div className="row g-3 align-items-center">
-                            <div className="col-12 col-md-4">
+                            <OrganizationScopeFilters
+                                me={me}
+                                academies={academies}
+                                branches={branches}
+                                academyId={academyId}
+                                branchId={branchId}
+                                hideLabels
+                                colClass="col-6 col-md-2"
+                                idPrefix="gallery-videos"
+                                onAcademyChange={(val) => {
+                                    setAcademyId(val);
+                                    setBranchId("");
+                                    setAlbumId("");
+                                }}
+                                onBranchChange={(val) => {
+                                    setBranchId(val);
+                                    setAlbumId("");
+                                }}
+                            />
+                            <div className="col-12 col-md-3">
                                 <form onSubmit={handleSearch}>
                                     <div className="input-group">
                                         <span className="input-group-text bg-white">

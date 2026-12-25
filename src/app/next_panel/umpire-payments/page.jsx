@@ -19,6 +19,9 @@ import {
     Eye,
 } from "lucide-react";
 import Pagination from "../components/Pagination";
+import useCurrentUser, { ROLES } from "../teams/useCurrentUser";
+import useOrgOptions from "../teams/useOrgOptions";
+import OrganizationScopeFilters from "../components/OrganizationScopeFilters";
 
 const STATUS_BADGES = {
     Paid: "bg-success text-white",
@@ -39,6 +42,8 @@ const formatDate = (v) => {
 };
 
 export default function UmpirePaymentsPage() {
+    const me = useCurrentUser();
+    const { academies, branches } = useOrgOptions(me);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
     const [notice, setNotice] = useState(null);
@@ -59,6 +64,8 @@ export default function UmpirePaymentsPage() {
     const [activeTab, setActiveTab] = useState("duties");
 
     // Filters
+    const [academyId, setAcademyId] = useState("");
+    const [branchId, setBranchId] = useState("");
     const [search, setSearch] = useState("");
     const [status, setStatus] = useState("All");
     const [dateFrom, setDateFrom] = useState("");
@@ -68,7 +75,11 @@ export default function UmpirePaymentsPage() {
     const [page, setPage] = useState(1);
     const PAGE_SIZE = 10;
 
+    const effectiveAcademyId = me.isSuper ? academyId : (me.academyId ? String(me.academyId) : "");
+    const effectiveBranchId = me.role === ROLES.BRANCH ? (me.branchId ? String(me.branchId) : "") : branchId;
+
     useEffect(() => {
+        if (!me.ready) return;
         const controller = new AbortController();
 
         const loadData = async () => {
@@ -76,6 +87,8 @@ export default function UmpirePaymentsPage() {
             setError(null);
             try {
                 const params = new URLSearchParams();
+                if (effectiveAcademyId) params.set("academy_id", effectiveAcademyId);
+                if (effectiveBranchId) params.set("branch_id", effectiveBranchId);
                 if (search.trim()) params.set("search", search.trim());
                 if (status && status !== "All") params.set("status", status);
                 if (dateFrom) params.set("date_from", dateFrom);
@@ -109,9 +122,11 @@ export default function UmpirePaymentsPage() {
             clearTimeout(timer);
             controller.abort();
         };
-    }, [search, status, dateFrom, dateTo, reloadKey]);
+    }, [me.ready, effectiveAcademyId, effectiveBranchId, search, status, dateFrom, dateTo, reloadKey]);
 
     const handleClear = () => {
+        setAcademyId("");
+        setBranchId("");
         setSearch("");
         setStatus("All");
         setDateFrom("");
@@ -258,6 +273,25 @@ export default function UmpirePaymentsPage() {
                 {/* Filters */}
                 <div className="col-12">
                     <div className="d-flex flex-wrap align-items-center gap-3">
+                        <OrganizationScopeFilters
+                            me={me}
+                            academies={academies}
+                            branches={branches}
+                            academyId={academyId}
+                            branchId={branchId}
+                            hideLabels
+                            idPrefix="umpire-payments"
+                            onAcademyChange={(val) => {
+                                setAcademyId(val);
+                                setBranchId("");
+                                setPage(1);
+                            }}
+                            onBranchChange={(val) => {
+                                setBranchId(val);
+                                setPage(1);
+                            }}
+                        />
+
                         <div className="input-group" style={{ maxWidth: "300px" }}>
                             <span className="input-group-text bg-white"><Search size={18} /></span>
                             <input

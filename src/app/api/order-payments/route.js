@@ -84,13 +84,23 @@ WHERE 1 = 1
                 values.push(authUser.id, authUser.email || "");
             } else if (authUser.isSuperAdmin) {
                 const academy_id = searchParams.get("academy_id");
+                const branch_id = searchParams.get("branch_id") || searchParams.get("fulfillment_branch_id");
                 if (academy_id) {
-                    sql += " AND o.academy_id = ?";
-                    values.push(Number(academy_id));
+                    sql += " AND (o.academy_id = ? OR b.academy_id = ?)";
+                    values.push(Number(academy_id), Number(academy_id));
+                }
+                if (branch_id) {
+                    sql += " AND o.fulfillment_branch_id = ?";
+                    values.push(Number(branch_id));
                 }
             } else if (authUser.isAcademyAdmin) {
                 sql += " AND (o.academy_id = ? OR b.academy_id = ?)";
                 values.push(authUser.academy_id, authUser.academy_id);
+                const branch_id = searchParams.get("branch_id") || searchParams.get("fulfillment_branch_id");
+                if (branch_id) {
+                    sql += " AND o.fulfillment_branch_id = ?";
+                    values.push(Number(branch_id));
+                }
             } else if (authUser.isBranchAdmin && authUser.branch_id) {
                 sql += ` AND (
                     o.fulfillment_branch_id = ?

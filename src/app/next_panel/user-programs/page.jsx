@@ -9,6 +9,9 @@ import {
     Search,
     Trash2,
 } from "lucide-react";
+import useCurrentUser, { ROLES } from "../teams/useCurrentUser";
+import useOrgOptions from "../teams/useOrgOptions";
+import OrganizationScopeFilters from "../components/OrganizationScopeFilters";
 
 async function readJson(res) {
     const text = await res.text();
@@ -27,11 +30,16 @@ async function readJson(res) {
 }
 
 export default function UserProgramsPage() {
+    const me = useCurrentUser();
+    const { academies, branches } = useOrgOptions(me);
+
     const [rows, setRows] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
 
     const [search, setSearch] = useState("");
+    const [academyId, setAcademyId] = useState("");
+    const [branchId, setBranchId] = useState("");
     const [status, setStatus] = useState("");
     const [programId, setProgramId] = useState("");
     const [programs, setPrograms] = useState([]);
@@ -43,15 +51,23 @@ export default function UserProgramsPage() {
         totalPages: 1,
     });
 
+    const effectiveAcademyId = me.isSuper ? academyId : (me.academyId ? String(me.academyId) : "");
+    const effectiveBranchId = me.role === ROLES.BRANCH ? (me.branchId ? String(me.branchId) : "") : branchId;
+
     // =====================================================
     // LOAD PROGRAMS LIST FOR FILTER
     // =====================================================
 
     useEffect(() => {
+        if (!me.ready) return;
         let isMounted = true;
         async function loadPrograms() {
             try {
-                const res = await fetch("/api/programs");
+                const params = new URLSearchParams();
+                if (effectiveAcademyId) params.set("academy_id", effectiveAcademyId);
+                if (effectiveBranchId) params.set("branch_id", effectiveBranchId);
+                const q = params.toString();
+                const res = await fetch(`/api/programs${q ? `?${q}` : ""}`);
                 const json = await readJson(res);
                 if (isMounted && res.ok && json.success) {
                     setPrograms(json.data || []);
@@ -64,7 +80,7 @@ export default function UserProgramsPage() {
         return () => {
             isMounted = false;
         };
-    }, []);
+    }, [me.ready, effectiveAcademyId, effectiveBranchId]);
 
     // =====================================================
     // LOAD USER PROGRAMS
@@ -83,6 +99,16 @@ export default function UserProgramsPage() {
             const currentSearch = overrides.search !== undefined ? overrides.search : search;
             const currentStatus = overrides.status !== undefined ? overrides.status : status;
             const currentProgramId = overrides.programId !== undefined ? overrides.programId : programId;
+            const currentAcademyId = overrides.academyId !== undefined ? overrides.academyId : effectiveAcademyId;
+            const currentBranchId = overrides.branchId !== undefined ? overrides.branchId : effectiveBranchId;
+
+            if (currentAcademyId) {
+                p.set("academy_id", currentAcademyId);
+            }
+
+            if (currentBranchId) {
+                p.set("branch_id", currentBranchId);
+            }
 
             if (currentSearch.trim()) {
                 p.set("search", currentSearch.trim());
@@ -131,10 +157,11 @@ export default function UserProgramsPage() {
     // =====================================================
 
     useEffect(() => {
+        if (!me.ready) return;
         // eslint-disable-next-line react-hooks/set-state-in-effect
         load(1);
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [status, programId]);
+    }, [me.ready, status, programId, effectiveAcademyId, effectiveBranchId]);
 
     // =====================================================
     // SEARCH
@@ -151,9 +178,11 @@ export default function UserProgramsPage() {
 
     const clear = () => {
         setSearch("");
+        setAcademyId("");
+        setBranchId("");
         setProgramId("");
         setStatus("");
-        load(1, { search: "", programId: "", status: "" });
+        load(1, { search: "", academyId: "", branchId: "", programId: "", status: "" });
     };
 
     // =====================================================
@@ -282,6 +311,24 @@ export default function UserProgramsPage() {
                                     </button>
                                 </div>
                             </form>
+
+                            <OrganizationScopeFilters
+                                me={me}
+                                academies={academies}
+                                branches={branches}
+                                academyId={academyId}
+                                branchId={branchId}
+                                hideLabels
+                                onAcademyChange={(val) => {
+                                    setAcademyId(val);
+                                    setBranchId("");
+                                    setProgramId("");
+                                }}
+                                onBranchChange={(val) => {
+                                    setBranchId(val);
+                                    setProgramId("");
+                                }}
+                            />
 
                             <select
                                 className="form-select"

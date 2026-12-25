@@ -21,6 +21,9 @@ import {
 import { useUser } from "../components/UserContext";
 import { getUserRole, ROLES } from "../../components/lib/rbac-rules";
 import Pagination from "../components/Pagination";
+import useCurrentUser, { ROLES as ORG_ROLES } from "../teams/useCurrentUser";
+import useOrgOptions from "../teams/useOrgOptions";
+import OrganizationScopeFilters from "../components/OrganizationScopeFilters";
 
 const STATUS_BADGE = {
     Paid: "bg-success text-white",
@@ -31,15 +34,16 @@ const STATUS_BADGE = {
 
 export default function PlayerProgramFeesPage() {
     const { user } = useUser();
+    const me = useCurrentUser();
+    const { academies, branches } = useOrgOptions(me);
     const role = getUserRole(user);
     const isPlayer = role === ROLES.PLAYER || String(user?.user_type || "").toLowerCase().includes("player") || String(user?.user_type || "") === "7";
     const isCoach = role === ROLES.COACH || String(user?.user_type || "").toLowerCase().includes("coach") || String(user?.user_type || "") === "3";
     const isAdminOrAccountant = [ROLES.SUPER_ADMIN, ROLES.ACADEMY_ADMIN, ROLES.BRANCH_ADMIN, ROLES.ACCOUNTANT].includes(role);
 
     const hasSessionUser = Boolean(user);
-    const userAcademyId = user?.academy_id;
-    const hasAssignedAcademy =
-        userAcademyId !== null && userAcademyId !== undefined && userAcademyId !== "" && Number(userAcademyId) !== 0;
+    const isSuperAdmin = me.isSuper;
+    const isBranchAdmin = me.role === ORG_ROLES.BRANCH;
 
     const [fees, setFees] = useState([]);
     const [page, setPage] = useState(1);
@@ -50,24 +54,33 @@ export default function PlayerProgramFeesPage() {
 
     // Filters
     const [search, setSearch] = useState("");
+    const [academyId, setAcademyId] = useState("");
+    const [branchId, setBranchId] = useState("");
     const [month, setMonth] = useState("");
     const [status, setStatus] = useState("");
     const [programId, setProgramId] = useState("");
     const [programs, setPrograms] = useState([]);
 
-    // Load programs for dropdown
+    const effectiveAcademyId = isSuperAdmin ? academyId : (me.academyId ? String(me.academyId) : "");
+    const effectiveBranchId = isBranchAdmin ? (me.branchId ? String(me.branchId) : "") : branchId;
+
+    // Load programs for dropdown (bound to academy / branch)
     useEffect(() => {
         if (!hasSessionUser) return;
+        const scopeParams = new URLSearchParams();
+        if (effectiveAcademyId) scopeParams.set("academy_id", effectiveAcademyId);
+        if (effectiveBranchId) scopeParams.set("branch_id", effectiveBranchId);
+        const sq = scopeParams.toString();
         (async () => {
             try {
-                const res = await fetch("/api/programs");
+                const res = await fetch(`/api/programs${sq ? `?${sq}` : ""}`);
                 const json = await res.json();
                 if (res.ok && json.success) setPrograms(json.data || []);
             } catch {
                 /* ignore */
             }
         })();
-    }, [hasSessionUser]);
+    }, [hasSessionUser, effectiveAcademyId, effectiveBranchId]);
 
     // Load Fees
     const loadFees = async () => {
@@ -77,8 +90,9 @@ export default function PlayerProgramFeesPage() {
             const params = new URLSearchParams();
             if (isPlayer && user?.id) {
                 params.set("user_id", String(user.id));
-            } else if (hasAssignedAcademy) {
-                params.set("academy_id", String(userAcademyId));
+            } else {
+                if (effectiveAcademyId) params.set("academy_id", effectiveAcademyId);
+                if (effectiveBranchId) params.set("branch_id", effectiveBranchId);
             }
             if (month) params.set("month", month);
             if (status) params.set("payment_status", status);
@@ -99,11 +113,11 @@ export default function PlayerProgramFeesPage() {
     useEffect(() => {
         if (!hasSessionUser) return;
         loadFees();
-    }, [hasSessionUser, month, status, programId]);
+    }, [hasSessionUser, effectiveAcademyId, effectiveBranchId, month, status, programId]);
 
     useEffect(() => {
         setPage(1);
-    }, [search, month, status, programId]);
+    }, [search, effectiveAcademyId, effectiveBranchId, month, status, programId]);
 
     const totalPages = Math.ceil(fees.length / PAGE_SIZE) || 1;
     const pagedFees = fees.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
@@ -115,6 +129,8 @@ export default function PlayerProgramFeesPage() {
 
     const handleClear = () => {
         setSearch("");
+        setAcademyId("");
+        setBranchId("");
         setMonth("");
         setStatus("");
         setProgramId("");
@@ -274,7 +290,28 @@ export default function PlayerProgramFeesPage() {
                 <div className="card-body p-3">
                     <form onSubmit={handleSearch} className="row g-2 align-items-center">
                         {!isPlayer && (
-                            <div className="col-md-3">
+                            <OrganizationScopeFilters
+                                me={me}
+                                academies={academies}
+                                branches={branches}
+                                academyId={academyId}
+                                branchId={branchId}
+                                hideLabels
+                                colClass="col-md-2"
+                                idPrefix="player-program-fees"
+                                onAcademyChange={(val) => {
+                                    setAcademyId(val);
+                                    setBranchId("");
+                                    setProgramId("");
+                                }}
+                                onBranchChange={(val) => {
+                                    setBranchId(val);
+                                    setProgramId("");
+                                }}
+                            />
+                        )}
+                        {!isPlayer && (
+                            <div className="col-md-2">
                                 <div className="input-group">
                                     <span className="input-group-text bg-white border-end-0">
                                         <Search size={16} className="text-muted" />

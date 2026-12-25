@@ -22,6 +22,9 @@ import {
 } from "lucide-react";
 import { useUser } from "../components/UserContext";
 import Pagination from "../components/Pagination";
+import useCurrentUser, { ROLES } from "../teams/useCurrentUser";
+import useOrgOptions from "../teams/useOrgOptions";
+import OrganizationScopeFilters from "../components/OrganizationScopeFilters";
 
 const STATUS_BADGE = {
     Success: "bg-success text-white",
@@ -40,10 +43,11 @@ function PlayerPaymentsContent() {
     const initialSearchParam = searchParams.get("search") || "";
 
     const { user } = useUser();
+    const me = useCurrentUser();
+    const { academies, branches } = useOrgOptions(me);
     const hasSessionUser = Boolean(user);
-    const userAcademyId = user?.academy_id;
-    const hasAssignedAcademy =
-        userAcademyId !== null && userAcademyId !== undefined && userAcademyId !== "" && Number(userAcademyId) !== 0;
+    const isSuperAdmin = me.isSuper;
+    const isBranchAdmin = me.role === ROLES.BRANCH;
 
     const [payments, setPayments] = useState([]);
     const [page, setPage] = useState(1);
@@ -55,11 +59,16 @@ function PlayerPaymentsContent() {
     const [notice, setNotice] = useState(null);
 
     // Filters
+    const [academyId, setAcademyId] = useState("");
+    const [branchId, setBranchId] = useState("");
     const [search, setSearch] = useState(initialSearchParam);
     const [paymentMode, setPaymentMode] = useState("");
     const [paymentStatus, setPaymentStatus] = useState("");
     const [fromDate, setFromDate] = useState("");
     const [toDate, setToDate] = useState("");
+
+    const effectiveAcademyId = isSuperAdmin ? academyId : (me.academyId ? String(me.academyId) : "");
+    const effectiveBranchId = isBranchAdmin ? (me.branchId ? String(me.branchId) : "") : branchId;
 
     // Load fee info if landing with player_program_fee_id
     useEffect(() => {
@@ -94,7 +103,8 @@ function PlayerPaymentsContent() {
         setError(null);
         try {
             const params = new URLSearchParams();
-            if (hasAssignedAcademy) params.set("academy_id", String(userAcademyId));
+            if (effectiveAcademyId) params.set("academy_id", effectiveAcademyId);
+            if (effectiveBranchId) params.set("branch_id", effectiveBranchId);
             if (feeIdParam) params.set("player_program_fee_id", feeIdParam);
             if (admissionPlayerIdParam) params.set("admission_players_id", admissionPlayerIdParam);
             if (paymentMode) params.set("payment_mode", paymentMode);
@@ -117,7 +127,7 @@ function PlayerPaymentsContent() {
     useEffect(() => {
         if (!hasSessionUser) return;
         loadPayments();
-    }, [hasSessionUser, feeIdParam, admissionPlayerIdParam, paymentMode, paymentStatus, fromDate, toDate]);
+    }, [hasSessionUser, effectiveAcademyId, effectiveBranchId, feeIdParam, admissionPlayerIdParam, paymentMode, paymentStatus, fromDate, toDate]);
 
     const handleSearch = (e) => {
         e.preventDefault();
@@ -126,12 +136,14 @@ function PlayerPaymentsContent() {
 
     useEffect(() => {
         setPage(1);
-    }, [search, paymentMode, paymentStatus, fromDate, toDate]);
+    }, [effectiveAcademyId, effectiveBranchId, search, paymentMode, paymentStatus, fromDate, toDate]);
 
     const totalPages = Math.ceil(payments.length / PAGE_SIZE) || 1;
     const pagedPayments = payments.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
     const handleClear = () => {
+        setAcademyId("");
+        setBranchId("");
         setSearch("");
         setPaymentMode("");
         setPaymentStatus("");
@@ -323,7 +335,23 @@ function PlayerPaymentsContent() {
             <div className="card shadow-sm border-0 mb-4">
                 <div className="card-body p-3">
                     <form onSubmit={handleSearch} className="row g-2 align-items-center">
-                        <div className="col-md-3">
+                        <OrganizationScopeFilters
+                            me={me}
+                            academies={academies}
+                            branches={branches}
+                            academyId={academyId}
+                            branchId={branchId}
+                            hideLabels
+                            colClass="col-md-2"
+                            idPrefix="player-payments"
+                            onAcademyChange={(val) => {
+                                setAcademyId(val);
+                                setBranchId("");
+                            }}
+                            onBranchChange={(val) => setBranchId(val)}
+                        />
+
+                        <div className="col-md-2">
                             <div className="input-group">
                                 <span className="input-group-text bg-white border-end-0">
                                     <Search size={16} className="text-muted" />

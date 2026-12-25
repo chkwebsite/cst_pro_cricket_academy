@@ -6,6 +6,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { useUser } from "../components/UserContext";
 import Pagination from "../components/Pagination";
+import useCurrentUser, { ROLES } from "../teams/useCurrentUser";
+import useOrgOptions from "../teams/useOrgOptions";
+import OrganizationScopeFilters from "../components/OrganizationScopeFilters";
 import {
     BOOKING_STATUSES,
     PAYMENT_STATUSES,
@@ -29,6 +32,8 @@ function GroundBookingsList() {
         }
     }, [searchParams, router]);
     const { user } = useUser();
+    const me = useCurrentUser();
+    const { academies, branches } = useOrgOptions(me);
     const hasSessionUser = Boolean(user);
     const userAcademyId = user?.academy_id;
     const userBranchId = user?.branch_id;
@@ -36,8 +41,8 @@ function GroundBookingsList() {
         .trim()
         .toLowerCase()
         .replace(/[_-]+/g, " ");
-    const isSuperAdmin = ["super admin", "superadmin", "admin"].includes(userRole);
-    const isBranchAdmin = userRole === "branch admin";
+    const isSuperAdmin = me.isSuper || ["super admin", "superadmin", "admin"].includes(userRole);
+    const isBranchAdmin = me.role === ROLES.BRANCH || userRole === "branch admin";
     const isPlayer = userRole.includes("player") || String(user?.user_type) === "7";
     const isUmpire = Boolean(
         user?.isUmpire ||
@@ -54,6 +59,8 @@ function GroundBookingsList() {
     const [page, setPage] = useState(1);
 
     // Filters (all supported server-side by GET /api/ground-bookings)
+    const [academyId, setAcademyId] = useState("");
+    const [branchId, setBranchId] = useState("");
     const [groundId, setGroundId] = useState(searchParams.get("ground_id") || "");
     const [bookingNo, setBookingNo] = useState("");
     const [customerName, setCustomerName] = useState("");
@@ -61,6 +68,9 @@ function GroundBookingsList() {
     const [bookingDate, setBookingDate] = useState("");
     const [bookingStatus, setBookingStatus] = useState("");
     const [paymentStatus, setPaymentStatus] = useState("");
+
+    const effectiveAcademyId = isSuperAdmin ? academyId : scope.academy_id;
+    const effectiveBranchId = isBranchAdmin ? scope.branch_id : branchId;
 
     useEffect(() => {
         if (!hasSessionUser) return;
@@ -70,8 +80,8 @@ function GroundBookingsList() {
         const loadGrounds = async () => {
             try {
                 const params = new URLSearchParams();
-                if (!isSuperAdmin && scope.academy_id) params.set("academy_id", scope.academy_id);
-                if (!isSuperAdmin && scope.branch_id) params.set("branch_id", scope.branch_id);
+                if (effectiveAcademyId) params.set("academy_id", effectiveAcademyId);
+                if (effectiveBranchId) params.set("branch_id", effectiveBranchId);
 
                 const query = params.toString();
                 const res = await fetch(`/api/ground${query ? `?${query}` : ""}`, {
@@ -89,7 +99,7 @@ function GroundBookingsList() {
         return () => {
             isMounted = false;
         };
-    }, [hasSessionUser, isSuperAdmin, scope.academy_id, scope.branch_id]);
+    }, [hasSessionUser, effectiveAcademyId, effectiveBranchId]);
 
     useEffect(() => {
         if (!hasSessionUser) {
@@ -152,7 +162,7 @@ function GroundBookingsList() {
     useEffect(() => {
         // eslint-disable-next-line react-hooks/set-state-in-effect
         setPage(1);
-    }, [groundId, bookingNo, customerName, customerPhone, bookingDate, bookingStatus, paymentStatus]);
+    }, [effectiveAcademyId, effectiveBranchId, groundId, bookingNo, customerName, customerPhone, bookingDate, bookingStatus, paymentStatus]);
 
     // Debounced fetch
     useEffect(() => {
@@ -165,8 +175,8 @@ function GroundBookingsList() {
             setError(null);
             try {
                 const params = new URLSearchParams({ page: String(page), limit: String(LIMIT) });
-                if (!isSuperAdmin && scope.academy_id) params.set("academy_id", scope.academy_id);
-                if (!isSuperAdmin && scope.branch_id) params.set("branch_id", scope.branch_id);
+                if (effectiveAcademyId) params.set("academy_id", effectiveAcademyId);
+                if (effectiveBranchId) params.set("branch_id", effectiveBranchId);
                 if (groundId) params.set("ground_id", groundId);
                 if (bookingNo.trim()) params.set("booking_no", bookingNo.trim());
                 if (customerName.trim()) params.set("customer_name", customerName.trim());
@@ -199,9 +209,8 @@ function GroundBookingsList() {
         };
     }, [
         hasSessionUser,
-        isSuperAdmin,
-        scope.academy_id,
-        scope.branch_id,
+        effectiveAcademyId,
+        effectiveBranchId,
         page,
         groundId,
         bookingNo,
@@ -214,6 +223,8 @@ function GroundBookingsList() {
 
     const handleClear = (e) => {
         e.preventDefault();
+        setAcademyId("");
+        setBranchId("");
         setGroundId("");
         setBookingNo("");
         setCustomerName("");
@@ -278,6 +289,25 @@ function GroundBookingsList() {
                 {/* Filters */}
                 <div className="col-sm-12">
                     <div className="d-flex flex-wrap align-items-center gap-3">
+                        <OrganizationScopeFilters
+                            me={me}
+                            academies={academies}
+                            branches={branches}
+                            academyId={academyId}
+                            branchId={branchId}
+                            hideLabels
+                            idPrefix="ground-bookings"
+                            onAcademyChange={(val) => {
+                                setAcademyId(val);
+                                setBranchId("");
+                                setGroundId("");
+                            }}
+                            onBranchChange={(val) => {
+                                setBranchId(val);
+                                setGroundId("");
+                            }}
+                        />
+
                         <select
                             className="form-select"
                             style={{ maxWidth: "210px" }}
