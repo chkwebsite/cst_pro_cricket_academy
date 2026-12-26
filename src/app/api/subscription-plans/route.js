@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import pool from "@/app/components/lib/db";
 import { getAuthenticatedUser } from "@/app/components/lib/tenant-isolation";
-import { recordSubscriptionHistory } from "@/app/components/lib/subscription-service";
+import { getAuthUser } from "@/app/components/lib/rbac";
+import { isPaidSubscriptionPlan, recordSubscriptionHistory } from "@/app/components/lib/subscription-service";
 
 export const dynamic = "force-dynamic";
 
@@ -13,6 +14,17 @@ export async function GET(request) {
     try {
         const { searchParams } = new URL(request.url);
         const status = searchParams.get("status");
+        const paidOnlyParam = searchParams.get("paid_only") === "1" || searchParams.get("paid_only") === "true";
+
+        let authUser = null;
+        try {
+            authUser = await getAuthUser(request);
+        } catch (_) {
+            authUser = null;
+        }
+        const restrictToPaid =
+            paidOnlyParam ||
+            Boolean(authUser && (authUser.isAcademyAdmin || authUser.isBranchAdmin));
 
         let sql = `
             SELECT 
@@ -40,7 +52,7 @@ export async function GET(request) {
 
         const [rows] = await pool.query(sql, params);
 
-        const formatted = rows.map((plan) => {
+        let formatted = rows.map((plan) => {
             let features = plan.features;
             if (typeof features === "string") {
                 try {
@@ -57,6 +69,10 @@ export async function GET(request) {
                 features: Array.isArray(features) ? features : [],
             };
         });
+
+        if (restrictToPaid) {
+            formatted = formatted.filter((p) => isPaidSubscriptionPlan(p));
+        }
 
         return NextResponse.json({
             success: true,

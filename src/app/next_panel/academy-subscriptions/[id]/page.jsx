@@ -260,13 +260,15 @@ export default function AcademySubscriptionDetailPage({ params }) {
                                                     <td className="fw-bold text-success">
                                                         {formatINR(p.amount)}
                                                     </td>
-                                                    <td className="text-capitalize">{p.payment_mode}</td>
+                                                    <td className="text-capitalize">{p.payment_mode === "qr_code" ? "QR Code" : p.payment_mode === "manual" ? "Manual/Cash" : p.payment_mode}</td>
                                                     <td>{new Date(p.payment_date || p.created_at).toLocaleDateString()}</td>
                                                     <td>
-                                                        <span className={`badge rounded-pill ${
-                                                            p.payment_status === "success"
+                                                        <span className={`badge rounded-pill text-capitalize ${
+                                                            p.payment_status === "success" || p.payment_status === "approved"
                                                                 ? "bg-success-subtle text-success"
-                                                                : "bg-warning-subtle text-warning-emphasis"
+                                                                : p.payment_status === "pending"
+                                                                ? "bg-warning-subtle text-warning-emphasis"
+                                                                : "bg-danger-subtle text-danger"
                                                         }`}>
                                                             {p.payment_status}
                                                         </span>

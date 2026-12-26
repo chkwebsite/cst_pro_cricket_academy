@@ -218,6 +218,40 @@ export async function GET(request) {
             await ensureMessageCenterMenu(connection);
         } catch (_) {}
 
+        // Auto-ensure "QR Code Management" menu under SaaS Subscriptions (Super Admin only)
+        try {
+            const [subsParent] = await connection.query(
+                `SELECT id FROM cst_menu
+                 WHERE (menu_key = 'subscriptions' OR LOWER(menu_title) LIKE '%saas subscription%')
+                   AND is_deleted = 0
+                 ORDER BY id ASC
+                 LIMIT 1`
+            );
+            if (subsParent && subsParent.length > 0) {
+                const subParentId = subsParent[0].id;
+                const [existingQrMenu] = await connection.query(
+                    `SELECT id, is_deleted, is_sidebar FROM cst_menu
+                     WHERE menu_key = 'saas-qr-management'
+                        OR menu_url = '/next_panel/saas-subscriptions/qr-management'
+                     LIMIT 1`
+                );
+                if (!existingQrMenu || existingQrMenu.length === 0) {
+                    await connection.query(
+                        `INSERT INTO cst_menu (
+                            parent_id, menu_key, menu_name, menu_title, menu_icon, menu_url,
+                            menu_type, menu_order, is_sidebar, is_active, status, is_deleted
+                        ) VALUES (?, 'saas-qr-management', 'QR Code Management', 'QR Code Management', 'qr-code', '/next_panel/saas-subscriptions/qr-management', 'link', 6, 1, 1, 1, 0)`,
+                        [subParentId]
+                    );
+                } else if (existingQrMenu[0].is_deleted === 1 || existingQrMenu[0].is_sidebar === 0) {
+                    await connection.query(
+                        "UPDATE cst_menu SET parent_id = ?, is_sidebar = 1, is_active = 1, status = 1, is_deleted = 0 WHERE id = ?",
+                        [subParentId, existingQrMenu[0].id]
+                    );
+                }
+            }
+        } catch (_) {}
+
         const { searchParams } = new URL(request.url);
 
         const parent_id = searchParams.get("parent_id");

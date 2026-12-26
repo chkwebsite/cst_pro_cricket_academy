@@ -133,6 +133,14 @@ const ADMIN_ONLY_APIS = [
     "/api/external-grounds",
     "/api/external-ground-bookings",
     "/api/notifications",
+    "/api/saas-qr",
+    "/api/academy-subscriptions",
+    "/api/subscription-payments",
+    "/api/subscription-renew",
+    "/api/subscription-recharge",
+    "/api/subscription-extend",
+    "/api/subscription-history",
+    "/api/subscription-reports",
 ];
 
 // Resource APIs where GET is public/viewable, but modifications (POST, PUT, PATCH, DELETE) require admin auth
@@ -165,6 +173,7 @@ const PROTECTED_MUTATIONS = [
     "/api/teams",
     "/api/team-players",
     "/api/public-users",
+    "/api/subscription-plans",
 ];
 
 export function proxy(request) {
@@ -283,6 +292,14 @@ export function proxy(request) {
                 "/api/staff-salary-payments",
                 "/api/staff-salary-transactions",
                 "/api/auth/login-logs",
+                "/api/saas-qr",
+                "/api/academy-subscriptions",
+                "/api/subscription-payments",
+                "/api/subscription-renew",
+                "/api/subscription-recharge",
+                "/api/subscription-extend",
+                "/api/subscription-history",
+                "/api/subscription-reports",
             ];
             const isWeeklyOffMutation =
                 (pathname === "/api/user-weekly-off" || pathname.startsWith("/api/user-weekly-off/")) &&
@@ -379,8 +396,13 @@ export function proxy(request) {
                 `${PANEL_PREFIX}/external-ground-bookings`,
                 `${PANEL_PREFIX}/external-ground-history`,
                 `${PANEL_PREFIX}/external-ground-reports`,
+                `${PANEL_PREFIX}/saas-subscriptions`,
+                `${PANEL_PREFIX}/subscription-reports`,
+                `${PANEL_PREFIX}/subscription-plans/new`,
             ];
-            const isForbidden = forbiddenForAcademyAdmin.some((f) => matchesMenuPath(pathname, f));
+            const isPlanEditRoute =
+                pathname.startsWith(`${PANEL_PREFIX}/subscription-plans/`) && pathname.endsWith("/edit");
+            const isForbidden = isPlanEditRoute || forbiddenForAcademyAdmin.some((f) => matchesMenuPath(pathname, f));
             if (isForbidden) {
                 return applySecurityHeaders(NextResponse.redirect(new URL(NO_PERMISSION_PATH, request.url)));
             }
@@ -404,8 +426,13 @@ export function proxy(request) {
                 `${PANEL_PREFIX}/external-ground-bookings`,
                 `${PANEL_PREFIX}/external-ground-history`,
                 `${PANEL_PREFIX}/external-ground-reports`,
+                `${PANEL_PREFIX}/saas-subscriptions`,
+                `${PANEL_PREFIX}/subscription-reports`,
+                `${PANEL_PREFIX}/subscription-plans/new`,
             ];
-            const isForbidden = forbiddenForBranchAdmin.some((f) => matchesMenuPath(pathname, f));
+            const isPlanEditRouteBranch =
+                pathname.startsWith(`${PANEL_PREFIX}/subscription-plans/`) && pathname.endsWith("/edit");
+            const isForbidden = isPlanEditRouteBranch || forbiddenForBranchAdmin.some((f) => matchesMenuPath(pathname, f));
             if (isForbidden) {
                 return applySecurityHeaders(NextResponse.redirect(new URL(NO_PERMISSION_PATH, request.url)));
             }
@@ -482,6 +509,12 @@ export function proxy(request) {
                 `${PANEL_PREFIX}/external-ground-bookings`,
                 `${PANEL_PREFIX}/external-ground-history`,
                 `${PANEL_PREFIX}/external-ground-reports`,
+                `${PANEL_PREFIX}/saas-subscriptions`,
+                `${PANEL_PREFIX}/subscription-plans`,
+                `${PANEL_PREFIX}/academy-subscriptions`,
+                `${PANEL_PREFIX}/subscription-payments`,
+                `${PANEL_PREFIX}/subscription-history`,
+                `${PANEL_PREFIX}/subscription-reports`,
             ];
             const isForbidden = forbiddenForManagement.some((f) => matchesMenuPath(pathname, f));
             if (isForbidden) {

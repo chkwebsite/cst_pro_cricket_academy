@@ -42,6 +42,7 @@ import {
     ClipboardList,
     History,
     BarChart3,
+    QrCode,
 } from "lucide-react";
 import styles from "./Sidebar.module.css";
 import Header from "./Header";
@@ -123,6 +124,8 @@ const iconMap = {
     "subscription-payments": CreditCard,
     "subscription-history": Calendar,
     "subscription-reports": DollarSign,
+    "qr-code": QrCode,
+    "saas-qr-management": QrCode,
     "message-center": MessageSquare,
     "demo-leads": Mail,
     "login-logs": ShieldCheck,
@@ -513,9 +516,29 @@ export default function Sidebar({ children }) {
                             }
                         );
                     }
+                    const subsParent = filtered.find((m) => m.menu_key === "subscriptions" || String(m.menu_title || "").toLowerCase().includes("saas subscription"));
+                    if (
+                        subsParent &&
+                        !filtered.some(
+                            (m) =>
+                                normalizeMenuPath(m.menu_url) === "/next_panel/saas-subscriptions/qr-management" ||
+                                m.menu_key === "saas-qr-management"
+                        )
+                    ) {
+                        filtered.push({
+                            id: 99985,
+                            parent_id: subsParent.id,
+                            menu_key: "saas-qr-management",
+                            menu_name: "QR Code Management",
+                            menu_title: "QR Code Management",
+                            menu_url: "/next_panel/saas-subscriptions/qr-management",
+                            menu_icon: "qr-code",
+                            menu_order: 6,
+                        });
+                    }
                 } else if (role === ROLES.ACADEMY_ADMIN) {
-                    // Academy Admin: Full operational modules, strictly excluding System Menus, external Academies master & Super Admin Enquiries
-                    const systemKeys = new Set(["Menus", "Menu", "Menu-p", "Permissions", "Roles", "User roles", "Permissions_in", "Academies", "player-messages", "Student Enquiries", "Enquiry Follow-ups", "Student Enquiries Flowup", "student-enquiries", "student-enquiries-flowup"]);
+                    // Academy Admin: Full operational modules, strictly excluding System Menus, external Academies master, Super Admin Enquiries & Super-Admin-only SaaS controls
+                    const systemKeys = new Set(["Menus", "Menu", "Menu-p", "Permissions", "Roles", "User roles", "Permissions_in", "Academies", "player-messages", "Student Enquiries", "Enquiry Follow-ups", "Student Enquiries Flowup", "student-enquiries", "student-enquiries-flowup", "saas-qr-management", "subscription-reports", "subscription-history"]);
                     filtered = allMenus.filter((m) => {
                         if (systemKeys.has(m.menu_key) || systemKeys.has(m.menu_name)) return false;
                         if ([3, 10].includes(m.parent_id)) return false;
@@ -526,7 +549,10 @@ export default function Sidebar({ children }) {
                             m.menu_url.includes("/player-dashboard") ||
                             m.menu_url.includes("/player-messages") ||
                             m.menu_url.includes("/student-enquiries") ||
-                            m.menu_url.includes("/demo-leads")
+                            m.menu_url.includes("/demo-leads") ||
+                            m.menu_url.includes("/saas-subscriptions") ||
+                            m.menu_url.includes("/subscription-reports") ||
+                            m.menu_url.includes("/subscription-history")
                         )) return false;
                         return true;
                     });
@@ -555,8 +581,8 @@ export default function Sidebar({ children }) {
                         });
                     }
                 } else if (role === ROLES.BRANCH_ADMIN) {
-                    // Branch Admin: Branch-level operations only, excluding Academy & Branch configuration, System Menus & Super Admin Enquiries
-                    const branchExcludedKeys = new Set(["Menus", "Menu", "Menu-p", "Permissions", "Roles", "User roles", "Permissions_in", "Academies", "Branches", "player-messages", "Student Enquiries", "Enquiry Follow-ups", "Student Enquiries Flowup", "student-enquiries", "student-enquiries-flowup"]);
+                    // Branch Admin: Branch-level operations only, excluding Academy & Branch configuration, System Menus, Super Admin Enquiries & Super-Admin-only SaaS controls
+                    const branchExcludedKeys = new Set(["Menus", "Menu", "Menu-p", "Permissions", "Roles", "User roles", "Permissions_in", "Academies", "Branches", "player-messages", "Student Enquiries", "Enquiry Follow-ups", "Student Enquiries Flowup", "student-enquiries", "student-enquiries-flowup", "saas-qr-management", "subscription-reports", "subscription-history"]);
                     filtered = allMenus.filter((m) => {
                         if (branchExcludedKeys.has(m.menu_key) || branchExcludedKeys.has(m.menu_name)) return false;
                         if ([3, 10].includes(m.parent_id) || m.id === 7) return false;
@@ -568,7 +594,10 @@ export default function Sidebar({ children }) {
                             m.menu_url.includes("/player-dashboard") ||
                             m.menu_url.includes("/player-messages") ||
                             m.menu_url.includes("/student-enquiries") ||
-                            m.menu_url.includes("/demo-leads")
+                            m.menu_url.includes("/demo-leads") ||
+                            m.menu_url.includes("/saas-subscriptions") ||
+                            m.menu_url.includes("/subscription-reports") ||
+                            m.menu_url.includes("/subscription-history")
                         )) return false;
                         return true;
                     });

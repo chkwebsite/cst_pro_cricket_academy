@@ -121,10 +121,10 @@ export async function GET(request) {
         // 2. Fetch total revenue and recent payments
         const [revenueRows] = await pool.query(
             `SELECT 
-                IFNULL(SUM(amount), 0) AS total_revenue,
+                IFNULL(SUM(COALESCE(transaction_amount, amount)), 0) AS total_revenue,
                 COUNT(*) AS total_success_payments
              FROM cst_subscription_payments
-             WHERE payment_status = 'success'`
+             WHERE payment_status IN ('success', 'approved')`
         );
         const totalRevenue = Number(revenueRows[0]?.total_revenue || 0);
 
@@ -132,10 +132,10 @@ export async function GET(request) {
         const [monthlyRows] = await pool.query(
             `SELECT 
                 DATE_FORMAT(payment_date, '%Y-%m') AS month,
-                IFNULL(SUM(amount), 0) AS revenue,
+                IFNULL(SUM(COALESCE(transaction_amount, amount)), 0) AS revenue,
                 COUNT(*) AS payment_count
              FROM cst_subscription_payments
-             WHERE payment_status = 'success'
+             WHERE payment_status IN ('success', 'approved')
                AND payment_date >= DATE_SUB(NOW(), INTERVAL 6 MONTH)
              GROUP BY DATE_FORMAT(payment_date, '%Y-%m')
              ORDER BY month ASC`

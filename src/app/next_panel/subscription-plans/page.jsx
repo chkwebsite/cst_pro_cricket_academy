@@ -1,6 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import useCurrentUser from "../teams/useCurrentUser";
+import SubscriptionPaymentModal from "../components/SubscriptionPaymentModal";
 import {
     Layers,
     Plus,
@@ -13,15 +16,34 @@ import {
     ShieldCheck,
     AlertCircle,
     RefreshCw,
+    CreditCard,
 } from "lucide-react";
 
+function isPaidPlan(plan) {
+    if (!plan) return false;
+    const price = Number(plan.price ?? 0);
+    const code = String(plan.plan_code || "").trim().toUpperCase();
+    const name = String(plan.plan_name || "").trim().toLowerCase();
+    if (code === "PLAN_ONE_MONTH_FREE" || name === "one month free" || name.includes("free trial")) {
+        return false;
+    }
+    return Number.isFinite(price) && price > 0;
+}
+
 export default function SubscriptionPlansPage() {
+    const { ready, isSuper, academyId, academyName } = useCurrentUser();
+
     const [plans, setPlans] = useState([]);
+    const [currentAcademySub, setCurrentAcademySub] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
     const [successMsg, setSuccessMsg] = useState(null);
 
-    // Modal state
+    // Recharge Popup State (Shared SubscriptionPaymentModal)
+    const [rechargeModalOpen, setRechargeModalOpen] = useState(false);
+    const [rechargePlanId, setRechargePlanId] = useState(null);
+
+    // Super Admin Plan CRUD Modal state
     const [showModal, setShowModal] = useState(false);
     const [editingPlan, setEditingPlan] = useState(null);
     const [saving, setSaving] = useState(false);
@@ -37,14 +59,32 @@ export default function SubscriptionPlansPage() {
         status: 1,
     });
 
+    const visiblePlans = useMemo(() => {
+        if (isSuper) return plans;
+        return plans.filter((p) => Number(p.status) === 1 && isPaidPlan(p));
+    }, [plans, isSuper]);
+
+    const paidPlans = useMemo(() => plans.filter((p) => Number(p.status) === 1 && isPaidPlan(p)), [plans]);
+
     const loadPlans = async () => {
+        if (!ready) return;
         setLoading(true);
         setError(null);
         try {
-            const res = await fetch("/api/subscription-plans");
+            const url = isSuper ? "/api/subscription-plans" : "/api/subscription-plans?status=1&paid_only=1";
+            const requests = [fetch(url, { cache: "no-store" })];
+            if (!isSuper) {
+                requests.push(fetch("/api/academy-subscriptions", { cache: "no-store" }));
+            }
+            const [res, subRes] = await Promise.all(requests);
             const json = await res.json();
             if (!res.ok) throw new Error(json.message || "Failed to load plans");
             setPlans(json.data || []);
+
+            if (subRes && subRes.ok) {
+                const subJson = await subRes.json();
+                setCurrentAcademySub((subJson.data || [])[0] || null);
+            }
         } catch (err) {
             setError(err.message);
         } finally {
@@ -53,8 +93,13 @@ export default function SubscriptionPlansPage() {
     };
 
     useEffect(() => {
-        loadPlans();
-    }, []);
+        if (ready) loadPlans();
+    }, [ready, isSuper]);
+
+    const openRechargeModal = (plan) => {
+        setRechargePlanId(plan.id);
+        setRechargeModalOpen(true);
+    };
 
     const openCreateModal = () => {
         setEditingPlan(null);
@@ -163,7 +208,7 @@ export default function SubscriptionPlansPage() {
                             Configure flexible academy subscription tiers, dynamic pricing, durations, and features.
                         </p>
                     </div>
-                    <div className="d-flex align-items-center gap-2">
+                    <div className="d-flex flex-wrap align-items-center gap-2">
                         <button
                             type="button"
                             onClick={loadPlans}
@@ -172,13 +217,23 @@ export default function SubscriptionPlansPage() {
                         >
                             <RefreshCw size={14} className={loading ? "spin" : ""} /> Refresh
                         </button>
-                        <button
-                            type="button"
-                            onClick={openCreateModal}
-                            className="btn btn-primary d-flex align-items-center gap-2"
-                        >
-                            <Plus size={16} /> Create New Plan
-                        </button>
+                        {!isSuper && (
+                            <Link
+                                href="/next_panel/subscription-payments"
+                                className="btn btn-outline-primary btn-sm d-flex align-items-center gap-1"
+                            >
+                                <CreditCard size={14} /> Payment Status
+                            </Link>
+                        )}
+                        {isSuper && (
+                            <button
+                                type="button"
+                                onClick={openCreateModal}
+                                className="btn btn-primary d-flex align-items-center gap-2"
+                            >
+                                <Plus size={16} /> Create New Plan
+                            </button>
+                        )}
                     </div>
                 </div>
             </div>
@@ -212,18 +267,24 @@ export default function SubscriptionPlansPage() {
                     </div>
                     <p className="text-muted mt-2 small">Loading subscription plans...</p>
                 </div>
-            ) : plans.length === 0 ? (
+            ) : visiblePlans.length === 0 ? (
                 <div className="bg-white rounded-4 shadow-sm p-5 text-center">
                     <Layers size={48} className="text-muted mb-3" />
                     <h5 className="fw-semibold">No Subscription Plans Found</h5>
-                    <p className="text-muted small">Get started by creating your first academy subscription plan.</p>
-                    <button type="button" onClick={openCreateModal} className="btn btn-primary mt-2">
-                        <Plus size={16} className="me-1" /> Create Plan
-                    </button>
+                    <p className="text-muted small">
+                        {isSuper
+                            ? "Get started by creating your first academy subscription plan."
+                            : "No paid subscription plans are currently available. Please contact Super Admin."}
+                    </p>
+                    {isSuper && (
+                        <button type="button" onClick={openCreateModal} className="btn btn-primary mt-2">
+                            <Plus size={16} className="me-1" /> Create Plan
+                        </button>
+                    )}
                 </div>
             ) : (
                 <div className="row g-4">
-                    {plans.map((plan) => (
+                    {visiblePlans.map((plan) => (
                         <div key={plan.id} className="col-12 col-md-6 col-xl-3">
                             <div className="card h-100 border-0 rounded-4 shadow-sm hover-shadow transition">
                                 <div className="card-header bg-white border-0 pt-4 px-4 pb-0 d-flex justify-content-between align-items-start">
@@ -236,24 +297,26 @@ export default function SubscriptionPlansPage() {
                                             {plan.plan_code}
                                         </span>
                                     </div>
-                                    <div className="d-flex align-items-center gap-1">
-                                        <button
-                                            type="button"
-                                            className="btn btn-sm btn-outline-secondary p-1.5 rounded-2"
-                                            onClick={() => openEditModal(plan)}
-                                            title="Edit Plan"
-                                        >
-                                            <Edit2 size={14} />
-                                        </button>
-                                        <button
-                                            type="button"
-                                            className="btn btn-sm btn-outline-danger p-1.5 rounded-2"
-                                            onClick={() => handleDelete(plan)}
-                                            title="Delete Plan"
-                                        >
-                                            <Trash2 size={14} />
-                                        </button>
-                                    </div>
+                                    {isSuper && (
+                                        <div className="d-flex align-items-center gap-1">
+                                            <button
+                                                type="button"
+                                                className="btn btn-sm btn-outline-secondary p-1.5 rounded-2"
+                                                onClick={() => openEditModal(plan)}
+                                                title="Edit Plan"
+                                            >
+                                                <Edit2 size={14} />
+                                            </button>
+                                            <button
+                                                type="button"
+                                                className="btn btn-sm btn-outline-danger p-1.5 rounded-2"
+                                                onClick={() => handleDelete(plan)}
+                                                title="Delete Plan"
+                                            >
+                                                <Trash2 size={14} />
+                                            </button>
+                                        </div>
+                                    )}
                                 </div>
 
                                 <div className="card-body px-4 pt-3 pb-4 d-flex flex-column">
@@ -303,6 +366,15 @@ export default function SubscriptionPlansPage() {
                                                 </li>
                                             )}
                                         </ul>
+                                        {isPaidPlan(plan) && !isSuper && (
+                                            <button
+                                                type="button"
+                                                onClick={() => openRechargeModal(plan)}
+                                                className="btn btn-primary w-100 mt-3 d-inline-flex align-items-center justify-content-center gap-2 fw-semibold shadow-sm"
+                                            >
+                                                <CreditCard size={16} /> Recharge
+                                            </button>
+                                        )}
                                     </div>
                                 </div>
                             </div>
@@ -311,8 +383,28 @@ export default function SubscriptionPlansPage() {
                 </div>
             )}
 
-            {/* Modal: Create / Edit Plan */}
-            {showModal && (
+            {/* Shared Subscription Payment Popup for Recharge */}
+            <SubscriptionPaymentModal
+                isOpen={rechargeModalOpen}
+                mode="recharge"
+                initialPlanId={rechargePlanId}
+                targetAcademy={
+                    currentAcademySub || {
+                        academy_id: academyId,
+                        academy_name: academyName || "Your Academy",
+                    }
+                }
+                plans={paidPlans}
+                isSuperAdmin={isSuper}
+                onClose={() => setRechargeModalOpen(false)}
+                onSuccess={(_data, msg) => {
+                    setSuccessMsg(msg || "Recharge payment submitted successfully.");
+                    setRechargeModalOpen(false);
+                }}
+            />
+
+            {/* Modal: Create / Edit Plan (Super Admin only) */}
+            {isSuper && showModal && (
                 <div className="modal show d-block" tabIndex="-1" style={{ backgroundColor: "rgba(0,0,0,0.5)" }}>
                     <div className="modal-dialog modal-dialog-centered modal-lg">
                         <div className="modal-content rounded-4 border-0 shadow">

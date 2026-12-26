@@ -22,11 +22,34 @@ export async function GET(request) {
         const { user, errorResponse } = await getAuthenticatedUser(request, { skipSubscriptionCheck: true });
         if (errorResponse) return errorResponse;
 
+        if (!user.isSuperAdmin && !user.isAcademyAdmin && !user.isBranchAdmin) {
+            return NextResponse.json(
+                { success: false, message: "Forbidden: Only Super Admin, Academy Admin, or Branch Admin can view academy subscriptions." },
+                { status: 403 }
+            );
+        }
+
         const { searchParams } = new URL(request.url);
         const academyId = searchParams.get("academy_id");
         const statusFilter = searchParams.get("status");
         const planId = searchParams.get("plan_id");
         const search = searchParams.get("search");
+
+        // Backend RBAC: Block non-Super-Admin access to All Academies view or cross-academy queries
+        if (!user.isSuperAdmin) {
+            if (statusFilter === "all") {
+                return NextResponse.json(
+                    { success: false, message: "Forbidden: All Academies overview is restricted to Super Admin." },
+                    { status: 403 }
+                );
+            }
+            if (academyId && Number(academyId) !== Number(user.academy_id)) {
+                return NextResponse.json(
+                    { success: false, message: "Forbidden: You can only view your own academy subscription." },
+                    { status: 403 }
+                );
+            }
+        }
 
         // Non Super-Admin can only view their own academy
         let effectiveAcademyId = academyId;

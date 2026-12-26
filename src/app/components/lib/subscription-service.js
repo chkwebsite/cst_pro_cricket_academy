@@ -47,6 +47,67 @@ export function diffInDays(dateStr1, dateStr2) {
 }
 
 /**
+ * Determine if a subscription plan is a paid plan (excludes One Month Free / ₹0 trial plans).
+ */
+export function isPaidSubscriptionPlan(plan) {
+    if (!plan) return false;
+    const price = Number(plan.price ?? 0);
+    const code = String(plan.plan_code || "").trim().toUpperCase();
+    const name = String(plan.plan_name || "").trim().toLowerCase();
+    if (code === "PLAN_ONE_MONTH_FREE" || name === "one month free" || name.includes("free trial")) {
+        return false;
+    }
+    return Number.isFinite(price) && price > 0;
+}
+
+/**
+ * Normalize subscription payment mode to canonical tokens ("manual" or "qr_code").
+ */
+export function normalizeSubscriptionPaymentMode(mode) {
+    const raw = String(mode || "").trim().toLowerCase();
+    if (!raw || raw === "manual" || raw === "manual/cash" || raw === "cash") {
+        return "manual";
+    }
+    if (raw === "qr_code" || raw === "qr" || raw === "qr code" || raw === "upi") {
+        return "qr_code";
+    }
+    return null;
+}
+
+/**
+ * Format payment mode label for human-readable UI & email display.
+ */
+export function formatSubscriptionPaymentModeLabel(mode) {
+    const raw = String(mode || "").trim().toLowerCase();
+    if (raw === "qr_code" || raw === "qr" || raw === "qr code") return "QR Code";
+    if (raw === "manual" || raw === "manual/cash" || raw === "cash") return "Manual/Cash";
+    return raw ? raw.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()) : "Manual/Cash";
+}
+
+/**
+ * Record an audit entry in cst_saas_payment_qr_history
+ */
+export async function recordQrAuditHistory({
+    connection,
+    qrCodeId,
+    action,
+    actorId = null,
+    remarks = null,
+    metadata = null,
+}) {
+    const conn = connection || pool;
+    try {
+        await conn.query(
+            `INSERT INTO cst_saas_payment_qr_history (qr_code_id, action, actor_id, remarks, metadata, created_at)
+             VALUES (?, ?, ?, ?, ?, NOW())`,
+            [qrCodeId, action, actorId, remarks, metadata ? JSON.stringify(metadata) : null]
+        );
+    } catch (err) {
+        console.error("Failed to record QR audit history:", err);
+    }
+}
+
+/**
  * Generate a unique invoice number for subscription payments
  */
 export function generateInvoiceNumber(academyId) {
@@ -570,11 +631,15 @@ export async function renewSubscription({
     planId,
     paymentMode = "manual",
     transactionId = null,
+    paymentReference = null,
+    qrCodeId = null,
     amount = null,
     remarks = "Subscription renewed",
     createdBy = null,
+    branchId = null,
     forceStartDate = null,
     gracePeriodDays = 5,
+    requestType = "renewal",
 }) {
     const conn = await pool.getConnection();
     try {
@@ -591,12 +656,13 @@ export async function renewSubscription({
         const plan = plans[0];
         const durationMonths = Number(plan.duration_months || 1);
         const planPrice = amount !== null && amount !== undefined ? Number(amount) : Number(plan.price || 0);
+        const normalizedMode = normalizeSubscriptionPaymentMode(paymentMode) || "manual";
 
         // 2. Fetch Latest Subscription
         const [currentSubs] = await conn.query(
             `SELECT * FROM cst_academy_subscriptions
              WHERE academy_id = ?
-             ORDER BY id DESC LIMIT 1`,
+             ORDER BY id DESC LIMIT 1 FOR UPDATE`,
             [academyId]
         );
 
@@ -626,7 +692,7 @@ export async function renewSubscription({
         // Calculate end date and grace end date
         const newEndDate = addMonths(newStartDate, durationMonths);
         const newGraceEndDate = addDays(newEndDate, gracePeriodDays);
-        const finalTxnId = transactionId || generateTransactionId();
+        const finalTxnId = transactionId || paymentReference || generateTransactionId();
         const invoiceNo = generateInvoiceNumber(academyId);
 
         // 3. Insert New Subscription Record
@@ -641,26 +707,34 @@ export async function renewSubscription({
                 newEndDate,
                 gracePeriodDays,
                 newGraceEndDate,
-                paymentMode === "manual" ? 1 : 0,
+                normalizedMode === "manual" ? 1 : 0,
                 remarks,
                 createdBy,
             ]
         );
         const newSubscriptionId = subResult.insertId;
 
-        // 4. Insert Payment Record
+        // 4. Insert Payment Record (Approved immediately since executed directly by Super Admin)
         const [payResult] = await conn.query(
             `INSERT INTO cst_subscription_payments
-             (academy_id, subscription_id, transaction_id, invoice_number, amount, payment_mode, payment_date, payment_status, remarks, created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, NOW(), 'success', ?, NOW(), NOW())`,
+             (academy_id, subscription_id, plan_id, request_type, transaction_id, invoice_number, amount, transaction_amount, payment_mode, payment_reference, qr_code_id, payment_date, transaction_date, payment_status, verified_by, verified_at, requested_by, branch_id, remarks, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW(), 'approved', ?, NOW(), ?, ?, ?, NOW(), NOW())`,
             [
                 academyId,
                 newSubscriptionId,
+                planId,
+                requestType,
                 finalTxnId,
                 invoiceNo,
                 planPrice,
-                paymentMode,
-                `Renewal payment for ${plan.plan_name}`,
+                planPrice,
+                normalizedMode,
+                paymentReference || finalTxnId,
+                qrCodeId ? Number(qrCodeId) : null,
+                createdBy,
+                createdBy,
+                branchId ? Number(branchId) : null,
+                remarks || `Renewal payment for ${plan.plan_name}`,
             ]
         );
 
@@ -689,10 +763,11 @@ export async function renewSubscription({
                 grace_end_date: newGraceEndDate,
                 subscription_status: "active",
                 amount: planPrice,
+                payment_mode: normalizedMode,
                 invoice_number: invoiceNo,
             },
             changedBy: createdBy,
-            remarks: `Renewed with plan ${plan.plan_name} (${durationMonths} month(s))`,
+            remarks: `Renewed with plan ${plan.plan_name} (${durationMonths} month(s)) via ${formatSubscriptionPaymentModeLabel(normalizedMode)}`,
         });
 
         // 6. Ensure Academy status is active
@@ -702,15 +777,397 @@ export async function renewSubscription({
 
         return {
             success: true,
+            pending_verification: false,
             subscription_id: newSubscriptionId,
             payment_id: payResult.insertId,
             invoice_number: invoiceNo,
             transaction_id: finalTxnId,
+            payment_mode: normalizedMode,
             start_date: newStartDate,
             end_date: newEndDate,
             grace_end_date: newGraceEndDate,
             plan_name: plan.plan_name,
             amount: planPrice,
+        };
+    } catch (err) {
+        await conn.rollback();
+        throw err;
+    } finally {
+        conn.release();
+    }
+}
+
+/**
+ * Submit a pending subscription recharge / renewal / extension payment request
+ * from Academy Admin or Branch Admin.
+ * IMPORTANT: Never activates or extends a subscription until verified & approved by Super Admin.
+ */
+export async function submitSubscriptionPaymentRequest({
+    academyId,
+    planId = null,
+    paymentMode = "manual",
+    paymentReference = null,
+    qrCodeId = null,
+    requestType = "recharge",
+    extensionDays = null,
+    remarks = "",
+    requestedBy = null,
+    branchId = null,
+}) {
+    const normalizedMode = normalizeSubscriptionPaymentMode(paymentMode);
+    if (!normalizedMode) {
+        const err = new Error("Invalid payment mode. Please choose Manual/Cash or QR Code.");
+        err.statusCode = 400;
+        throw err;
+    }
+
+    const conn = await pool.getConnection();
+    try {
+        await conn.beginTransaction();
+
+        // 1. Validate target academy
+        const [academies] = await conn.query(
+            "SELECT id, academy_name FROM cst_academy WHERE id = ? AND is_deleted = 0 LIMIT 1",
+            [academyId]
+        );
+        if (!academies || academies.length === 0) {
+            const err = new Error("Target academy not found.");
+            err.statusCode = 404;
+            throw err;
+        }
+
+        // 2. Validate paid subscription plan if provided (mandatory for recharge/renewal)
+        let plan = null;
+        if (planId) {
+            const [plans] = await conn.query(
+                "SELECT * FROM cst_subscription_plans WHERE id = ? AND is_deleted = 0 AND status = 1 LIMIT 1",
+                [planId]
+            );
+            if (!plans || plans.length === 0) {
+                const err = new Error("Selected subscription plan not found or inactive.");
+                err.statusCode = 400;
+                throw err;
+            }
+            plan = plans[0];
+            if (!isPaidSubscriptionPlan(plan)) {
+                const err = new Error("Free plans are not valid for subscription recharge or renewal.");
+                err.statusCode = 400;
+                throw err;
+            }
+        } else if (requestType !== "extension") {
+            const err = new Error("A paid subscription plan is required.");
+            err.statusCode = 400;
+            throw err;
+        }
+
+        // 3. For QR Code payments, enforce active non-deleted QR existence & reference
+        let verifiedQrId = null;
+        if (normalizedMode === "qr_code") {
+            const ref = String(paymentReference || "").trim();
+            if (!ref) {
+                const err = new Error("Payment Reference / UTR number is required for QR Code payments.");
+                err.statusCode = 400;
+                throw err;
+            }
+
+            const [activeQrs] = await conn.query(
+                "SELECT id, title FROM cst_saas_payment_qr WHERE is_active = 1 AND is_deleted = 0 LIMIT 1"
+            );
+            if (!activeQrs || activeQrs.length === 0) {
+                const err = new Error("No active SaaS payment QR code is currently configured. Please use Manual/Cash or contact Super Admin.");
+                err.statusCode = 400;
+                throw err;
+            }
+            if (qrCodeId && Number(qrCodeId) !== Number(activeQrs[0].id)) {
+                const err = new Error("Selected QR code is inactive or outdated. Please refresh and scan the currently active QR code.");
+                err.statusCode = 400;
+                throw err;
+            }
+            verifiedQrId = Number(activeQrs[0].id);
+        }
+
+        // 4. Resolve latest subscription ID if any (linked strictly for reference, NOT activated)
+        const [currentSubs] = await conn.query(
+            "SELECT id, plan_id FROM cst_academy_subscriptions WHERE academy_id = ? ORDER BY id DESC LIMIT 1",
+            [academyId]
+        );
+        const currentSubId = currentSubs.length > 0 ? currentSubs[0].id : null;
+
+        const amount = plan ? Number(plan.price) : 0;
+        const invoiceNo = generateInvoiceNumber(academyId);
+        const txnId = String(paymentReference || "").trim() || generateTransactionId();
+
+        const [payResult] = await conn.query(
+            `INSERT INTO cst_subscription_payments
+             (academy_id, subscription_id, plan_id, request_type, transaction_id, invoice_number, amount, transaction_amount, payment_mode, payment_reference, qr_code_id, payment_date, transaction_date, payment_status, requested_by, branch_id, extension_days, remarks, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW(), 'pending', ?, ?, ?, ?, NOW(), NOW())`,
+            [
+                academyId,
+                currentSubId,
+                plan ? Number(plan.id) : null,
+                requestType,
+                txnId,
+                invoiceNo,
+                amount,
+                amount,
+                normalizedMode,
+                String(paymentReference || "").trim() || null,
+                verifiedQrId,
+                requestedBy,
+                branchId ? Number(branchId) : null,
+                extensionDays ? Number(extensionDays) : null,
+                remarks || `${requestType} payment submitted via ${formatSubscriptionPaymentModeLabel(normalizedMode)} (Pending Verification)`,
+            ]
+        );
+
+        await recordSubscriptionHistory({
+            connection: conn,
+            academyId: Number(academyId),
+            subscriptionId: currentSubId,
+            eventType: `${requestType}_requested`,
+            planId: plan ? Number(plan.id) : null,
+            previousValues: null,
+            newValues: {
+                payment_id: payResult.insertId,
+                invoice_number: invoiceNo,
+                request_type: requestType,
+                plan_name: plan?.plan_name || null,
+                amount,
+                payment_mode: normalizedMode,
+                payment_reference: String(paymentReference || "").trim() || null,
+                qr_code_id: verifiedQrId,
+                payment_status: "pending",
+            },
+            changedBy: requestedBy,
+            remarks: `Submitted ${requestType} payment request (₹${amount}) via ${formatSubscriptionPaymentModeLabel(normalizedMode)} — awaiting Super Admin verification`,
+        });
+
+        await conn.commit();
+
+        return {
+            success: true,
+            pending_verification: true,
+            payment_id: payResult.insertId,
+            invoice_number: invoiceNo,
+            transaction_id: txnId,
+            payment_mode: normalizedMode,
+            payment_status: "pending",
+            amount,
+            plan_name: plan?.plan_name || "Subscription Extension",
+        };
+    } catch (err) {
+        await conn.rollback();
+        throw err;
+    } finally {
+        conn.release();
+    }
+}
+
+/**
+ * Super Admin Verification: Approve or Reject a pending subscription payment inside a transaction.
+ * Approving activates/renews/extends the academy subscription atomically.
+ */
+export async function verifySubscriptionPayment({
+    paymentId,
+    action,
+    verifierId,
+    remarks = "",
+    rejectionReason = "",
+}) {
+    const normalizedAction = String(action || "").trim().toLowerCase();
+    if (!["approve", "reject"].includes(normalizedAction)) {
+        const err = new Error("Action must be 'approve' or 'reject'.");
+        err.statusCode = 400;
+        throw err;
+    }
+
+    const conn = await pool.getConnection();
+    try {
+        await conn.beginTransaction();
+
+        const [payRows] = await conn.query(
+            `SELECT p.*, sp.plan_name, sp.duration_months, sp.price AS plan_price
+             FROM cst_subscription_payments p
+             LEFT JOIN cst_subscription_plans sp ON sp.id = p.plan_id
+             WHERE p.id = ?
+             LIMIT 1 FOR UPDATE`,
+            [paymentId]
+        );
+
+        if (!payRows || payRows.length === 0) {
+            const err = new Error("Subscription payment record not found.");
+            err.statusCode = 404;
+            throw err;
+        }
+
+        const pay = payRows[0];
+        if (String(pay.payment_status).toLowerCase() !== "pending") {
+            const err = new Error(`Payment is already marked as "${pay.payment_status}" and cannot be modified.`);
+            err.statusCode = 409;
+            throw err;
+        }
+
+        if (normalizedAction === "reject") {
+            const reason = String(rejectionReason || remarks || "Payment verification rejected by Super Admin").trim();
+            await conn.query(
+                `UPDATE cst_subscription_payments
+                 SET payment_status = 'rejected', verified_by = ?, verified_at = NOW(), rejection_reason = ?, remarks = CONCAT(IFNULL(remarks, ''), ' | Rejected: ', ?), updated_at = NOW()
+                 WHERE id = ?`,
+                [verifierId, reason, reason, paymentId]
+            );
+
+            await recordSubscriptionHistory({
+                connection: conn,
+                academyId: Number(pay.academy_id),
+                subscriptionId: pay.subscription_id ? Number(pay.subscription_id) : null,
+                eventType: "payment_rejected",
+                planId: pay.plan_id ? Number(pay.plan_id) : null,
+                previousValues: { payment_status: "pending" },
+                newValues: { payment_id: Number(paymentId), payment_status: "rejected", rejection_reason: reason },
+                changedBy: verifierId,
+                remarks: `Rejected subscription payment ${pay.invoice_number}: ${reason}`,
+            });
+
+            await conn.commit();
+            return {
+                success: true,
+                action: "reject",
+                payment_id: Number(paymentId),
+                academy_id: Number(pay.academy_id),
+                invoice_number: pay.invoice_number,
+                payment_status: "rejected",
+                rejection_reason: reason,
+            };
+        }
+
+        // APPROVE: Activate / Renew / Extend subscription atomically
+        const [currentSubs] = await conn.query(
+            `SELECT * FROM cst_academy_subscriptions
+             WHERE academy_id = ?
+             ORDER BY id DESC LIMIT 1 FOR UPDATE`,
+            [pay.academy_id]
+        );
+        const currentSub = currentSubs.length > 0 ? currentSubs[0] : null;
+        const todayStr = formatDateToYMD(new Date());
+
+        let resolvedSubId = currentSub ? Number(currentSub.id) : null;
+        let newStartDate = currentSub ? formatDateToYMD(currentSub.subscription_start_date) : todayStr;
+        let newEndDate = currentSub ? formatDateToYMD(currentSub.subscription_end_date) : todayStr;
+        let newGraceEndDate = currentSub ? formatDateToYMD(currentSub.grace_end_date) : todayStr;
+        let resolvedPlanName = pay.plan_name || "Subscription Plan";
+
+        if (pay.request_type === "extension" && Number(pay.extension_days) > 0 && currentSub && !pay.plan_id) {
+            const baseDate =
+                currentSub.subscription_end_date && formatDateToYMD(currentSub.subscription_end_date) >= todayStr
+                    ? formatDateToYMD(currentSub.subscription_end_date)
+                    : todayStr;
+            newEndDate = addDays(baseDate, Number(pay.extension_days));
+            newGraceEndDate = addDays(newEndDate, currentSub.grace_period_days || 5);
+            await conn.query(
+                `UPDATE cst_academy_subscriptions
+                 SET subscription_status = 'active', payment_status = 'success', subscription_end_date = ?, grace_end_date = ?, updated_at = NOW()
+                 WHERE id = ?`,
+                [newEndDate, newGraceEndDate, currentSub.id]
+            );
+            resolvedSubId = Number(currentSub.id);
+        } else {
+            const planIdToUse = pay.plan_id || currentSub?.plan_id;
+            if (!planIdToUse) {
+                const err = new Error("Cannot activate subscription: missing plan_id on payment request.");
+                err.statusCode = 400;
+                throw err;
+            }
+            const [pRows] = await conn.query(
+                "SELECT * FROM cst_subscription_plans WHERE id = ? AND is_deleted = 0 LIMIT 1",
+                [planIdToUse]
+            );
+            if (!pRows || pRows.length === 0) {
+                const err = new Error("Linked subscription plan no longer exists.");
+                err.statusCode = 400;
+                throw err;
+            }
+            const plan = pRows[0];
+            resolvedPlanName = plan.plan_name;
+            const durationMonths = Number(plan.duration_months || 1);
+
+            if (currentSub && currentSub.subscription_end_date) {
+                const curEndStr = formatDateToYMD(currentSub.subscription_end_date);
+                const curGraceStr = currentSub.grace_end_date
+                    ? formatDateToYMD(currentSub.grace_end_date)
+                    : addDays(curEndStr, currentSub.grace_period_days || 5);
+                newStartDate = todayStr <= curGraceStr ? addDays(curEndStr, 1) : todayStr;
+            } else {
+                newStartDate = todayStr;
+            }
+            newEndDate = addMonths(newStartDate, durationMonths);
+            if (Number(pay.extension_days) > 0) {
+                newEndDate = addDays(newEndDate, Number(pay.extension_days));
+            }
+            newGraceEndDate = addDays(newEndDate, 5);
+
+            const [subIns] = await conn.query(
+                `INSERT INTO cst_academy_subscriptions
+                 (academy_id, plan_id, subscription_start_date, subscription_end_date, grace_period_days, grace_end_date, subscription_status, payment_status, is_manual, remarks, created_by, created_at, updated_at)
+                 VALUES (?, ?, ?, ?, 5, ?, 'active', 'success', ?, ?, ?, NOW(), NOW())`,
+                [
+                    pay.academy_id,
+                    planIdToUse,
+                    newStartDate,
+                    newEndDate,
+                    newGraceEndDate,
+                    pay.payment_mode === "manual" ? 1 : 0,
+                    `Verified & activated from payment ${pay.invoice_number}`,
+                    verifierId,
+                ]
+            );
+            resolvedSubId = subIns.insertId;
+        }
+
+        await conn.query("UPDATE cst_academy SET status = 1, updated_at = NOW() WHERE id = ?", [pay.academy_id]);
+
+        const note = String(remarks || "Verified and approved by Super Admin").trim();
+        await conn.query(
+            `UPDATE cst_subscription_payments
+             SET subscription_id = ?, payment_status = 'approved', verified_by = ?, verified_at = NOW(), remarks = CONCAT(IFNULL(remarks, ''), ' | Approved: ', ?), updated_at = NOW()
+             WHERE id = ?`,
+            [resolvedSubId, verifierId, note, paymentId]
+        );
+
+        await recordSubscriptionHistory({
+            connection: conn,
+            academyId: Number(pay.academy_id),
+            subscriptionId: resolvedSubId,
+            eventType: "payment_approved",
+            planId: pay.plan_id ? Number(pay.plan_id) : currentSub?.plan_id || null,
+            previousValues: { payment_status: "pending" },
+            newValues: {
+                payment_id: Number(paymentId),
+                payment_status: "approved",
+                subscription_id: resolvedSubId,
+                subscription_start_date: newStartDate,
+                subscription_end_date: newEndDate,
+                grace_end_date: newGraceEndDate,
+            },
+            changedBy: verifierId,
+            remarks: `Approved payment ${pay.invoice_number} and activated ${resolvedPlanName} until ${newEndDate}`,
+        });
+
+        await conn.commit();
+        return {
+            success: true,
+            action: "approve",
+            payment_id: Number(paymentId),
+            academy_id: Number(pay.academy_id),
+            subscription_id: resolvedSubId,
+            invoice_number: pay.invoice_number,
+            transaction_id: pay.transaction_id,
+            amount: Number(pay.amount || 0),
+            payment_mode: pay.payment_mode,
+            payment_status: "approved",
+            plan_name: resolvedPlanName,
+            start_date: newStartDate,
+            end_date: newEndDate,
+            grace_end_date: newGraceEndDate,
         };
     } catch (err) {
         await conn.rollback();

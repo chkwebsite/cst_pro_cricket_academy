@@ -133,6 +133,10 @@ export const ROLE_ALLOWED_ROUTES = {
         "/next_panel/email-center",
         "/next_panel/message-center",
         "/next_panel/login-logs",
+        "/next_panel/subscription-plans",
+        "/next_panel/academy-subscriptions",
+        "/next_panel/subscription-payments",
+        "/next_panel/subscription-history",
         "/next_panel/Settings",
     ],
 
@@ -205,6 +209,10 @@ export const ROLE_ALLOWED_ROUTES = {
         "/next_panel/email-center",
         "/next_panel/message-center",
         "/next_panel/login-logs",
+        "/next_panel/subscription-plans",
+        "/next_panel/academy-subscriptions",
+        "/next_panel/subscription-payments",
+        "/next_panel/subscription-history",
         "/next_panel/Settings",
     ],
 

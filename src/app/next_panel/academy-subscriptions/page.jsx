@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import useCurrentUser from "../teams/useCurrentUser";
+import SubscriptionPaymentModal from "../components/SubscriptionPaymentModal";
 import {
     Shield,
     RefreshCw,
@@ -19,9 +21,12 @@ import {
     CreditCard,
     AlertCircle,
     ExternalLink,
+    QrCode,
 } from "lucide-react";
 
 export default function AcademySubscriptionsPage() {
+    const { ready, isSuper } = useCurrentUser();
+
     const [subscriptions, setSubscriptions] = useState([]);
     const [plans, setPlans] = useState([]);
     const [summary, setSummary] = useState({ total: 0, active: 0, grace_period: 0, expired: 0, suspended: 0, no_subscription: 0 });
@@ -29,11 +34,11 @@ export default function AcademySubscriptionsPage() {
     const [error, setError] = useState(null);
     const [successMsg, setSuccessMsg] = useState(null);
 
-    // Filters
+    // Filters (statusFilter === "all" is strictly Super Admin only)
     const [search, setSearch] = useState("");
     const [statusFilter, setStatusFilter] = useState("all");
 
-    // Give / Assign Subscription Modal
+    // Give / Assign Subscription Modal (Super Admin)
     const [showAssignModal, setShowAssignModal] = useState(false);
     const [assignAcademyId, setAssignAcademyId] = useState("");
     const [assignPlanId, setAssignPlanId] = useState("");
@@ -45,40 +50,40 @@ export default function AcademySubscriptionsPage() {
     const [assignRemarks, setAssignRemarks] = useState("Initial subscription given by Super Admin");
     const [submittingAssign, setSubmittingAssign] = useState(false);
 
-    // Renewal Modal
-    const [showRenewModal, setShowRenewModal] = useState(false);
-    const [renewTarget, setRenewTarget] = useState(null);
-    const [renewPlanId, setRenewPlanId] = useState("");
-    const [renewPaymentMode, setRenewPaymentMode] = useState("manual");
-    const [renewAmount, setRenewAmount] = useState("");
-    const [renewRemarks, setRenewRemarks] = useState("");
-    const [submittingRenew, setSubmittingRenew] = useState(false);
+    // Shared Payment Popup State (Renew / Extend / Recharge)
+    const [paymentModalOpen, setPaymentModalOpen] = useState(false);
+    const [paymentModalMode, setPaymentModalMode] = useState("renew");
+    const [paymentModalTarget, setPaymentModalTarget] = useState(null);
 
-    // Quick Extend Modal
-    const [showExtendModal, setShowExtendModal] = useState(false);
-    const [extendTarget, setExtendTarget] = useState(null);
-    const [extendDays, setExtendDays] = useState(7);
-    const [extendRemarks, setExtendRemarks] = useState("");
-    const [submittingExtend, setSubmittingExtend] = useState(false);
-
-    // Status Change Modal (Suspend / Cancel / Activate)
+    // Status Change Modal (Suspend / Cancel / Activate - Super Admin)
     const [showStatusModal, setShowStatusModal] = useState(false);
     const [statusTarget, setStatusTarget] = useState(null);
     const [targetNewStatus, setTargetNewStatus] = useState("active");
     const [statusReason, setStatusReason] = useState("");
     const [submittingStatus, setSubmittingStatus] = useState(false);
 
+    const paidPlans = useMemo(() => {
+        return plans.filter((p) => {
+            const code = String(p.plan_code || "").toUpperCase();
+            const name = String(p.plan_name || "").toLowerCase();
+            return Number(p.price) > 0 && code !== "PLAN_ONE_MONTH_FREE" && !name.includes("free");
+        });
+    }, [plans]);
+
     const loadData = async () => {
+        if (!ready) return;
         setLoading(true);
         setError(null);
         try {
             const params = new URLSearchParams();
-            if (search.trim()) params.set("search", search.trim());
-            if (statusFilter && statusFilter !== "all") params.set("status", statusFilter);
+            if (isSuper) {
+                if (search.trim()) params.set("search", search.trim());
+                if (statusFilter && statusFilter !== "all") params.set("status", statusFilter);
+            }
 
             const [subRes, planRes] = await Promise.all([
-                fetch(`/api/academy-subscriptions?${params.toString()}`),
-                fetch("/api/subscription-plans?status=1"),
+                fetch(`/api/academy-subscriptions?${params.toString()}`, { cache: "no-store" }),
+                fetch("/api/subscription-plans?status=1&paid_only=1", { cache: "no-store" }),
             ]);
 
             const subJson = await subRes.json();
@@ -99,8 +104,10 @@ export default function AcademySubscriptionsPage() {
     };
 
     useEffect(() => {
-        loadData();
-    }, [statusFilter]);
+        if (ready) {
+            loadData();
+        }
+    }, [ready, isSuper, statusFilter]);
 
     const handleSearch = (e) => {
         e.preventDefault();
@@ -190,85 +197,23 @@ export default function AcademySubscriptionsPage() {
         }
     };
 
-    // Open Renew Modal
+    // Open Shared Subscription Modal for Renew / Extend / Recharge
     const openRenewModal = (sub) => {
-        setRenewTarget(sub);
-        const defaultPlan = plans.find((p) => p.id === sub.plan_id) || plans[0];
-        setRenewPlanId(defaultPlan ? defaultPlan.id : "");
-        setRenewAmount(defaultPlan ? defaultPlan.price : "");
-        setRenewPaymentMode("manual");
-        setRenewRemarks(`Renewal for ${sub.academy_name}`);
-        setShowRenewModal(true);
+        setPaymentModalTarget(sub);
+        setPaymentModalMode("renew");
+        setPaymentModalOpen(true);
     };
 
-    // Submit Renew
-    const handleRenewSubmit = async (e) => {
-        e.preventDefault();
-        setSubmittingRenew(true);
-        setError(null);
-        setSuccessMsg(null);
-
-        try {
-            const res = await fetch("/api/subscription-renew", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    academy_id: renewTarget.academy_id,
-                    plan_id: Number(renewPlanId),
-                    payment_mode: renewPaymentMode,
-                    amount: Number(renewAmount),
-                    remarks: renewRemarks,
-                }),
-            });
-            const json = await res.json();
-            if (!res.ok) throw new Error(json.message || "Failed to renew subscription");
-
-            setSuccessMsg(`Subscription successfully renewed for "${renewTarget.academy_name}"! Invoice: ${json.data?.invoice_number}`);
-            setShowRenewModal(false);
-            loadData();
-        } catch (err) {
-            setError(err.message);
-        } finally {
-            setSubmittingRenew(false);
-        }
-    };
-
-    // Open Quick Extend Modal
     const openExtendModal = (sub) => {
-        setExtendTarget(sub);
-        setExtendDays(7);
-        setExtendRemarks("Courtesy extension granted by Super Admin");
-        setShowExtendModal(true);
+        setPaymentModalTarget(sub);
+        setPaymentModalMode("extend");
+        setPaymentModalOpen(true);
     };
 
-    // Submit Extend
-    const handleExtendSubmit = async (e) => {
-        e.preventDefault();
-        setSubmittingExtend(true);
-        setError(null);
-        setSuccessMsg(null);
-
-        try {
-            const res = await fetch(`/api/academy-subscriptions/${extendTarget.subscription_id || extendTarget.id}`, {
-                method: "PATCH",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    action: "extend_days",
-                    days: Number(extendDays),
-                    remarks: extendRemarks,
-                }),
-            });
-            const json = await res.json();
-            if (!res.ok) throw new Error(json.message || "Failed to extend subscription");
-
-            setSuccessMsg(`Extended subscription for "${extendTarget.academy_name}" by ${extendDays} days!`);
-            setShowExtendModal(false);
-            loadData();
-        } catch (err) {
-            setError(err.message);
-        } finally {
-            setSubmittingExtend(false);
-        }
+    const openRechargeModal = (sub) => {
+        setPaymentModalTarget(sub);
+        setPaymentModalMode("recharge");
+        setPaymentModalOpen(true);
     };
 
     // Open Status Modal
@@ -328,17 +273,33 @@ export default function AcademySubscriptionsPage() {
                         </p>
                     </div>
 
-                    <div className="d-flex align-items-center gap-2">
-                        <button
-                            type="button"
-                            onClick={() => openAssignModal()}
-                            className="btn btn-primary btn-sm d-flex align-items-center gap-1.5 shadow-sm"
-                        >
-                            <Plus size={15} /> Give Subscription
-                        </button>
-                        <Link href="/next_panel/subscription-plans" className="btn btn-outline-primary btn-sm d-flex align-items-center gap-1.5">
-                            <Plus size={15} /> Manage Plans
-                        </Link>
+                    <div className="d-flex flex-wrap align-items-center gap-2">
+                        {isSuper ? (
+                            <>
+                                <button
+                                    type="button"
+                                    onClick={() => openAssignModal()}
+                                    className="btn btn-primary btn-sm d-flex align-items-center gap-1.5 shadow-sm"
+                                >
+                                    <Plus size={15} /> Give Subscription
+                                </button>
+                                <Link href="/next_panel/saas-subscriptions/qr-management" className="btn btn-outline-dark btn-sm d-flex align-items-center gap-1.5">
+                                    <QrCode size={15} /> QR Management
+                                </Link>
+                                <Link href="/next_panel/subscription-plans" className="btn btn-outline-primary btn-sm d-flex align-items-center gap-1.5">
+                                    <Plus size={15} /> Manage Plans
+                                </Link>
+                            </>
+                        ) : (
+                            <>
+                                <Link href="/next_panel/subscription-plans" className="btn btn-primary btn-sm d-flex align-items-center gap-1.5 shadow-sm">
+                                    <CreditCard size={15} /> Paid Plans &amp; Recharge
+                                </Link>
+                                <Link href="/next_panel/subscription-payments" className="btn btn-outline-primary btn-sm d-flex align-items-center gap-1.5">
+                                    <IndianRupee size={15} /> Payment History
+                                </Link>
+                            </>
+                        )}
                         <button
                             type="button"
                             onClick={loadData}
@@ -350,51 +311,53 @@ export default function AcademySubscriptionsPage() {
                     </div>
                 </div>
 
-                {/* Summary Filter Pills */}
-                <div className="d-flex flex-wrap gap-2 pt-3 border-top mt-3">
-                    <button
-                        type="button"
-                        onClick={() => setStatusFilter("all")}
-                        className={`btn btn-sm rounded-pill px-3 ${statusFilter === "all" ? "btn-primary" : "btn-light border"}`}
-                    >
-                        All Academies ({summary.total})
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => setStatusFilter("active")}
-                        className={`btn btn-sm rounded-pill px-3 ${statusFilter === "active" ? "btn-success" : "btn-light border"}`}
-                    >
-                        Active ({summary.active})
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => setStatusFilter("grace_period")}
-                        className={`btn btn-sm rounded-pill px-3 ${statusFilter === "grace_period" ? "btn-warning text-dark fw-bold" : "btn-light border"}`}
-                    >
-                        Grace Period ({summary.grace_period})
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => setStatusFilter("expired")}
-                        className={`btn btn-sm rounded-pill px-3 ${statusFilter === "expired" ? "btn-danger" : "btn-light border"}`}
-                    >
-                        Expired ({summary.expired})
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => setStatusFilter("suspended")}
-                        className={`btn btn-sm rounded-pill px-3 ${statusFilter === "suspended" ? "btn-secondary" : "btn-light border"}`}
-                    >
-                        Suspended ({summary.suspended})
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => setStatusFilter("no_subscription")}
-                        className={`btn btn-sm rounded-pill px-3 ${statusFilter === "no_subscription" ? "btn-dark" : "btn-light border"}`}
-                    >
-                        No Subscription ({summary.no_subscription || 0})
-                    </button>
-                </div>
+                {/* Summary Filter Pills - Strictly Hidden for Academy & Branch Admin */}
+                {isSuper && (
+                    <div className="d-flex flex-wrap gap-2 pt-3 border-top mt-3">
+                        <button
+                            type="button"
+                            onClick={() => setStatusFilter("all")}
+                            className={`btn btn-sm rounded-pill px-3 ${statusFilter === "all" ? "btn-primary" : "btn-light border"}`}
+                        >
+                            All Academies ({summary.total})
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setStatusFilter("active")}
+                            className={`btn btn-sm rounded-pill px-3 ${statusFilter === "active" ? "btn-success" : "btn-light border"}`}
+                        >
+                            Active ({summary.active})
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setStatusFilter("grace_period")}
+                            className={`btn btn-sm rounded-pill px-3 ${statusFilter === "grace_period" ? "btn-warning text-dark fw-bold" : "btn-light border"}`}
+                        >
+                            Grace Period ({summary.grace_period})
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setStatusFilter("expired")}
+                            className={`btn btn-sm rounded-pill px-3 ${statusFilter === "expired" ? "btn-danger" : "btn-light border"}`}
+                        >
+                            Expired ({summary.expired})
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setStatusFilter("suspended")}
+                            className={`btn btn-sm rounded-pill px-3 ${statusFilter === "suspended" ? "btn-secondary" : "btn-light border"}`}
+                        >
+                            Suspended ({summary.suspended})
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setStatusFilter("no_subscription")}
+                            className={`btn btn-sm rounded-pill px-3 ${statusFilter === "no_subscription" ? "btn-dark" : "btn-light border"}`}
+                        >
+                            No Subscription ({summary.no_subscription || 0})
+                        </button>
+                    </div>
+                )}
             </div>
 
             {/* Alerts */}
@@ -418,7 +381,8 @@ export default function AcademySubscriptionsPage() {
                 </div>
             )}
 
-            {/* Search Bar */}
+            {/* Search Bar - Super Admin only */}
+            {isSuper && (
             <div className="bg-white rounded-4 shadow-sm p-3 mb-4">
                 <form onSubmit={handleSearch} className="row g-2 align-items-center">
                     <div className="col-12 col-md-6 col-lg-8">
@@ -454,6 +418,7 @@ export default function AcademySubscriptionsPage() {
                     </div>
                 </form>
             </div>
+            )}
 
             {/* Table */}
             <div className="bg-white rounded-4 shadow-sm overflow-hidden mb-4">
@@ -500,19 +465,31 @@ export default function AcademySubscriptionsPage() {
 
                                         {/* Academy Status (Manual) */}
                                         <td>
-                                            <button
-                                                type="button"
-                                                onClick={() => handleToggleAcademyStatus(item)}
-                                                className={`btn btn-sm d-inline-flex align-items-center gap-1.5 px-2.5 py-1 rounded-pill ${
-                                                    item.academy_status === 1
-                                                        ? "btn-outline-success"
-                                                        : "btn-outline-danger"
-                                                }`}
-                                                title={`Click to ${item.academy_status === 1 ? "Deactivate" : "Activate"} Academy`}
-                                            >
-                                                <Power size={13} />
-                                                <span>{item.academy_status === 1 ? "Active" : "Deactivated"}</span>
-                                            </button>
+                                            {isSuper ? (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleToggleAcademyStatus(item)}
+                                                    className={`btn btn-sm d-inline-flex align-items-center gap-1.5 px-2.5 py-1 rounded-pill ${
+                                                        item.academy_status === 1
+                                                            ? "btn-outline-success"
+                                                            : "btn-outline-danger"
+                                                    }`}
+                                                    title={`Click to ${item.academy_status === 1 ? "Deactivate" : "Activate"} Academy`}
+                                                >
+                                                    <Power size={13} />
+                                                    <span>{item.academy_status === 1 ? "Active" : "Deactivated"}</span>
+                                                </button>
+                                            ) : (
+                                                <span
+                                                    className={`badge px-2.5 py-1.5 rounded-pill ${
+                                                        item.academy_status === 1
+                                                            ? "bg-success-subtle text-success border border-success-subtle"
+                                                            : "bg-danger-subtle text-danger border border-danger-subtle"
+                                                    }`}
+                                                >
+                                                    {item.academy_status === 1 ? "Active" : "Deactivated"}
+                                                </span>
+                                            )}
                                         </td>
 
                                         {/* Current Plan */}
@@ -606,10 +583,10 @@ export default function AcademySubscriptionsPage() {
                                         {/* Actions */}
                                         <td className="text-end pe-4">
                                             {item.has_subscription ? (
-                                                <div className="btn-group btn-group-sm">
+                                                <div className="d-inline-flex flex-wrap justify-content-end gap-1">
                                                     <button
                                                         type="button"
-                                                        className="btn btn-primary d-inline-flex align-items-center gap-1"
+                                                        className="btn btn-sm btn-primary d-inline-flex align-items-center gap-1"
                                                         onClick={() => openRenewModal(item)}
                                                         title="Renew Subscription"
                                                     >
@@ -617,40 +594,52 @@ export default function AcademySubscriptionsPage() {
                                                     </button>
                                                     <button
                                                         type="button"
-                                                        className="btn btn-outline-secondary"
+                                                        className="btn btn-sm btn-outline-secondary"
                                                         onClick={() => openExtendModal(item)}
-                                                        title="Quick Extend Days"
+                                                        title="Extend Subscription"
                                                     >
                                                         +Extend
                                                     </button>
-                                                    {item.subscription_status === "active" ? (
+                                                    {!isSuper && (
                                                         <button
                                                             type="button"
-                                                            className="btn btn-outline-warning"
-                                                            onClick={() => openStatusModal(item, "suspended")}
-                                                            title="Suspend Subscription"
+                                                            className="btn btn-sm btn-outline-primary"
+                                                            onClick={() => openRechargeModal(item)}
+                                                            title="Recharge Plan"
                                                         >
-                                                            Suspend
+                                                            Recharge
                                                         </button>
-                                                    ) : (
-                                                        <button
-                                                            type="button"
-                                                            className="btn btn-outline-success"
-                                                            onClick={() => openStatusModal(item, "active")}
-                                                            title="Activate Subscription"
-                                                        >
-                                                            Activate
-                                                        </button>
+                                                    )}
+                                                    {isSuper && (
+                                                        item.subscription_status === "active" ? (
+                                                            <button
+                                                                type="button"
+                                                                className="btn btn-sm btn-outline-warning"
+                                                                onClick={() => openStatusModal(item, "suspended")}
+                                                                title="Suspend Subscription"
+                                                            >
+                                                                Suspend
+                                                            </button>
+                                                        ) : (
+                                                            <button
+                                                                type="button"
+                                                                className="btn btn-sm btn-outline-success"
+                                                                onClick={() => openStatusModal(item, "active")}
+                                                                title="Activate Subscription"
+                                                            >
+                                                                Activate
+                                                            </button>
+                                                        )
                                                     )}
                                                     <Link
                                                         href={`/next_panel/academy-subscriptions/${item.subscription_id}`}
-                                                        className="btn btn-outline-dark"
+                                                        className="btn btn-sm btn-outline-dark"
                                                         title="View Full Details & History"
                                                     >
                                                         <ExternalLink size={13} />
                                                     </Link>
                                                 </div>
-                                            ) : (
+                                            ) : isSuper ? (
                                                 <button
                                                     type="button"
                                                     className="btn btn-primary btn-sm d-inline-flex align-items-center gap-1.5 shadow-sm"
@@ -658,6 +647,14 @@ export default function AcademySubscriptionsPage() {
                                                     title="Give Subscription to this Academy"
                                                 >
                                                     <Plus size={14} /> Give Subscription
+                                                </button>
+                                            ) : (
+                                                <button
+                                                    type="button"
+                                                    className="btn btn-primary btn-sm d-inline-flex align-items-center gap-1.5 shadow-sm"
+                                                    onClick={() => openRechargeModal(item)}
+                                                >
+                                                    <CreditCard size={14} /> Recharge Plan
                                                 </button>
                                             )}
                                         </td>
@@ -787,11 +784,8 @@ export default function AcademySubscriptionsPage() {
                                                 value={assignPaymentMode}
                                                 onChange={(e) => setAssignPaymentMode(e.target.value)}
                                             >
-                                                <option value="manual">Manual / Cash</option>
-                                                <option value="bank_transfer">Bank Transfer / NEFT</option>
-                                                <option value="upi">UPI / QR Code</option>
-                                                <option value="cheque">Cheque</option>
-                                                <option value="online">Online Payment</option>
+                                                <option value="manual">Manual/Cash</option>
+                                                <option value="qr_code">QR Code</option>
                                             </select>
                                         </div>
 
@@ -844,204 +838,20 @@ export default function AcademySubscriptionsPage() {
                 </div>
             )}
 
-            {/* Modal: Renew Subscription */}
-            {showRenewModal && renewTarget && (
-                <div className="modal show d-block" tabIndex="-1" style={{ backgroundColor: "rgba(0,0,0,0.5)" }}>
-                    <div className="modal-dialog modal-dialog-centered">
-                        <div className="modal-content rounded-4 border-0 shadow">
-                            <div className="modal-header border-bottom px-4 pt-4 pb-3">
-                                <div>
-                                    <h5 className="modal-title fw-bold">Renew Academy Subscription</h5>
-                                    <p className="text-muted small mb-0">{renewTarget.academy_name}</p>
-                                </div>
-                                <button
-                                    type="button"
-                                    className="btn-close"
-                                    onClick={() => setShowRenewModal(false)}
-                                    disabled={submittingRenew}
-                                ></button>
-                            </div>
-
-                            <form onSubmit={handleRenewSubmit}>
-                                <div className="modal-body px-4 py-3">
-                                    <div className="alert alert-info py-2 small mb-3">
-                                        <strong>Cycle Calculation Rule:</strong> If renewed during active or grace period,
-                                        the next cycle will automatically begin on <strong>{renewTarget.subscription_end_date} + 1 day</strong>.
-                                        If already expired beyond grace, the new cycle starts today.
-                                    </div>
-
-                                    <div className="mb-3">
-                                        <label className="form-label fw-semibold small">
-                                            Select Subscription Plan <span className="text-danger">*</span>
-                                        </label>
-                                        <select
-                                            className="form-select"
-                                            value={renewPlanId}
-                                            onChange={(e) => {
-                                                const pId = Number(e.target.value);
-                                                setRenewPlanId(pId);
-                                                const found = plans.find((p) => p.id === pId);
-                                                if (found) setRenewAmount(found.price);
-                                            }}
-                                            required
-                                        >
-                                            {plans.map((p) => (
-                                                <option key={p.id} value={p.id}>
-                                                    {p.plan_name} ({p.duration_months} mo) - {formatINR(p.price)}
-                                                </option>
-                                            ))}
-                                        </select>
-                                    </div>
-
-                                    <div className="row g-2 mb-3">
-                                        <div className="col-6">
-                                            <label className="form-label fw-semibold small">
-                                                Amount (₹) <span className="text-danger">*</span>
-                                            </label>
-                                            <input
-                                                type="number"
-                                                step="0.01"
-                                                min="0"
-                                                className="form-control"
-                                                value={renewAmount}
-                                                onChange={(e) => setRenewAmount(e.target.value)}
-                                                required
-                                            />
-                                        </div>
-                                        <div className="col-6">
-                                            <label className="form-label fw-semibold small">Payment Mode</label>
-                                            <select
-                                                className="form-select"
-                                                value={renewPaymentMode}
-                                                onChange={(e) => setRenewPaymentMode(e.target.value)}
-                                            >
-                                                <option value="manual">Manual / Cash</option>
-                                                <option value="bank_transfer">Bank Transfer / NEFT</option>
-                                                <option value="upi">UPI / QR Code</option>
-                                                <option value="cheque">Cheque</option>
-                                                <option value="online">Online Payment</option>
-                                            </select>
-                                        </div>
-                                    </div>
-
-                                    <div className="mb-3">
-                                        <label className="form-label fw-semibold small">Remarks / Notes</label>
-                                        <textarea
-                                            className="form-control"
-                                            rows="2"
-                                            value={renewRemarks}
-                                            onChange={(e) => setRenewRemarks(e.target.value)}
-                                            placeholder="e.g. Annual renewal received via NEFT..."
-                                        ></textarea>
-                                    </div>
-                                </div>
-
-                                <div className="modal-footer border-top px-4 py-3">
-                                    <button
-                                        type="button"
-                                        className="btn btn-outline-secondary"
-                                        onClick={() => setShowRenewModal(false)}
-                                        disabled={submittingRenew}
-                                    >
-                                        Cancel
-                                    </button>
-                                    <button
-                                        type="submit"
-                                        className="btn btn-primary d-flex align-items-center gap-2"
-                                        disabled={submittingRenew}
-                                    >
-                                        {submittingRenew ? "Processing..." : "Confirm & Renew Plan"}
-                                    </button>
-                                </div>
-                            </form>
-                        </div>
-                    </div>
-                </div>
-            )}
-
-            {/* Modal: Quick Extend Days */}
-            {showExtendModal && extendTarget && (
-                <div className="modal show d-block" tabIndex="-1" style={{ backgroundColor: "rgba(0,0,0,0.5)" }}>
-                    <div className="modal-dialog modal-dialog-centered">
-                        <div className="modal-content rounded-4 border-0 shadow">
-                            <div className="modal-header border-bottom px-4 pt-4 pb-3">
-                                <div>
-                                    <h5 className="modal-title fw-bold">Extend Subscription Expiry</h5>
-                                    <p className="text-muted small mb-0">{extendTarget.academy_name}</p>
-                                </div>
-                                <button
-                                    type="button"
-                                    className="btn-close"
-                                    onClick={() => setShowExtendModal(false)}
-                                    disabled={submittingExtend}
-                                ></button>
-                            </div>
-
-                            <form onSubmit={handleExtendSubmit}>
-                                <div className="modal-body px-4 py-3">
-                                    <div className="mb-3">
-                                        <label className="form-label fw-semibold small">Extend By (Days)</label>
-                                        <div className="d-flex gap-2">
-                                            {[7, 15, 30, 60].map((d) => (
-                                                <button
-                                                    key={d}
-                                                    type="button"
-                                                    className={`btn btn-sm flex-fill ${extendDays === d ? "btn-primary" : "btn-outline-secondary"}`}
-                                                    onClick={() => setExtendDays(d)}
-                                                >
-                                                    +{d} Days
-                                                </button>
-                                            ))}
-                                        </div>
-                                    </div>
-
-                                    <div className="mb-3">
-                                        <label className="form-label fw-semibold small">Custom Days</label>
-                                        <input
-                                            type="number"
-                                            min="1"
-                                            max="365"
-                                            className="form-control"
-                                            value={extendDays}
-                                            onChange={(e) => setExtendDays(Number(e.target.value))}
-                                            required
-                                        />
-                                    </div>
-
-                                    <div className="mb-3">
-                                        <label className="form-label fw-semibold small">Reason / Remarks</label>
-                                        <textarea
-                                            className="form-control"
-                                            rows="2"
-                                            value={extendRemarks}
-                                            onChange={(e) => setExtendRemarks(e.target.value)}
-                                            placeholder="Reason for extension..."
-                                        ></textarea>
-                                    </div>
-                                </div>
-
-                                <div className="modal-footer border-top px-4 py-3">
-                                    <button
-                                        type="button"
-                                        className="btn btn-outline-secondary"
-                                        onClick={() => setShowExtendModal(false)}
-                                        disabled={submittingExtend}
-                                    >
-                                        Cancel
-                                    </button>
-                                    <button
-                                        type="submit"
-                                        className="btn btn-primary"
-                                        disabled={submittingExtend}
-                                    >
-                                        {submittingExtend ? "Saving..." : "Apply Extension"}
-                                    </button>
-                                </div>
-                            </form>
-                        </div>
-                    </div>
-                </div>
-            )}
+            {/* Shared Reusable Subscription Payment Popup (Renew / Extend / Recharge) */}
+            <SubscriptionPaymentModal
+                isOpen={paymentModalOpen}
+                mode={paymentModalMode}
+                targetAcademy={paymentModalTarget}
+                plans={paidPlans}
+                isSuperAdmin={isSuper}
+                onClose={() => setPaymentModalOpen(false)}
+                onSuccess={(_data, msg) => {
+                    setSuccessMsg(msg || "Subscription request processed successfully.");
+                    setPaymentModalOpen(false);
+                    loadData();
+                }}
+            />
 
             {/* Modal: Status Change (Suspend / Cancel / Activate) */}
             {showStatusModal && statusTarget && (

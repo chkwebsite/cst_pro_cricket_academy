@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import useCurrentUser from "../teams/useCurrentUser";
 import {
     CreditCard,
     RefreshCw,
@@ -13,14 +14,25 @@ import {
     Receipt,
     Download,
     Building2,
+    QrCode,
+    Check,
+    XCircle,
 } from "lucide-react";
 
 export default function SubscriptionPaymentsPage() {
+    const { ready, isSuper } = useCurrentUser();
+
     const [payments, setPayments] = useState([]);
-    const [summary, setSummary] = useState({ total_revenue: 0, total_payments: 0, success_count: 0, pending_count: 0 });
+    const [summary, setSummary] = useState({ total_revenue: 0, total_payments: 0, success_count: 0, pending_count: 0, rejected_count: 0 });
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
     const [successMsg, setSuccessMsg] = useState(null);
+
+    // Verification Modal (Super Admin ONLY)
+    const [verifyTarget, setVerifyTarget] = useState(null);
+    const [verifyAction, setVerifyAction] = useState("approve");
+    const [verifyRemarks, setVerifyRemarks] = useState("");
+    const [verifying, setVerifying] = useState(false);
 
     // Filters
     const [search, setSearch] = useState("");
@@ -63,6 +75,7 @@ export default function SubscriptionPaymentsPage() {
     };
 
     const loadAcademies = async () => {
+        if (!isSuper) return;
         try {
             const res = await fetch("/api/academies");
             const json = await res.json();
@@ -71,9 +84,50 @@ export default function SubscriptionPaymentsPage() {
     };
 
     useEffect(() => {
-        loadPayments();
-        loadAcademies();
-    }, [statusFilter, paymentMode]);
+        if (ready) {
+            loadPayments();
+            if (isSuper) loadAcademies();
+        }
+    }, [ready, isSuper, statusFilter, paymentMode]);
+
+    const handleOpenVerify = (payment, action) => {
+        setVerifyTarget(payment);
+        setVerifyAction(action);
+        setVerifyRemarks(
+            action === "approve"
+                ? `Verified ${payment.payment_mode_label || payment.payment_mode} payment (${payment.invoice_number})`
+                : ""
+        );
+    };
+
+    const handleVerifySubmit = async (e) => {
+        e.preventDefault();
+        if (!verifyTarget) return;
+        setVerifying(true);
+        setError(null);
+        setSuccessMsg(null);
+        try {
+            const res = await fetch("/api/subscription-payments/verify", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    payment_id: verifyTarget.id,
+                    action: verifyAction,
+                    remarks: verifyRemarks,
+                    rejection_reason: verifyAction === "reject" ? verifyRemarks : "",
+                }),
+            });
+            const json = await res.json();
+            if (!res.ok) throw new Error(json.message || "Failed to verify payment.");
+            setSuccessMsg(json.message);
+            setVerifyTarget(null);
+            loadPayments();
+        } catch (err) {
+            setError(err.message);
+        } finally {
+            setVerifying(false);
+        }
+    };
 
     const handleSearch = (e) => {
         e.preventDefault();
@@ -144,13 +198,15 @@ export default function SubscriptionPaymentsPage() {
                     </div>
 
                     <div className="d-flex align-items-center gap-2">
-                        <button
-                            type="button"
-                            onClick={handleOpenModal}
-                            className="btn btn-primary btn-sm d-flex align-items-center gap-1.5"
-                        >
-                            <Plus size={15} /> Record Manual Payment
-                        </button>
+                        {isSuper && (
+                            <button
+                                type="button"
+                                onClick={handleOpenModal}
+                                className="btn btn-primary btn-sm d-flex align-items-center gap-1.5"
+                            >
+                                <Plus size={15} /> Record Manual Payment
+                            </button>
+                        )}
                         <button
                             type="button"
                             onClick={loadPayments}
@@ -243,8 +299,10 @@ export default function SubscriptionPaymentsPage() {
                             onChange={(e) => setStatusFilter(e.target.value)}
                         >
                             <option value="">All Payment Statuses</option>
-                            <option value="success">Success</option>
-                            <option value="pending">Pending</option>
+                            <option value="pending">Pending Verification</option>
+                            <option value="approved">Approved</option>
+                            <option value="rejected">Rejected</option>
+                            <option value="success">Success (Legacy)</option>
                             <option value="failed">Failed</option>
                             <option value="refunded">Refunded</option>
                         </select>
@@ -256,7 +314,8 @@ export default function SubscriptionPaymentsPage() {
                             onChange={(e) => setPaymentMode(e.target.value)}
                         >
                             <option value="">All Modes</option>
-                            <option value="manual">Manual / Cash</option>
+                            <option value="manual">Manual/Cash</option>
+                            <option value="qr_code">QR Code</option>
                             <option value="bank_transfer">Bank Transfer</option>
                             <option value="upi">UPI</option>
                             <option value="online">Online</option>
@@ -288,14 +347,14 @@ export default function SubscriptionPaymentsPage() {
                     <table className="table table-hover align-middle mb-0">
                         <thead className="table-light text-muted small text-uppercase">
                             <tr>
-                                <th className="ps-4">Invoice #</th>
+                                <th className="ps-4">Invoice / Ref #</th>
                                 <th>Academy</th>
-                                <th>Plan</th>
+                                <th>Plan / Type</th>
                                 <th>Amount (₹)</th>
                                 <th>Mode</th>
-                                <th>Date & Time</th>
+                                <th>Date &amp; Time</th>
                                 <th>Status</th>
-                                <th className="pe-4">Remarks</th>
+                                <th className="pe-4">Remarks / Verification</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -318,7 +377,7 @@ export default function SubscriptionPaymentsPage() {
                                         <td className="ps-4 font-monospace fw-bold text-dark">
                                             {p.invoice_number}
                                             <div className="text-muted fw-normal" style={{ fontSize: "var(--fs-sm)" }}>
-                                                TXN: {p.transaction_id}
+                                                {p.payment_reference ? `Ref: ${p.payment_reference}` : `TXN: ${p.transaction_id}`}
                                             </div>
                                         </td>
                                         <td>
@@ -329,29 +388,68 @@ export default function SubscriptionPaymentsPage() {
                                             <span className="badge bg-light text-secondary border">
                                                 {p.plan_name || "SaaS Plan"}
                                             </span>
+                                            {p.request_type && p.request_type !== "manual" && (
+                                                <div className="text-muted text-capitalize mt-0.5" style={{ fontSize: "var(--fs-xs)" }}>
+                                                    {p.request_type}
+                                                </div>
+                                            )}
                                         </td>
                                         <td className="fw-bold text-success">
-                                            {formatINR(p.amount)}
+                                            {formatINR(p.transaction_amount ?? p.amount)}
                                         </td>
-                                        <td className="text-capitalize small">
-                                            {String(p.payment_mode).replace(/_/g, " ")}
+                                        <td className="small">
+                                            <span className="d-inline-flex align-items-center gap-1 fw-medium">
+                                                {p.payment_mode === "qr_code" && <QrCode size={13} className="text-primary" />}
+                                                <span>{p.payment_mode_label || String(p.payment_mode).replace(/_/g, " ")}</span>
+                                            </span>
+                                            {p.qr_title && (
+                                                <div className="text-muted" style={{ fontSize: "var(--fs-xs)" }}>
+                                                    {p.qr_title}
+                                                </div>
+                                            )}
                                         </td>
                                         <td className="small text-muted">
-                                            {new Date(p.payment_date || p.created_at).toLocaleString()}
+                                            {new Date(p.transaction_date || p.payment_date || p.created_at).toLocaleString()}
                                         </td>
                                         <td>
-                                            <span className={`badge px-2.5 py-1 rounded-pill ${
-                                                p.payment_status === "success"
+                                            <span className={`badge px-2.5 py-1 rounded-pill text-capitalize ${
+                                                p.payment_status === "success" || p.payment_status === "approved"
                                                     ? "bg-success-subtle text-success border border-success-subtle"
                                                     : p.payment_status === "pending"
                                                     ? "bg-warning-subtle text-warning-emphasis border border-warning-subtle"
-                                                    : "bg-danger-subtle text-danger"
+                                                    : "bg-danger-subtle text-danger border border-danger-subtle"
                                             }`}>
                                                 {p.payment_status}
                                             </span>
                                         </td>
                                         <td className="pe-4 small text-secondary">
-                                            {p.remarks || "-"}
+                                            <div>{p.remarks || "-"}</div>
+                                            {p.rejection_reason && (
+                                                <div className="text-danger mt-0.5">Reason: {p.rejection_reason}</div>
+                                            )}
+                                            {p.verified_by_name && (
+                                                <div className="text-muted mt-0.5" style={{ fontSize: "var(--fs-xs)" }}>
+                                                    Verified by: {p.verified_by_name}
+                                                </div>
+                                            )}
+                                            {isSuper && p.payment_status === "pending" && (
+                                                <div className="d-flex flex-wrap gap-1.5 mt-2">
+                                                    <button
+                                                        type="button"
+                                                        className="btn btn-xs btn-success py-0.5 px-2 d-inline-flex align-items-center gap-1"
+                                                        onClick={() => handleOpenVerify(p, "approve")}
+                                                    >
+                                                        <Check size={12} /> Approve
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        className="btn btn-xs btn-outline-danger py-0.5 px-2 d-inline-flex align-items-center gap-1"
+                                                        onClick={() => handleOpenVerify(p, "reject")}
+                                                    >
+                                                        <XCircle size={12} /> Reject
+                                                    </button>
+                                                </div>
+                                            )}
                                         </td>
                                     </tr>
                                 ))
@@ -361,8 +459,67 @@ export default function SubscriptionPaymentsPage() {
                 </div>
             </div>
 
-            {/* Modal: Record Manual Payment */}
-            {showModal && (
+            {/* Modal: Verify Pending Subscription Payment (Super Admin ONLY) */}
+            {isSuper && verifyTarget && (
+                <div className="modal show d-block" tabIndex="-1" role="dialog" aria-modal="true" style={{ backgroundColor: "rgba(0,0,0,0.5)", zIndex: 1055 }}>
+                    <div className="modal-dialog modal-dialog-centered">
+                        <div className="modal-content rounded-4 border-0 shadow">
+                            <div className="modal-header border-bottom px-4 pt-4 pb-3">
+                                <div>
+                                    <h5 className="modal-title fw-bold">
+                                        {verifyAction === "approve" ? "Approve Payment & Activate Subscription" : "Reject Subscription Payment"}
+                                    </h5>
+                                    <p className="text-muted small mb-0">
+                                        {verifyTarget.academy_name} — {verifyTarget.invoice_number}
+                                    </p>
+                                </div>
+                                <button
+                                    type="button"
+                                    className="btn-close"
+                                    onClick={() => setVerifyTarget(null)}
+                                    disabled={verifying}
+                                ></button>
+                            </div>
+                            <form onSubmit={handleVerifySubmit}>
+                                <div className="modal-body px-4 py-3 small">
+                                    <div className="p-3 bg-light rounded-3 border mb-3">
+                                        <div><strong>Plan:</strong> {verifyTarget.plan_name || "Extension"}</div>
+                                        <div><strong>Amount:</strong> {formatINR(verifyTarget.transaction_amount ?? verifyTarget.amount)}</div>
+                                        <div><strong>Payment Mode:</strong> {verifyTarget.payment_mode_label || verifyTarget.payment_mode}</div>
+                                        <div><strong>Reference / UTR:</strong> {verifyTarget.payment_reference || verifyTarget.transaction_id || "—"}</div>
+                                    </div>
+                                    <label className="form-label fw-semibold">
+                                        {verifyAction === "approve" ? "Approval Remarks" : "Rejection Reason"} {verifyAction === "reject" && <span className="text-danger">*</span>}
+                                    </label>
+                                    <textarea
+                                        className="form-control"
+                                        rows="2"
+                                        value={verifyRemarks}
+                                        onChange={(e) => setVerifyRemarks(e.target.value)}
+                                        required={verifyAction === "reject"}
+                                        placeholder={verifyAction === "approve" ? "Optional approval note..." : "Reason for rejecting this payment..."}
+                                    ></textarea>
+                                </div>
+                                <div className="modal-footer border-top px-4 py-3">
+                                    <button type="button" className="btn btn-outline-secondary" onClick={() => setVerifyTarget(null)} disabled={verifying}>
+                                        Cancel
+                                    </button>
+                                    <button
+                                        type="submit"
+                                        className={`btn ${verifyAction === "approve" ? "btn-success" : "btn-danger"}`}
+                                        disabled={verifying}
+                                    >
+                                        {verifying ? "Processing..." : verifyAction === "approve" ? "Confirm Approval & Activate" : "Confirm Rejection"}
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Modal: Record Manual Payment (Super Admin ONLY) */}
+            {isSuper && showModal && (
                 <div className="modal show d-block" tabIndex="-1" style={{ backgroundColor: "rgba(0,0,0,0.5)" }}>
                     <div className="modal-dialog modal-dialog-centered">
                         <div className="modal-content rounded-4 border-0 shadow">
@@ -419,11 +576,8 @@ export default function SubscriptionPaymentsPage() {
                                                 value={formData.payment_mode}
                                                 onChange={(e) => setFormData({ ...formData, payment_mode: e.target.value })}
                                             >
-                                                <option value="manual">Manual / Cash</option>
-                                                <option value="bank_transfer">Bank Transfer / NEFT</option>
-                                                <option value="upi">UPI</option>
-                                                <option value="cheque">Cheque</option>
-                                                <option value="online">Online Gateway</option>
+                                                <option value="manual">Manual/Cash</option>
+                                                <option value="qr_code">QR Code</option>
                                             </select>
                                         </div>
                                     </div>
