@@ -17,6 +17,7 @@ import {
     Upload,
 } from "lucide-react";
 import useCurrentUser from "../../teams/useCurrentUser";
+import PortalModal from "../../components/PortalModal";
 
 export default function SaasQrManagementPage() {
     const { ready, isSuper } = useCurrentUser();
@@ -536,180 +537,159 @@ export default function SaasQrManagementPage() {
             </div>
 
             {/* Modal: Upload / Edit / Replace QR */}
-            {showModal && (
-                <div
-                    className="modal show d-block"
-                    tabIndex="-1"
-                    role="dialog"
-                    aria-modal="true"
-                    style={{ backgroundColor: "rgba(15, 23, 42, 0.55)", zIndex: 1055 }}
-                >
-                    <div className="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
-                        <div className="modal-content rounded-4 border-0 shadow-lg">
-                            <div className="modal-header border-bottom px-4 pt-4 pb-3">
-                                <div>
-                                    <h5 className="modal-title fw-bold">
-                                        {editingQr
-                                            ? editingQr.is_active
-                                                ? "Edit Active QR Details"
-                                                : "Replace / Edit Inactive QR Code"
-                                            : "Upload Encrypted Payment QR Code"}
-                                    </h5>
-                                    <p className="text-muted small mb-0">
-                                        Images are verified for signature integrity and stored using server-side AES-256-GCM encryption.
-                                    </p>
-                                </div>
-                                <button
-                                    type="button"
-                                    className="btn-close"
-                                    aria-label="Close modal"
-                                    onClick={() => setShowModal(false)}
-                                    disabled={saving}
-                                ></button>
+            <PortalModal
+                isOpen={showModal}
+                size="lg"
+                busy={saving}
+                icon={<QrCode size={20} className="text-primary flex-shrink-0" />}
+                title={
+                    editingQr
+                        ? editingQr.is_active
+                            ? "Edit Active QR Details"
+                            : "Replace / Edit Inactive QR Code"
+                        : "Upload Encrypted Payment QR Code"
+                }
+                subtitle="Images are verified for signature integrity and stored using server-side AES-256-GCM encryption."
+                ariaLabelledBy="qr-upload-modal-title"
+                onClose={() => setShowModal(false)}
+                onSubmit={handleSubmit}
+                footer={
+                    <>
+                        <button
+                            type="button"
+                            className="btn btn-outline-secondary"
+                            onClick={() => setShowModal(false)}
+                            disabled={saving}
+                        >
+                            Cancel
+                        </button>
+                        <button
+                            type="submit"
+                            className="btn btn-primary d-inline-flex align-items-center justify-content-center gap-2"
+                            disabled={saving}
+                        >
+                            {saving ? (
+                                <>
+                                    <span className="spinner-border spinner-border-sm" role="status"></span>
+                                    <span>Encrypting &amp; Saving...</span>
+                                </>
+                            ) : (
+                                <>
+                                    <Lock size={15} />
+                                    <span>{editingQr ? "Save Changes" : "Upload & Encrypt QR"}</span>
+                                </>
+                            )}
+                        </button>
+                    </>
+                }
+            >
+                {modalError && (
+                    <div className="alert alert-danger small rounded-3 py-2 mb-3">{modalError}</div>
+                )}
+
+                <div className="row g-3">
+                    <div className="col-12 col-md-7">
+                        <div className="mb-3">
+                            <label className="form-label fw-semibold small">
+                                QR Code Title / Name <span className="text-danger">*</span>
+                            </label>
+                            <input
+                                type="text"
+                                className="form-control"
+                                placeholder="e.g. CST Sports Primary UPI QR"
+                                value={title}
+                                onChange={(e) => setTitle(e.target.value)}
+                                required
+                            />
+                        </div>
+
+                        <div className="mb-3">
+                            <label className="form-label fw-semibold small">
+                                Payment Account Name (Optional)
+                            </label>
+                            <input
+                                type="text"
+                                className="form-control"
+                                placeholder="e.g. CST Sports Academy Pvt Ltd"
+                                value={accountName}
+                                onChange={(e) => setAccountName(e.target.value)}
+                            />
+                        </div>
+
+                        <div className="mb-3">
+                            <label className="form-label fw-semibold small">
+                                UPI ID (Optional)
+                            </label>
+                            <input
+                                type="text"
+                                className="form-control font-monospace"
+                                placeholder="e.g. cstsports@icici"
+                                value={upiId}
+                                onChange={(e) => setUpiId(e.target.value)}
+                            />
+                        </div>
+
+                        {(!editingQr || !editingQr.is_active) && (
+                            <div className="mb-3">
+                                <label className="form-label fw-semibold small">
+                                    {editingQr ? "Replace QR Image (Optional)" : "QR Code Image"}{" "}
+                                    {!editingQr && <span className="text-danger">*</span>}
+                                </label>
+                                <input
+                                    type="file"
+                                    className="form-control"
+                                    accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
+                                    onChange={handleFileChange}
+                                    required={!editingQr}
+                                />
+                                <small className="text-muted">
+                                    Allowed: PNG, JPG, JPEG, WEBP (max 2MB). SVG &amp; scripts blocked.
+                                </small>
                             </div>
+                        )}
 
-                            <form onSubmit={handleSubmit} className="d-flex flex-column overflow-hidden flex-grow-1">
-                                <div className="modal-body px-4 py-3">
-                                    {modalError && (
-                                        <div className="alert alert-danger small rounded-3 py-2">{modalError}</div>
-                                    )}
+                        {editingQr?.is_active && (
+                            <div className="alert alert-info py-2 px-3 small mb-0">
+                                To replace the QR image of an active QR, upload a new QR code and activate it (this automatically deactivates the old one).
+                            </div>
+                        )}
 
-                                    <div className="row g-3">
-                                        <div className="col-12 col-md-7">
-                                            <div className="mb-3">
-                                                <label className="form-label fw-semibold small">
-                                                    QR Code Title / Name <span className="text-danger">*</span>
-                                                </label>
-                                                <input
-                                                    type="text"
-                                                    className="form-control"
-                                                    placeholder="e.g. CST Sports Primary UPI QR"
-                                                    value={title}
-                                                    onChange={(e) => setTitle(e.target.value)}
-                                                    required
-                                                />
-                                            </div>
+                        {!editingQr && (
+                            <div className="form-check form-switch mt-2">
+                                <input
+                                    id="qr-activate-switch"
+                                    className="form-check-input"
+                                    type="checkbox"
+                                    checked={activateNow}
+                                    onChange={(e) => setActivateNow(e.target.checked)}
+                                />
+                                <label className="form-check-label small fw-semibold" htmlFor="qr-activate-switch">
+                                    Activate immediately (auto-deactivates any previous active QR)
+                                </label>
+                            </div>
+                        )}
+                    </div>
 
-                                            <div className="mb-3">
-                                                <label className="form-label fw-semibold small">
-                                                    Payment Account Name (Optional)
-                                                </label>
-                                                <input
-                                                    type="text"
-                                                    className="form-control"
-                                                    placeholder="e.g. CST Sports Academy Pvt Ltd"
-                                                    value={accountName}
-                                                    onChange={(e) => setAccountName(e.target.value)}
-                                                />
-                                            </div>
-
-                                            <div className="mb-3">
-                                                <label className="form-label fw-semibold small">
-                                                    UPI ID (Optional)
-                                                </label>
-                                                <input
-                                                    type="text"
-                                                    className="form-control font-monospace"
-                                                    placeholder="e.g. cstsports@icici"
-                                                    value={upiId}
-                                                    onChange={(e) => setUpiId(e.target.value)}
-                                                />
-                                            </div>
-
-                                            {(!editingQr || !editingQr.is_active) && (
-                                                <div className="mb-3">
-                                                    <label className="form-label fw-semibold small">
-                                                        {editingQr ? "Replace QR Image (Optional)" : "QR Code Image"}{" "}
-                                                        {!editingQr && <span className="text-danger">*</span>}
-                                                    </label>
-                                                    <input
-                                                        type="file"
-                                                        className="form-control"
-                                                        accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
-                                                        onChange={handleFileChange}
-                                                        required={!editingQr}
-                                                    />
-                                                    <small className="text-muted">
-                                                        Allowed: PNG, JPG, JPEG, WEBP (max 2MB). SVG &amp; scripts blocked.
-                                                    </small>
-                                                </div>
-                                            )}
-
-                                            {editingQr?.is_active && (
-                                                <div className="alert alert-info py-2 px-3 small mb-0">
-                                                    To replace the QR image of an active QR, upload a new QR code and activate it (this automatically deactivates the old one).
-                                                </div>
-                                            )}
-
-                                            {!editingQr && (
-                                                <div className="form-check form-switch mt-2">
-                                                    <input
-                                                        id="qr-activate-switch"
-                                                        className="form-check-input"
-                                                        type="checkbox"
-                                                        checked={activateNow}
-                                                        onChange={(e) => setActivateNow(e.target.checked)}
-                                                    />
-                                                    <label className="form-check-label small fw-semibold" htmlFor="qr-activate-switch">
-                                                        Activate immediately (auto-deactivates any previous active QR)
-                                                    </label>
-                                                </div>
-                                            )}
-                                        </div>
-
-                                        <div className="col-12 col-md-5 d-flex flex-column align-items-center justify-content-center">
-                                            <div className="w-100 p-3 bg-light rounded-4 border text-center">
-                                                <div className="small fw-semibold text-muted mb-2">QR Preview</div>
-                                                {previewUrl ? (
-                                                    <img
-                                                        src={previewUrl}
-                                                        alt="QR Preview"
-                                                        className="img-fluid rounded-3 border bg-white p-2"
-                                                        style={{ maxHeight: "210px", objectFit: "contain" }}
-                                                    />
-                                                ) : (
-                                                    <div className="py-5 text-muted small d-flex flex-column align-items-center">
-                                                        <Upload size={32} className="mb-2 opacity-50" />
-                                                        <span>Select image to preview</span>
-                                                    </div>
-                                                )}
-                                            </div>
-                                        </div>
-                                    </div>
+                    <div className="col-12 col-md-5 d-flex flex-column align-items-center justify-content-center">
+                        <div className="w-100 p-3 bg-light rounded-4 border text-center">
+                            <div className="small fw-semibold text-muted mb-2">QR Preview</div>
+                            {previewUrl ? (
+                                <img
+                                    src={previewUrl}
+                                    alt="QR Preview"
+                                    className="img-fluid rounded-3 border bg-white p-2"
+                                    style={{ maxHeight: "210px", objectFit: "contain" }}
+                                />
+                            ) : (
+                                <div className="py-5 text-muted small d-flex flex-column align-items-center">
+                                    <Upload size={32} className="mb-2 opacity-50" />
+                                    <span>Select image to preview</span>
                                 </div>
-
-                                <div className="modal-footer border-top px-4 py-3 d-flex justify-content-end gap-2">
-                                    <button
-                                        type="button"
-                                        className="btn btn-outline-secondary"
-                                        onClick={() => setShowModal(false)}
-                                        disabled={saving}
-                                    >
-                                        Cancel
-                                    </button>
-                                    <button
-                                        type="submit"
-                                        className="btn btn-primary d-inline-flex align-items-center gap-2"
-                                        disabled={saving}
-                                    >
-                                        {saving ? (
-                                            <>
-                                                <span className="spinner-border spinner-border-sm" role="status"></span>
-                                                <span>Encrypting &amp; Saving...</span>
-                                            </>
-                                        ) : (
-                                            <>
-                                                <Lock size={15} />
-                                                <span>{editingQr ? "Save Changes" : "Upload & Encrypt QR"}</span>
-                                            </>
-                                        )}
-                                    </button>
-                                </div>
-                            </form>
+                            )}
                         </div>
                     </div>
                 </div>
-            )}
+            </PortalModal>
         </div>
     );
 }

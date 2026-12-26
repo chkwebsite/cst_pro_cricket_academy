@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import useCurrentUser from "../teams/useCurrentUser";
 import SubscriptionPaymentModal from "../components/SubscriptionPaymentModal";
+import PortalModal from "../components/PortalModal";
 import {
     Shield,
     RefreshCw,
@@ -667,176 +668,164 @@ export default function AcademySubscriptionsPage() {
             </div>
 
             {/* Modal: Give / Assign Subscription */}
-            {showAssignModal && (
-                <div className="modal show d-block" tabIndex="-1" style={{ backgroundColor: "rgba(0,0,0,0.5)" }}>
-                    <div className="modal-dialog modal-dialog-centered modal-lg">
-                        <div className="modal-content rounded-4 border-0 shadow">
-                            <div className="modal-header border-bottom px-4 pt-4 pb-3">
-                                <div>
-                                    <h5 className="modal-title fw-bold">Give Subscription Manually</h5>
-                                    <p className="text-muted small mb-0">Assign a SaaS plan to an academy with custom validity and payment tracking</p>
-                                </div>
-                                <button
-                                    type="button"
-                                    className="btn-close"
-                                    onClick={() => setShowAssignModal(false)}
-                                    disabled={submittingAssign}
-                                ></button>
-                            </div>
+            <PortalModal
+                isOpen={showAssignModal}
+                size="lg"
+                busy={submittingAssign}
+                icon={<Plus size={20} className="text-primary flex-shrink-0" />}
+                title="Give Subscription Manually"
+                subtitle="Assign a SaaS plan to an academy with custom validity and payment tracking"
+                ariaLabelledBy="assign-sub-modal-title"
+                onClose={() => setShowAssignModal(false)}
+                onSubmit={handleAssignSubmit}
+                footer={
+                    <>
+                        <button
+                            type="button"
+                            className="btn btn-outline-secondary"
+                            onClick={() => setShowAssignModal(false)}
+                            disabled={submittingAssign}
+                        >
+                            Cancel
+                        </button>
+                        <button
+                            type="submit"
+                            className="btn btn-primary d-inline-flex align-items-center justify-content-center gap-1.5"
+                            disabled={submittingAssign}
+                        >
+                            {submittingAssign ? "Assigning..." : "Confirm & Give Subscription"}
+                        </button>
+                    </>
+                }
+            >
+                <div className="row g-3">
+                    <div className="col-12 col-md-6">
+                        <label className="form-label fw-semibold small">
+                            Target Academy <span className="text-danger">*</span>
+                        </label>
+                        <select
+                            className="form-select"
+                            value={assignAcademyId}
+                            onChange={(e) => {
+                                const aId = Number(e.target.value);
+                                setAssignAcademyId(aId);
+                                const acad = subscriptions.find((s) => s.academy_id === aId);
+                                if (acad) {
+                                    setAssignRemarks(`Subscription given to ${acad.academy_name}`);
+                                }
+                            }}
+                            required
+                        >
+                            {subscriptions.map((s) => (
+                                <option key={s.academy_id} value={s.academy_id}>
+                                    {s.academy_name} ({s.academy_code})
+                                </option>
+                            ))}
+                        </select>
+                    </div>
 
-                            <form onSubmit={handleAssignSubmit}>
-                                <div className="modal-body px-4 py-3">
-                                    <div className="row g-3">
-                                        <div className="col-12 col-md-6">
-                                            <label className="form-label fw-semibold small">
-                                                Target Academy <span className="text-danger">*</span>
-                                            </label>
-                                            <select
-                                                className="form-select"
-                                                value={assignAcademyId}
-                                                onChange={(e) => {
-                                                    const aId = Number(e.target.value);
-                                                    setAssignAcademyId(aId);
-                                                    const acad = subscriptions.find((s) => s.academy_id === aId);
-                                                    if (acad) {
-                                                        setAssignRemarks(`Subscription given to ${acad.academy_name}`);
-                                                    }
-                                                }}
-                                                required
-                                            >
-                                                {subscriptions.map((s) => (
-                                                    <option key={s.academy_id} value={s.academy_id}>
-                                                        {s.academy_name} ({s.academy_code})
-                                                    </option>
-                                                ))}
-                                            </select>
-                                        </div>
+                    <div className="col-12 col-md-6">
+                        <label className="form-label fw-semibold small">
+                            Select Subscription Plan <span className="text-danger">*</span>
+                        </label>
+                        <select
+                            className="form-select"
+                            value={assignPlanId}
+                            onChange={(e) => {
+                                const pId = Number(e.target.value);
+                                setAssignPlanId(pId);
+                                const found = plans.find((p) => p.id === pId);
+                                if (found) setAssignAmount(found.price);
+                            }}
+                            required
+                        >
+                            {plans.map((p) => (
+                                <option key={p.id} value={p.id}>
+                                    {p.plan_name} ({p.duration_months} Month{p.duration_months > 1 ? "s" : ""}) — {formatINR(p.price)}
+                                </option>
+                            ))}
+                        </select>
+                    </div>
 
-                                        <div className="col-12 col-md-6">
-                                            <label className="form-label fw-semibold small">
-                                                Select Subscription Plan <span className="text-danger">*</span>
-                                            </label>
-                                            <select
-                                                className="form-select"
-                                                value={assignPlanId}
-                                                onChange={(e) => {
-                                                    const pId = Number(e.target.value);
-                                                    setAssignPlanId(pId);
-                                                    const found = plans.find((p) => p.id === pId);
-                                                    if (found) setAssignAmount(found.price);
-                                                }}
-                                                required
-                                            >
-                                                {plans.map((p) => (
-                                                    <option key={p.id} value={p.id}>
-                                                        {p.plan_name} ({p.duration_months} Month{p.duration_months > 1 ? "s" : ""}) — {formatINR(p.price)}
-                                                    </option>
-                                                ))}
-                                            </select>
-                                        </div>
+                    <div className="col-12 col-md-4">
+                        <label className="form-label fw-semibold small">
+                            Subscription Start Date <span className="text-danger">*</span>
+                        </label>
+                        <input
+                            type="date"
+                            className="form-control"
+                            value={assignStartDate}
+                            onChange={(e) => setAssignStartDate(e.target.value)}
+                            required
+                        />
+                    </div>
 
-                                        <div className="col-12 col-md-4">
-                                            <label className="form-label fw-semibold small">
-                                                Subscription Start Date <span className="text-danger">*</span>
-                                            </label>
-                                            <input
-                                                type="date"
-                                                className="form-control"
-                                                value={assignStartDate}
-                                                onChange={(e) => setAssignStartDate(e.target.value)}
-                                                required
-                                            />
-                                        </div>
+                    <div className="col-12 col-md-4">
+                        <label className="form-label fw-semibold small">
+                            Grace Period (Days)
+                        </label>
+                        <input
+                            type="number"
+                            min="0"
+                            max="30"
+                            className="form-control"
+                            value={assignGraceDays}
+                            onChange={(e) => setAssignGraceDays(Number(e.target.value))}
+                        />
+                    </div>
 
-                                        <div className="col-12 col-md-4">
-                                            <label className="form-label fw-semibold small">
-                                                Grace Period (Days)
-                                            </label>
-                                            <input
-                                                type="number"
-                                                min="0"
-                                                max="30"
-                                                className="form-control"
-                                                value={assignGraceDays}
-                                                onChange={(e) => setAssignGraceDays(Number(e.target.value))}
-                                            />
-                                        </div>
+                    <div className="col-12 col-md-4">
+                        <label className="form-label fw-semibold small">
+                            Amount Received (₹) <span className="text-danger">*</span>
+                        </label>
+                        <input
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            className="form-control"
+                            value={assignAmount}
+                            onChange={(e) => setAssignAmount(e.target.value)}
+                            required
+                        />
+                    </div>
 
-                                        <div className="col-12 col-md-4">
-                                            <label className="form-label fw-semibold small">
-                                                Amount Received (₹) <span className="text-danger">*</span>
-                                            </label>
-                                            <input
-                                                type="number"
-                                                step="0.01"
-                                                min="0"
-                                                className="form-control"
-                                                value={assignAmount}
-                                                onChange={(e) => setAssignAmount(e.target.value)}
-                                                required
-                                            />
-                                        </div>
+                    <div className="col-12 col-md-6">
+                        <label className="form-label fw-semibold small">Payment Mode</label>
+                        <select
+                            className="form-select"
+                            value={assignPaymentMode}
+                            onChange={(e) => setAssignPaymentMode(e.target.value)}
+                        >
+                            <option value="manual">Manual/Cash</option>
+                            <option value="qr_code">QR Code</option>
+                        </select>
+                    </div>
 
-                                        <div className="col-12 col-md-6">
-                                            <label className="form-label fw-semibold small">Payment Mode</label>
-                                            <select
-                                                className="form-select"
-                                                value={assignPaymentMode}
-                                                onChange={(e) => setAssignPaymentMode(e.target.value)}
-                                            >
-                                                <option value="manual">Manual/Cash</option>
-                                                <option value="qr_code">QR Code</option>
-                                            </select>
-                                        </div>
+                    <div className="col-12 col-md-6">
+                        <label className="form-label fw-semibold small">
+                            Transaction Reference / UTR (Optional)
+                        </label>
+                        <input
+                            type="text"
+                            className="form-control font-monospace"
+                            placeholder="e.g. UTR12345678 (auto-generated if blank)"
+                            value={assignTransactionId}
+                            onChange={(e) => setAssignTransactionId(e.target.value)}
+                        />
+                    </div>
 
-                                        <div className="col-12 col-md-6">
-                                            <label className="form-label fw-semibold small">
-                                                Transaction Reference / UTR (Optional)
-                                            </label>
-                                            <input
-                                                type="text"
-                                                className="form-control font-monospace"
-                                                placeholder="e.g. UTR12345678 (auto-generated if blank)"
-                                                value={assignTransactionId}
-                                                onChange={(e) => setAssignTransactionId(e.target.value)}
-                                            />
-                                        </div>
-
-                                        <div className="col-12">
-                                            <label className="form-label fw-semibold small">Remarks / Notes</label>
-                                            <textarea
-                                                className="form-control"
-                                                rows="2"
-                                                value={assignRemarks}
-                                                onChange={(e) => setAssignRemarks(e.target.value)}
-                                                placeholder="e.g. Offline cash payment received by Super Admin..."
-                                            ></textarea>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <div className="modal-footer border-top px-4 py-3">
-                                    <button
-                                        type="button"
-                                        className="btn btn-outline-secondary"
-                                        onClick={() => setShowAssignModal(false)}
-                                        disabled={submittingAssign}
-                                    >
-                                        Cancel
-                                    </button>
-                                    <button
-                                        type="submit"
-                                        className="btn btn-primary d-flex align-items-center gap-1.5"
-                                        disabled={submittingAssign}
-                                    >
-                                        {submittingAssign ? "Assigning..." : "Confirm & Give Subscription"}
-                                    </button>
-                                </div>
-                            </form>
-                        </div>
+                    <div className="col-12">
+                        <label className="form-label fw-semibold small">Remarks / Notes</label>
+                        <textarea
+                            className="form-control"
+                            rows="2"
+                            value={assignRemarks}
+                            onChange={(e) => setAssignRemarks(e.target.value)}
+                            placeholder="e.g. Offline cash payment received by Super Admin..."
+                        ></textarea>
                     </div>
                 </div>
-            )}
+            </PortalModal>
 
             {/* Shared Reusable Subscription Payment Popup (Renew / Extend / Recharge) */}
             <SubscriptionPaymentModal
@@ -854,72 +843,60 @@ export default function AcademySubscriptionsPage() {
             />
 
             {/* Modal: Status Change (Suspend / Cancel / Activate) */}
-            {showStatusModal && statusTarget && (
-                <div className="modal show d-block" tabIndex="-1" style={{ backgroundColor: "rgba(0,0,0,0.5)" }}>
-                    <div className="modal-dialog modal-dialog-centered">
-                        <div className="modal-content rounded-4 border-0 shadow">
-                            <div className="modal-header border-bottom px-4 pt-4 pb-3">
-                                <div>
-                                    <h5 className="modal-title fw-bold">Update Subscription Status</h5>
-                                    <p className="text-muted small mb-0">{statusTarget.academy_name}</p>
-                                </div>
-                                <button
-                                    type="button"
-                                    className="btn-close"
-                                    onClick={() => setShowStatusModal(false)}
-                                    disabled={submittingStatus}
-                                ></button>
-                            </div>
-
-                            <form onSubmit={handleStatusSubmit}>
-                                <div className="modal-body px-4 py-3">
-                                    <div className="mb-3">
-                                        <label className="form-label fw-semibold small">New Status</label>
-                                        <select
-                                            className="form-select"
-                                            value={targetNewStatus}
-                                            onChange={(e) => setTargetNewStatus(e.target.value)}
-                                        >
-                                            <option value="active">Active</option>
-                                            <option value="suspended">Suspended</option>
-                                            <option value="cancelled">Cancelled</option>
-                                        </select>
-                                    </div>
-
-                                    <div className="mb-3">
-                                        <label className="form-label fw-semibold small">Reason / Remarks</label>
-                                        <textarea
-                                            className="form-control"
-                                            rows="2"
-                                            value={statusReason}
-                                            onChange={(e) => setStatusReason(e.target.value)}
-                                            required
-                                        ></textarea>
-                                    </div>
-                                </div>
-
-                                <div className="modal-footer border-top px-4 py-3">
-                                    <button
-                                        type="button"
-                                        className="btn btn-outline-secondary"
-                                        onClick={() => setShowStatusModal(false)}
-                                        disabled={submittingStatus}
-                                    >
-                                        Cancel
-                                    </button>
-                                    <button
-                                        type="submit"
-                                        className="btn btn-primary"
-                                        disabled={submittingStatus}
-                                    >
-                                        {submittingStatus ? "Updating..." : "Update Status"}
-                                    </button>
-                                </div>
-                            </form>
-                        </div>
-                    </div>
+            <PortalModal
+                isOpen={Boolean(showStatusModal && statusTarget)}
+                size="md"
+                busy={submittingStatus}
+                icon={<Shield size={20} className="text-primary flex-shrink-0" />}
+                title="Update Subscription Status"
+                subtitle={statusTarget?.academy_name || ""}
+                ariaLabelledBy="status-sub-modal-title"
+                onClose={() => setShowStatusModal(false)}
+                onSubmit={handleStatusSubmit}
+                footer={
+                    <>
+                        <button
+                            type="button"
+                            className="btn btn-outline-secondary"
+                            onClick={() => setShowStatusModal(false)}
+                            disabled={submittingStatus}
+                        >
+                            Cancel
+                        </button>
+                        <button
+                            type="submit"
+                            className="btn btn-primary"
+                            disabled={submittingStatus}
+                        >
+                            {submittingStatus ? "Updating..." : "Update Status"}
+                        </button>
+                    </>
+                }
+            >
+                <div className="mb-3">
+                    <label className="form-label fw-semibold small">New Status</label>
+                    <select
+                        className="form-select"
+                        value={targetNewStatus}
+                        onChange={(e) => setTargetNewStatus(e.target.value)}
+                    >
+                        <option value="active">Active</option>
+                        <option value="suspended">Suspended</option>
+                        <option value="cancelled">Cancelled</option>
+                    </select>
                 </div>
-            )}
+
+                <div className="mb-1">
+                    <label className="form-label fw-semibold small">Reason / Remarks</label>
+                    <textarea
+                        className="form-control"
+                        rows="2"
+                        value={statusReason}
+                        onChange={(e) => setStatusReason(e.target.value)}
+                        required
+                    ></textarea>
+                </div>
+            </PortalModal>
         </div>
     );
 }

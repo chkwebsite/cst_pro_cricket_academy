@@ -286,25 +286,33 @@ export default function SubscriptionPaymentModal({
             >
                 {/* Sticky Modal Header */}
                 <div
-                    className="modal-header border-bottom px-3 px-sm-4 py-3 d-flex align-items-start justify-content-between gap-3 bg-white"
-                    style={{ flexShrink: 0 }}
+                    className="modal-header border-bottom px-3 px-sm-4 py-3 bg-white"
+                    style={{
+                        flexShrink: 0,
+                        display: "flex",
+                        flexWrap: "nowrap",
+                        alignItems: "flex-start",
+                        justifyContent: "space-between",
+                        gap: "12px",
+                    }}
                 >
-                    <div className="min-w-0 flex-grow-1">
+                    <div style={{ minWidth: 0, flex: "1 1 0%" }}>
                         <h5
                             id="sub-payment-modal-title"
                             className="modal-title fw-bold d-flex align-items-center gap-2 mb-1 fs-6 fs-sm-5"
+                            style={{ minWidth: 0 }}
                         >
                             <CreditCard size={20} className="text-primary flex-shrink-0" />
-                            <span className="text-truncate">{titleText}</span>
+                            <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>{titleText}</span>
                         </h5>
-                        <p className="text-muted small mb-0 text-truncate">
+                        <p className="text-muted small mb-0" style={{ lineHeight: 1.35, overflowWrap: "anywhere" }}>
                             {targetAcademy?.academy_name || "Your Academy"}
                             {targetAcademy?.academy_code ? ` (${targetAcademy.academy_code})` : ""}
                         </p>
                     </div>
                     <button
                         type="button"
-                        className="btn btn-sm btn-outline-secondary rounded-circle p-1.5 d-inline-flex align-items-center justify-content-center flex-shrink-0"
+                        className="btn btn-sm btn-outline-secondary rounded-circle p-0 d-inline-flex align-items-center justify-content-center flex-shrink-0"
                         style={{ width: "32px", height: "32px" }}
                         aria-label="Close modal"
                         onClick={onClose}

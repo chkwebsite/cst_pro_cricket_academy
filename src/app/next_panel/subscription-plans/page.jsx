@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import useCurrentUser from "../teams/useCurrentUser";
 import SubscriptionPaymentModal from "../components/SubscriptionPaymentModal";
+import PortalModal from "../components/PortalModal";
 import {
     Layers,
     Plus,
@@ -404,155 +405,143 @@ export default function SubscriptionPlansPage() {
             />
 
             {/* Modal: Create / Edit Plan (Super Admin only) */}
-            {isSuper && showModal && (
-                <div className="modal show d-block" tabIndex="-1" style={{ backgroundColor: "rgba(0,0,0,0.5)" }}>
-                    <div className="modal-dialog modal-dialog-centered modal-lg">
-                        <div className="modal-content rounded-4 border-0 shadow">
-                            <div className="modal-header border-bottom px-4 pt-4 pb-3">
-                                <h5 className="modal-title fw-bold">
-                                    {editingPlan ? "Edit Subscription Plan" : "Create New Subscription Plan"}
-                                </h5>
-                                <button
-                                    type="button"
-                                    className="btn-close"
-                                    onClick={() => setShowModal(false)}
-                                    disabled={saving}
-                                ></button>
-                            </div>
+            <PortalModal
+                isOpen={Boolean(isSuper && showModal)}
+                size="lg"
+                busy={saving}
+                icon={<Layers size={20} className="text-primary flex-shrink-0" />}
+                title={editingPlan ? "Edit Subscription Plan" : "Create New Subscription Plan"}
+                ariaLabelledBy="plan-form-modal-title"
+                onClose={() => setShowModal(false)}
+                onSubmit={handleSubmit}
+                footer={
+                    <>
+                        <button
+                            type="button"
+                            className="btn btn-outline-secondary"
+                            onClick={() => setShowModal(false)}
+                            disabled={saving}
+                        >
+                            Cancel
+                        </button>
+                        <button
+                            type="submit"
+                            className="btn btn-primary d-inline-flex align-items-center justify-content-center gap-2"
+                            disabled={saving}
+                        >
+                            {saving ? (
+                                <>
+                                    <span className="spinner-border spinner-border-sm" role="status"></span>
+                                    Saving...
+                                </>
+                            ) : editingPlan ? (
+                                "Update Plan"
+                            ) : (
+                                "Create Plan"
+                            )}
+                        </button>
+                    </>
+                }
+            >
+                <div className="row g-3">
+                    <div className="col-12 col-md-6">
+                        <label className="form-label fw-semibold small">
+                            Plan Name <span className="text-danger">*</span>
+                        </label>
+                        <input
+                            type="text"
+                            className="form-control"
+                            placeholder="e.g. Monthly Plan, Yearly Pro"
+                            value={formData.plan_name}
+                            onChange={(e) => setFormData({ ...formData, plan_name: e.target.value })}
+                            required
+                        />
+                    </div>
 
-                            <form onSubmit={handleSubmit}>
-                                <div className="modal-body px-4 py-3">
-                                    <div className="row g-3">
-                                        <div className="col-12 col-md-6">
-                                            <label className="form-label fw-semibold small">
-                                                Plan Name <span className="text-danger">*</span>
-                                            </label>
-                                            <input
-                                                type="text"
-                                                className="form-control"
-                                                placeholder="e.g. Monthly Plan, Yearly Pro"
-                                                value={formData.plan_name}
-                                                onChange={(e) => setFormData({ ...formData, plan_name: e.target.value })}
-                                                required
-                                            />
-                                        </div>
+                    <div className="col-12 col-md-6">
+                        <label className="form-label fw-semibold small">
+                            Plan Code
+                        </label>
+                        <input
+                            type="text"
+                            className="form-control font-monospace"
+                            placeholder="e.g. PLAN_MONTHLY (auto-generated if blank)"
+                            value={formData.plan_code}
+                            onChange={(e) => setFormData({ ...formData, plan_code: e.target.value })}
+                        />
+                    </div>
 
-                                        <div className="col-12 col-md-6">
-                                            <label className="form-label fw-semibold small">
-                                                Plan Code
-                                            </label>
-                                            <input
-                                                type="text"
-                                                className="form-control font-monospace"
-                                                placeholder="e.g. PLAN_MONTHLY (auto-generated if blank)"
-                                                value={formData.plan_code}
-                                                onChange={(e) => setFormData({ ...formData, plan_code: e.target.value })}
-                                            />
-                                        </div>
+                    <div className="col-12 col-md-4">
+                        <label className="form-label fw-semibold small">
+                            Duration (Months) <span className="text-danger">*</span>
+                        </label>
+                        <input
+                            type="number"
+                            min="1"
+                            max="60"
+                            className="form-control"
+                            value={formData.duration_months}
+                            onChange={(e) => setFormData({ ...formData, duration_months: e.target.value })}
+                            required
+                        />
+                        <small className="text-muted" style={{ fontSize: "var(--fs-sm)" }}>
+                            1 = Monthly, 3 = Quarterly, 6 = Half-Yearly, 12 = Yearly
+                        </small>
+                    </div>
 
-                                        <div className="col-12 col-md-4">
-                                            <label className="form-label fw-semibold small">
-                                                Duration (Months) <span className="text-danger">*</span>
-                                            </label>
-                                            <input
-                                                type="number"
-                                                min="1"
-                                                max="60"
-                                                className="form-control"
-                                                value={formData.duration_months}
-                                                onChange={(e) => setFormData({ ...formData, duration_months: e.target.value })}
-                                                required
-                                            />
-                                            <small className="text-muted" style={{ fontSize: "var(--fs-sm)" }}>
-                                                1 = Monthly, 3 = Quarterly, 6 = Half-Yearly, 12 = Yearly
-                                            </small>
-                                        </div>
+                    <div className="col-12 col-md-4">
+                        <label className="form-label fw-semibold small">
+                            Price (₹ INR) <span className="text-danger">*</span>
+                        </label>
+                        <input
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            className="form-control"
+                            placeholder="e.g. 2999"
+                            value={formData.price}
+                            onChange={(e) => setFormData({ ...formData, price: e.target.value })}
+                            required
+                        />
+                    </div>
 
-                                        <div className="col-12 col-md-4">
-                                            <label className="form-label fw-semibold small">
-                                                Price (₹ INR) <span className="text-danger">*</span>
-                                            </label>
-                                            <input
-                                                type="number"
-                                                step="0.01"
-                                                min="0"
-                                                className="form-control"
-                                                placeholder="e.g. 2999"
-                                                value={formData.price}
-                                                onChange={(e) => setFormData({ ...formData, price: e.target.value })}
-                                                required
-                                            />
-                                        </div>
+                    <div className="col-12 col-md-4">
+                        <label className="form-label fw-semibold small">Status</label>
+                        <select
+                            className="form-select"
+                            value={formData.status}
+                            onChange={(e) => setFormData({ ...formData, status: Number(e.target.value) })}
+                        >
+                            <option value={1}>Active</option>
+                            <option value={0}>Inactive</option>
+                        </select>
+                    </div>
 
-                                        <div className="col-12 col-md-4">
-                                            <label className="form-label fw-semibold small">Status</label>
-                                            <select
-                                                className="form-select"
-                                                value={formData.status}
-                                                onChange={(e) => setFormData({ ...formData, status: Number(e.target.value) })}
-                                            >
-                                                <option value={1}>Active</option>
-                                                <option value={0}>Inactive</option>
-                                            </select>
-                                        </div>
+                    <div className="col-12">
+                        <label className="form-label fw-semibold small">Description</label>
+                        <textarea
+                            className="form-control"
+                            rows="2"
+                            placeholder="Brief overview of who this plan is suitable for..."
+                            value={formData.description}
+                            onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                        ></textarea>
+                    </div>
 
-                                        <div className="col-12">
-                                            <label className="form-label fw-semibold small">Description</label>
-                                            <textarea
-                                                className="form-control"
-                                                rows="2"
-                                                placeholder="Brief overview of who this plan is suitable for..."
-                                                value={formData.description}
-                                                onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                                            ></textarea>
-                                        </div>
-
-                                        <div className="col-12">
-                                            <label className="form-label fw-semibold small">
-                                                Features Included (One feature per line)
-                                            </label>
-                                            <textarea
-                                                className="form-control font-monospace"
-                                                rows="5"
-                                                placeholder="Full Player Management&#10;Branch & Batch Management&#10;Player Attendance & Performance&#10;Fee Status Matrix&#10;5-Day Grace Period"
-                                                value={formData.features}
-                                                onChange={(e) => setFormData({ ...formData, features: e.target.value })}
-                                            ></textarea>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <div className="modal-footer border-top px-4 py-3">
-                                    <button
-                                        type="button"
-                                        className="btn btn-outline-secondary"
-                                        onClick={() => setShowModal(false)}
-                                        disabled={saving}
-                                    >
-                                        Cancel
-                                    </button>
-                                    <button
-                                        type="submit"
-                                        className="btn btn-primary d-flex align-items-center gap-2"
-                                        disabled={saving}
-                                    >
-                                        {saving ? (
-                                            <>
-                                                <span className="spinner-border spinner-border-sm" role="status"></span>
-                                                Saving...
-                                            </>
-                                        ) : editingPlan ? (
-                                            "Update Plan"
-                                        ) : (
-                                            "Create Plan"
-                                        )}
-                                    </button>
-                                </div>
-                            </form>
-                        </div>
+                    <div className="col-12">
+                        <label className="form-label fw-semibold small">
+                            Features Included (One feature per line)
+                        </label>
+                        <textarea
+                            className="form-control font-monospace"
+                            rows="5"
+                            placeholder="Full Player Management&#10;Branch & Batch Management&#10;Player Attendance & Performance&#10;Fee Status Matrix&#10;5-Day Grace Period"
+                            value={formData.features}
+                            onChange={(e) => setFormData({ ...formData, features: e.target.value })}
+                        ></textarea>
                     </div>
                 </div>
-            )}
+            </PortalModal>
         </div>
     );
 }

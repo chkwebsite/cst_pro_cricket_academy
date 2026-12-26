@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import useCurrentUser from "../teams/useCurrentUser";
+import PortalModal from "../components/PortalModal";
 import {
     CreditCard,
     RefreshCw,
@@ -460,173 +461,153 @@ export default function SubscriptionPaymentsPage() {
             </div>
 
             {/* Modal: Verify Pending Subscription Payment (Super Admin ONLY) */}
-            {isSuper && verifyTarget && (
-                <div className="modal show d-block" tabIndex="-1" role="dialog" aria-modal="true" style={{ backgroundColor: "rgba(0,0,0,0.5)", zIndex: 1055 }}>
-                    <div className="modal-dialog modal-dialog-centered">
-                        <div className="modal-content rounded-4 border-0 shadow">
-                            <div className="modal-header border-bottom px-4 pt-4 pb-3">
-                                <div>
-                                    <h5 className="modal-title fw-bold">
-                                        {verifyAction === "approve" ? "Approve Payment & Activate Subscription" : "Reject Subscription Payment"}
-                                    </h5>
-                                    <p className="text-muted small mb-0">
-                                        {verifyTarget.academy_name} — {verifyTarget.invoice_number}
-                                    </p>
-                                </div>
-                                <button
-                                    type="button"
-                                    className="btn-close"
-                                    onClick={() => setVerifyTarget(null)}
-                                    disabled={verifying}
-                                ></button>
-                            </div>
-                            <form onSubmit={handleVerifySubmit}>
-                                <div className="modal-body px-4 py-3 small">
-                                    <div className="p-3 bg-light rounded-3 border mb-3">
-                                        <div><strong>Plan:</strong> {verifyTarget.plan_name || "Extension"}</div>
-                                        <div><strong>Amount:</strong> {formatINR(verifyTarget.transaction_amount ?? verifyTarget.amount)}</div>
-                                        <div><strong>Payment Mode:</strong> {verifyTarget.payment_mode_label || verifyTarget.payment_mode}</div>
-                                        <div><strong>Reference / UTR:</strong> {verifyTarget.payment_reference || verifyTarget.transaction_id || "—"}</div>
-                                    </div>
-                                    <label className="form-label fw-semibold">
-                                        {verifyAction === "approve" ? "Approval Remarks" : "Rejection Reason"} {verifyAction === "reject" && <span className="text-danger">*</span>}
-                                    </label>
-                                    <textarea
-                                        className="form-control"
-                                        rows="2"
-                                        value={verifyRemarks}
-                                        onChange={(e) => setVerifyRemarks(e.target.value)}
-                                        required={verifyAction === "reject"}
-                                        placeholder={verifyAction === "approve" ? "Optional approval note..." : "Reason for rejecting this payment..."}
-                                    ></textarea>
-                                </div>
-                                <div className="modal-footer border-top px-4 py-3">
-                                    <button type="button" className="btn btn-outline-secondary" onClick={() => setVerifyTarget(null)} disabled={verifying}>
-                                        Cancel
-                                    </button>
-                                    <button
-                                        type="submit"
-                                        className={`btn ${verifyAction === "approve" ? "btn-success" : "btn-danger"}`}
-                                        disabled={verifying}
-                                    >
-                                        {verifying ? "Processing..." : verifyAction === "approve" ? "Confirm Approval & Activate" : "Confirm Rejection"}
-                                    </button>
-                                </div>
-                            </form>
+            <PortalModal
+                isOpen={Boolean(isSuper && verifyTarget)}
+                size="md"
+                busy={verifying}
+                icon={<CreditCard size={20} className="text-primary flex-shrink-0" />}
+                title={verifyAction === "approve" ? "Approve Payment & Activate Subscription" : "Reject Subscription Payment"}
+                subtitle={verifyTarget ? `${verifyTarget.academy_name} — ${verifyTarget.invoice_number}` : ""}
+                ariaLabelledBy="verify-payment-modal-title"
+                onClose={() => setVerifyTarget(null)}
+                onSubmit={handleVerifySubmit}
+                footer={
+                    <>
+                        <button type="button" className="btn btn-outline-secondary" onClick={() => setVerifyTarget(null)} disabled={verifying}>
+                            Cancel
+                        </button>
+                        <button
+                            type="submit"
+                            className={`btn ${verifyAction === "approve" ? "btn-success" : "btn-danger"}`}
+                            disabled={verifying}
+                        >
+                            {verifying ? "Processing..." : verifyAction === "approve" ? "Confirm Approval & Activate" : "Confirm Rejection"}
+                        </button>
+                    </>
+                }
+            >
+                {verifyTarget && (
+                    <>
+                        <div className="p-3 bg-light rounded-3 border mb-3 small">
+                            <div><strong>Plan:</strong> {verifyTarget.plan_name || "Extension"}</div>
+                            <div><strong>Amount:</strong> {formatINR(verifyTarget.transaction_amount ?? verifyTarget.amount)}</div>
+                            <div><strong>Payment Mode:</strong> {verifyTarget.payment_mode_label || verifyTarget.payment_mode}</div>
+                            <div><strong>Reference / UTR:</strong> {verifyTarget.payment_reference || verifyTarget.transaction_id || "—"}</div>
                         </div>
-                    </div>
-                </div>
-            )}
+                        <label className="form-label fw-semibold small">
+                            {verifyAction === "approve" ? "Approval Remarks" : "Rejection Reason"} {verifyAction === "reject" && <span className="text-danger">*</span>}
+                        </label>
+                        <textarea
+                            className="form-control"
+                            rows="2"
+                            value={verifyRemarks}
+                            onChange={(e) => setVerifyRemarks(e.target.value)}
+                            required={verifyAction === "reject"}
+                            placeholder={verifyAction === "approve" ? "Optional approval note..." : "Reason for rejecting this payment..."}
+                        ></textarea>
+                    </>
+                )}
+            </PortalModal>
 
             {/* Modal: Record Manual Payment (Super Admin ONLY) */}
-            {isSuper && showModal && (
-                <div className="modal show d-block" tabIndex="-1" style={{ backgroundColor: "rgba(0,0,0,0.5)" }}>
-                    <div className="modal-dialog modal-dialog-centered">
-                        <div className="modal-content rounded-4 border-0 shadow">
-                            <div className="modal-header border-bottom px-4 pt-4 pb-3">
-                                <h5 className="modal-title fw-bold">Record Manual Subscription Payment</h5>
-                                <button
-                                    type="button"
-                                    className="btn-close"
-                                    onClick={() => setShowModal(false)}
-                                    disabled={submitting}
-                                ></button>
-                            </div>
+            <PortalModal
+                isOpen={Boolean(isSuper && showModal)}
+                size="md"
+                busy={submitting}
+                icon={<CreditCard size={20} className="text-primary flex-shrink-0" />}
+                title="Record Manual Subscription Payment"
+                ariaLabelledBy="record-payment-modal-title"
+                onClose={() => setShowModal(false)}
+                onSubmit={handleRecordPayment}
+                footer={
+                    <>
+                        <button
+                            type="button"
+                            className="btn btn-outline-secondary"
+                            onClick={() => setShowModal(false)}
+                            disabled={submitting}
+                        >
+                            Cancel
+                        </button>
+                        <button
+                            type="submit"
+                            className="btn btn-primary"
+                            disabled={submitting}
+                        >
+                            {submitting ? "Recording..." : "Record Payment"}
+                        </button>
+                    </>
+                }
+            >
+                <div className="mb-3">
+                    <label className="form-label fw-semibold small">
+                        Academy <span className="text-danger">*</span>
+                    </label>
+                    <select
+                        className="form-select"
+                        value={formData.academy_id}
+                        onChange={(e) => setFormData({ ...formData, academy_id: e.target.value })}
+                        required
+                    >
+                        {academies.map((a) => (
+                            <option key={a.id} value={a.id}>
+                                {a.academy_name} ({a.academy_code})
+                            </option>
+                        ))}
+                    </select>
+                </div>
 
-                            <form onSubmit={handleRecordPayment}>
-                                <div className="modal-body px-4 py-3">
-                                    <div className="mb-3">
-                                        <label className="form-label fw-semibold small">
-                                            Academy <span className="text-danger">*</span>
-                                        </label>
-                                        <select
-                                            className="form-select"
-                                            value={formData.academy_id}
-                                            onChange={(e) => setFormData({ ...formData, academy_id: e.target.value })}
-                                            required
-                                        >
-                                            {academies.map((a) => (
-                                                <option key={a.id} value={a.id}>
-                                                    {a.academy_name} ({a.academy_code})
-                                                </option>
-                                            ))}
-                                        </select>
-                                    </div>
-
-                                    <div className="row g-2 mb-3">
-                                        <div className="col-6">
-                                            <label className="form-label fw-semibold small">
-                                                Amount (₹) <span className="text-danger">*</span>
-                                            </label>
-                                            <input
-                                                type="number"
-                                                step="0.01"
-                                                min="0"
-                                                className="form-control"
-                                                placeholder="e.g. 27999"
-                                                value={formData.amount}
-                                                onChange={(e) => setFormData({ ...formData, amount: e.target.value })}
-                                                required
-                                            />
-                                        </div>
-                                        <div className="col-6">
-                                            <label className="form-label fw-semibold small">Payment Mode</label>
-                                            <select
-                                                className="form-select"
-                                                value={formData.payment_mode}
-                                                onChange={(e) => setFormData({ ...formData, payment_mode: e.target.value })}
-                                            >
-                                                <option value="manual">Manual/Cash</option>
-                                                <option value="qr_code">QR Code</option>
-                                            </select>
-                                        </div>
-                                    </div>
-
-                                    <div className="mb-3">
-                                        <label className="form-label fw-semibold small">Transaction Reference / UTR</label>
-                                        <input
-                                            type="text"
-                                            className="form-control font-monospace"
-                                            placeholder="e.g. UTR12345678 (optional)"
-                                            value={formData.transaction_id}
-                                            onChange={(e) => setFormData({ ...formData, transaction_id: e.target.value })}
-                                        />
-                                    </div>
-
-                                    <div className="mb-3">
-                                        <label className="form-label fw-semibold small">Remarks</label>
-                                        <textarea
-                                            className="form-control"
-                                            rows="2"
-                                            placeholder="Notes regarding this payment..."
-                                            value={formData.remarks}
-                                            onChange={(e) => setFormData({ ...formData, remarks: e.target.value })}
-                                        ></textarea>
-                                    </div>
-                                </div>
-
-                                <div className="modal-footer border-top px-4 py-3">
-                                    <button
-                                        type="button"
-                                        className="btn btn-outline-secondary"
-                                        onClick={() => setShowModal(false)}
-                                        disabled={submitting}
-                                    >
-                                        Cancel
-                                    </button>
-                                    <button
-                                        type="submit"
-                                        className="btn btn-primary"
-                                        disabled={submitting}
-                                    >
-                                        {submitting ? "Recording..." : "Record Payment"}
-                                    </button>
-                                </div>
-                            </form>
-                        </div>
+                <div className="row g-2 mb-3">
+                    <div className="col-6">
+                        <label className="form-label fw-semibold small">
+                            Amount (₹) <span className="text-danger">*</span>
+                        </label>
+                        <input
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            className="form-control"
+                            placeholder="e.g. 27999"
+                            value={formData.amount}
+                            onChange={(e) => setFormData({ ...formData, amount: e.target.value })}
+                            required
+                        />
+                    </div>
+                    <div className="col-6">
+                        <label className="form-label fw-semibold small">Payment Mode</label>
+                        <select
+                            className="form-select"
+                            value={formData.payment_mode}
+                            onChange={(e) => setFormData({ ...formData, payment_mode: e.target.value })}
+                        >
+                            <option value="manual">Manual/Cash</option>
+                            <option value="qr_code">QR Code</option>
+                        </select>
                     </div>
                 </div>
-            )}
+
+                <div className="mb-3">
+                    <label className="form-label fw-semibold small">Transaction Reference / UTR</label>
+                    <input
+                        type="text"
+                        className="form-control font-monospace"
+                        placeholder="e.g. UTR12345678 (optional)"
+                        value={formData.transaction_id}
+                        onChange={(e) => setFormData({ ...formData, transaction_id: e.target.value })}
+                    />
+                </div>
+
+                <div className="mb-1">
+                    <label className="form-label fw-semibold small">Remarks</label>
+                    <textarea
+                        className="form-control"
+                        rows="2"
+                        placeholder="Notes regarding this payment..."
+                        value={formData.remarks}
+                        onChange={(e) => setFormData({ ...formData, remarks: e.target.value })}
+                    ></textarea>
+                </div>
+            </PortalModal>
         </div>
     );
 }
