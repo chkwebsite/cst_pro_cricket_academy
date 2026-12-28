@@ -2,7 +2,20 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Building2, Users, Trophy, MapPin, ShieldCheck, PlusCircle, ArrowRight } from "lucide-react";
+import {
+  ArrowRight,
+  ArrowUpRight,
+  Building2,
+  Database,
+  ExternalLink,
+  MapPin,
+  PlusCircle,
+  ShieldCheck,
+  Trophy,
+  Users,
+} from "lucide-react";
+import StatsDirectoryModal from "./StatsDirectoryModal";
+import styles from "./StatsSection.module.css";
 
 export default function StatsSection({ initialStats = null }) {
   const [stats, setStats] = useState(
@@ -14,6 +27,7 @@ export default function StatsSection({ initialStats = null }) {
       branches: 0,
     }
   );
+  const [activeModal, setActiveModal] = useState(null);
 
   useEffect(() => {
     if (initialStats?.available) return;
@@ -36,173 +50,268 @@ export default function StatsSection({ initialStats = null }) {
   const metricCards = stats.available
     ? [
         {
+          id: "academies",
           icon: Building2,
           value: String(stats.academies),
           label: "Active Academies",
           sub: "Live tenants on CST Sports MIS",
+          accentClass: styles.accentTeal,
+          actionType: "modal",
+          modalKey: "academies",
+          actionLabel: "View Active Academies",
         },
         {
+          id: "players",
           icon: Users,
           value: String(stats.players),
           label: "Registered Players",
           sub: "Verified active database records",
+          accentClass: styles.accentBlue,
+          actionType: "static",
+          staticTag: "Verified Roster",
         },
         {
+          id: "matches",
           icon: Trophy,
           value: String(stats.matches),
           label: "Managed Matches",
           sub: "Live & scheduled matches",
+          accentClass: styles.accentAmber,
+          actionType: "external-link",
+          href: "/matches",
+          actionLabel: "Open Matches",
         },
         {
+          id: "branches",
           icon: MapPin,
           value: String(stats.branches),
           label: "Active Branches",
           sub: "Multi-campus academy locations",
+          accentClass: styles.accentEmerald,
+          actionType: "modal",
+          modalKey: "branches",
+          actionLabel: "View Active Branches",
         },
       ]
     : [
         {
+          id: "architecture",
           icon: Building2,
           value: "Multi-Tenant",
           label: "Cloud Academy Architecture",
           sub: "Academy-wise isolated workspaces",
+          accentClass: styles.accentTeal,
+          actionType: "static",
+          staticTag: "Cloud Ready",
         },
         {
+          id: "portals",
           icon: Users,
           value: "Role-Based",
           label: "Unified Portals",
           sub: "Admins, Coaches, Staff & Players",
+          accentClass: styles.accentBlue,
+          actionType: "static",
+          staticTag: "Access Control",
         },
         {
+          id: "fees",
           icon: Trophy,
           value: "12-Month Matrix",
           label: "Structured Fee Control",
           sub: "Invoices, receipts & due tracking",
+          accentClass: styles.accentAmber,
+          actionType: "static",
+          staticTag: "Automated Ledger",
         },
         {
+          id: "sync",
           icon: ShieldCheck,
           value: "Web + Android",
           label: "Synchronized MIS Operations",
           sub: "Live & offline-resilient mobile app",
+          accentClass: styles.accentEmerald,
+          actionType: "static",
+          staticTag: "Real-Time Sync",
         },
       ];
 
   return (
-    <section
-      style={{
-        background: "#10243A",
-        color: "#FFFFFF",
-        padding: "44px 0",
-        borderBottom: "1px solid rgba(255,255,255,0.08)",
-      }}
-      aria-label="Verified Platform Statistics"
-    >
-      <div className="saas-container">
-        <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-          <span
-            style={{
-              fontSize: "11.5px",
-              fontWeight: 700,
-              letterSpacing: "0.1em",
-              textTransform: "uppercase",
-              color: "#5EE6D0",
-            }}
-          >
-            {stats.available
-              ? "Live Verified Database Metrics"
-              : "Cloud Platform Architecture"}
-          </span>
-          <span style={{ fontSize: "12px", color: "#9FB0C4" }}>
-            {stats.available
-              ? "Real-time counts queried directly from MySQL"
-              : "Multi-branch SaaS architecture built for Indian academies"}
-          </span>
-        </div>
+    <>
+      <section
+        className={styles.section}
+        aria-label="Verified Platform Statistics"
+      >
+        <div className={`saas-container ${styles.inner}`}>
+          <div className={styles.headerBar}>
+            <span className={styles.eyebrowBadge}>
+              <span className={styles.liveDot} aria-hidden="true" />
+              <span>
+                {stats.available
+                  ? "Live Verified Database Metrics"
+                  : "Cloud Platform Architecture"}
+              </span>
+            </span>
 
-        <div className="row g-3">
-          {metricCards.map((item) => {
-            const Icon = item.icon;
-            return (
-              <div key={item.label} className="col-6 col-md-4 col-lg">
-                <div
-                  style={{
-                    background: "rgba(255,255,255,0.06)",
-                    border: "1px solid rgba(255,255,255,0.12)",
-                    borderRadius: "14px",
-                    padding: "18px 16px",
-                    height: "100%",
-                  }}
-                >
-                  <div className="d-flex align-items-center justify-content-between mb-2">
-                    <span style={{ fontSize: "12px", color: "#B9C7D8", fontWeight: 600 }}>
-                      {item.label}
-                    </span>
-                    <Icon size={17} color="#FF6B35" />
+            {!stats.available && (
+              <span className={styles.subNote}>
+                <Database size={14} color="#5EE6D0" aria-hidden="true" />
+                <span>Multi-branch SaaS architecture built for Indian academies</span>
+              </span>
+            )}
+          </div>
+
+          <div className={styles.tilesGrid}>
+            {metricCards.map((item, idx) => {
+              const Icon = item.icon;
+              const tileStyle = { "--tile-index": idx };
+
+              const cardContent = (
+                <>
+                  <div>
+                    <div className={styles.tileTop}>
+                      <span className={styles.tileLabel}>{item.label}</span>
+                      <span className={styles.iconBox}>
+                        <Icon size={18} aria-hidden="true" />
+                      </span>
+                    </div>
+
+                    <div className={styles.tileValue}>{item.value}</div>
+                    <div className={styles.tileSub}>{item.sub}</div>
                   </div>
+
+                  <div className={styles.tileFooter}>
+                    {item.actionType === "modal" && (
+                      <>
+                        <span className={styles.tileActionHint}>
+                          <span>{item.actionLabel}</span>
+                        </span>
+                        <ArrowUpRight
+                          size={14}
+                          className={styles.tileActionArrow}
+                          color="var(--tile-accent)"
+                          aria-hidden="true"
+                        />
+                      </>
+                    )}
+
+                    {item.actionType === "external-link" && (
+                      <>
+                        <span className={styles.tileActionHint}>
+                          <span>{item.actionLabel}</span>
+                        </span>
+                        <ExternalLink
+                          size={14}
+                          className={styles.tileActionArrow}
+                          color="var(--tile-accent)"
+                          aria-hidden="true"
+                        />
+                      </>
+                    )}
+
+                    {item.actionType === "static" && (
+                      <span className={styles.tileStaticTag}>{item.staticTag}</span>
+                    )}
+                  </div>
+                </>
+              );
+
+              if (item.actionType === "external-link") {
+                return (
+                  <div key={item.id}>
+                    <Link
+                      href={item.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={`${styles.tile} ${item.accentClass} ${styles.tileInteractive}`}
+                      style={tileStyle}
+                      aria-label={`${item.label} (${item.value}) — open matches page in a new tab`}
+                    >
+                      {cardContent}
+                    </Link>
+                  </div>
+                );
+              }
+
+              if (item.actionType === "modal") {
+                return (
+                  <div key={item.id}>
+                    <button
+                      type="button"
+                      onClick={() => setActiveModal(item.modalKey)}
+                      className={`${styles.tile} ${item.accentClass} ${styles.tileInteractive}`}
+                      style={tileStyle}
+                      aria-label={`${item.label} (${item.value}) — open list popup`}
+                    >
+                      {cardContent}
+                    </button>
+                  </div>
+                );
+              }
+
+              return (
+                <div key={item.id}>
                   <div
-                    style={{
-                      fontSize: "clamp(1.4rem, 2.5vw, 2rem)",
-                      fontWeight: 800,
-                      color: "#FFFFFF",
-                      lineHeight: 1.15,
-                    }}
+                    className={`${styles.tile} ${item.accentClass} ${styles.tileStatic}`}
+                    style={tileStyle}
                   >
-                    {item.value}
-                  </div>
-                  <div style={{ fontSize: "11.5px", color: "#9FB0C4", marginTop: "4px" }}>
-                    {item.sub}
+                    {cardContent}
                   </div>
                 </div>
-              </div>
-            );
-          })}
+              );
+            })}
 
-          <div className="col-12 col-md-8 col-lg">
-            <Link
-              href="/create-academy"
-              className="text-decoration-none d-block h-100"
-              aria-label="Create Academy — 7-Step Setup and 1-Month Free Trial"
-            >
-              <div
-                style={{
-                  background: "linear-gradient(135deg, rgba(255,107,53,0.22) 0%, rgba(94,230,208,0.14) 100%)",
-                  border: "1.5px solid rgba(255,107,53,0.65)",
-                  borderRadius: "14px",
-                  padding: "18px 16px",
-                  height: "100%",
-                  display: "flex",
-                  flexDirection: "column",
-                  justifyContent: "space-between",
-                }}
+            <div className={styles.ctaGridItem}>
+              <Link
+                href="/create-academy"
+                className={`${styles.tile} ${styles.tileCta}`}
+                style={{ "--tile-index": metricCards.length }}
+                aria-label="Create Academy — 7-Step Setup and 1-Month Free Trial"
               >
-                <div className="d-flex align-items-center justify-content-between mb-2">
-                  <span style={{ fontSize: "12px", color: "#FFD5C2", fontWeight: 700 }}>
-                    Launch Today
+                <div>
+                  <div className={styles.tileTop}>
+                    <span className={styles.ctaEyebrow}>Launch Today</span>
+                    <span className={styles.iconBox}>
+                      <PlusCircle size={18} aria-hidden="true" />
+                    </span>
+                  </div>
+
+                  <div className={styles.ctaTitle}>Create Academy</div>
+                  <div className={styles.tileSub} style={{ color: "#FFE3D5" }}>
+                    Onboard your academy in minutes
+                  </div>
+                </div>
+
+                <div
+                  className={styles.tileFooter}
+                  style={{ borderTopColor: "rgba(255, 255, 255, 0.16)" }}
+                >
+                  <span
+                    className={styles.tileActionHint}
+                    style={{ color: "#5EE6D0" }}
+                  >
+                    <span>7-Step Setup &amp; Free Trial</span>
                   </span>
-                  <PlusCircle size={18} color="#FF6B35" />
+                  <ArrowRight
+                    size={15}
+                    className={styles.ctaArrow}
+                    color="#5EE6D0"
+                    aria-hidden="true"
+                  />
                 </div>
-                <div
-                  style={{
-                    fontSize: "clamp(1.25rem, 2vw, 1.55rem)",
-                    fontWeight: 800,
-                    color: "#FFFFFF",
-                    lineHeight: 1.2,
-                  }}
-                >
-                  Create Academy
-                </div>
-                <div
-                  className="d-inline-flex align-items-center gap-1"
-                  style={{ fontSize: "11.5px", color: "#5EE6D0", marginTop: "4px", fontWeight: 700 }}
-                >
-                  <span>7-Step Setup &amp; Free Trial</span>
-                  <ArrowRight size={13} />
-                </div>
-              </div>
-            </Link>
+              </Link>
+            </div>
           </div>
         </div>
-      </div>
-    </section>
+      </section>
+
+      {activeModal && (
+        <StatsDirectoryModal
+          key={activeModal}
+          modalType={activeModal}
+          onClose={() => setActiveModal(null)}
+        />
+      )}
+    </>
   );
 }

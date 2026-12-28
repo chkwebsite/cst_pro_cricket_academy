@@ -31,17 +31,25 @@ CST Academy MIS is intended for authorized sports academy owners, directors, adm
 
 ## Official Website & Public Resources
 
-- [Home](https://cstsports.in/): Overview of CST Cricket Academy MIS, app download, and platform features
-- [About CST Sports](https://cstsports.in/about): Platform overview and stakeholder workflows
+- [Home](https://cstsports.in/): Overview of CST Sports MIS, Cricket ERP, app download, and platform capabilities
+- [About CST Sports](https://cstsports.in/about): Platform overview, cloud reliability, and stakeholder workflows
+- [Software Features](https://cstsports.in/features): All 15 live Cricket Academy MIS & Sports ERP modules
+- [Platform Solutions](https://cstsports.in/solutions): Solutions for cricket academies, multi-branch organizations, and sports clubs
+- [Mobile App (Android APK)](https://cstsports.in/mobile-app): Flutter Android application overview and 7 core mobile screens
+- [Create Academy & 7-Step Setup](https://cstsports.in/create-academy): Step-by-step onboarding guide and 1-month free trial registration
+- [Associate Academies](https://cstsports.in/academies): Verified partner cricket and sports academies directory
+- [Branches](https://cstsports.in/branches): Multi-branch academy campus locations, timings, and facilities
 - [Coaching Programs](https://cstsports.in/programs): Academy coaching programs and fee plans
 - [Subscription Plans & Pricing](https://cstsports.in/price): SaaS plans including 1-month free academy trial setup
 - [Ground Booking & Availability](https://cstsports.in/ground-booking): Public date-wise ground slot availability and turf booking
-- [Live Matches & Scorecards](https://cstsports.in/matches): Public fixtures and match scoreboards
-- [Tournaments & Standings](https://cstsports.in/tournaments): Tournament schedules, points tables, and results
+- [Live Matches & Scorecards](https://cstsports.in/matches): Public fixtures, match fees, and match scoreboards
+- [Tournaments & Standings](https://cstsports.in/tournaments): Tournament schedules, NRR points tables, and results
 - [Coaches](https://cstsports.in/coaches): Academy coaches directory
-- [Branches](https://cstsports.in/branches): Academy campus locations and schedules
+- [Customer Reviews](https://cstsports.in/reviews): Verified feedback from academy owners and head coaches
+- [Blog & Academy Playbooks](https://cstsports.in/blog): 12 guides on cricket academy management, ERP, fees, attendance, and grounds
+- [Frequently Asked Questions](https://cstsports.in/faq): Answers on academy setup, pricing, mobile app, and data isolation
 - [Pro Store](https://cstsports.in/shop): Cricket equipment and apparel store
-- [Contact Us](https://cstsports.in/contact): Official contact details and admissions desk
+- [Contact Us](https://cstsports.in/contact): Official contact details, demo enquiry form, and admissions desk
 - [Site Map](https://cstsports.in/sitemap): Complete public website directory
 - [XML Sitemap](https://cstsports.in/sitemap.xml): Search engine URL index
 - [CST Academy MIS Android App (APK)](https://cstsports.in/images/uploads/flutter-apk/app-release.apk): Official offline-first Android MIS installer

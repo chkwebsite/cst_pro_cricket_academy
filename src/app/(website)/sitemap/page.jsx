@@ -1,6 +1,7 @@
 import Link from "next/link";
 import {
   ArrowUpRight,
+  BookOpen,
   Compass,
   FileCode2,
   GraduationCap,
@@ -46,6 +47,7 @@ const SITEMAP_GROUPS = [
       { label: "Facilities & Campus", href: "/facilities", desc: "Turf pitches, nets & academy infrastructure" },
       { label: "Hall of Fame", href: "/achievements", desc: "Academy trophies, milestones & honors" },
       { label: "Our Branches", href: "/branches", desc: "Campuses, timings & visit guide" },
+      { label: "Associate Academies", href: "/academies", desc: "Verified partner academies directory" },
       { label: "Coaches & Experts", href: "/coaches", desc: "Certified coaching & support team" },
       { label: "Photo & Video Gallery", href: "/gallery", desc: "Practice & tournament highlights" },
       { label: "Contact Us & Demo", href: "/contact", desc: "Demo lead form, phone & map location" },
@@ -105,6 +107,17 @@ const SITEMAP_GROUPS = [
         isDownload: true,
       },
     ],
+  },
+  {
+    title: "Blog Guides & Articles",
+    subtitle: "All published academy management, ERP, fee & attendance guides",
+    icon: BookOpen,
+    accent: "#FF6B35",
+    links: BLOG_ARTICLES.map((post) => ({
+      label: post.title,
+      href: `/blog/${post.slug}`,
+      desc: `${post.category} · ${post.readTime}`,
+    })),
   },
   {
     title: "Policies, Rules & Sitemaps",

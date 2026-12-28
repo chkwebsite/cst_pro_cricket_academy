@@ -44,10 +44,10 @@ export interface FaqItem {
 export const COMPANY_CONTACT = {
   brandName: "CST Sports MIS",
   domain: "https://cstsports.in",
-  address: "Maruti Kunj Road, Gurugram, Haryana, 122002",
+  address: "Defence Enclave Maruti Kunj Road, Gurugram, Haryana, 122102",
   phone: "+91 8285831503",
   alternatePhone: "+91 9971109868",
-  email: "chandankeshri100@gmail.com",
+  email: "info@cstsports.in",
   hours: "Monday – Sunday · 6:00 AM – 8:00 PM IST",
 };
 
