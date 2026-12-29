@@ -42,12 +42,33 @@ const ORDER_STAGES = [
 
 const STAGE_RANK = {
     Pending: 1,
+    PENDING: 1,
     Confirmed: 2,
+    CONFIRMED: 2,
     Processing: 3,
+    PROCESSING: 3,
     Ready: 3,
+    READY: 3,
     Dispatched: 4,
+    DISPATCHED: 4,
     Delivered: 5,
+    DELIVERED: 5,
 };
+
+function formatCustomerPaymentStatus(status) {
+    const up = String(status || "PENDING").toUpperCase();
+    if (up === "PAID" || up === "SUCCESS") return "PAID / CONFIRMED";
+    if (up === "PENDING_VERIFICATION") return "PENDING VERIFICATION";
+    if (up === "REJECTED") return "REJECTED";
+    if (up === "PENDING") return "PENDING";
+    return status || "PENDING";
+}
+
+function formatPaymentMethodDisplay(method) {
+    if (method === "PAY_AT_BRANCH") return "Pay at Branch (Cash / UPI)";
+    if (method === "UPI_QR") return "UPI / QR Code";
+    return method || "—";
+}
 
 function OrdersContent() {
     const searchParams = useSearchParams();
@@ -105,11 +126,9 @@ function OrdersContent() {
                     loadedOrders = json.data;
                 }
             } else if (isLoggedIn && user?.id) {
-                // 2. Logged-in user: query by customer_user_id and public_user_id
-                queryParams.set("customer_user_id", String(user.id));
-                queryParams.set("public_user_id", String(user.id));
-                if (user.email) queryParams.set("customer_email", user.email);
-                if (user.phone) queryParams.set("customer_phone", user.phone);
+                // 2. Logged-in user: use verified session scope=mine so website & Flutter orders match cleanly
+                queryParams.set("scope", "mine");
+                queryParams.set("my_orders", "1");
 
                 const res = await fetch(`/api/orders?${queryParams.toString()}`);
                 const json = await res.json();
@@ -303,28 +322,35 @@ function OrdersContent() {
     };
 
     const statusBadgeClass = (status) => {
-        switch (status) {
-            case "Delivered":
+        switch (String(status || "").toLowerCase()) {
+            case "delivered":
                 return "bg-success text-white";
-            case "Dispatched":
+            case "dispatched":
                 return "bg-primary text-white";
-            case "Ready":
+            case "ready":
                 return "bg-info text-dark";
-            case "Processing":
-            case "Confirmed":
-                return "bg-secondary text-white";
-            case "Cancelled":
-            case "Returned":
+            case "processing":
+            case "confirmed":
+                return "bg-info text-dark";
+            case "cancelled":
+            case "returned":
                 return "bg-danger text-white";
             default:
                 return "bg-warning text-dark";
         }
     };
 
-    const getEstimatedDeliveryDate = (createdDate, type = "Delivery") => {
-        const days = type === "Pickup" ? 2 : 12;
+    const paymentBadgeClass = (status) => {
+        const up = String(status || "").toUpperCase();
+        if (up === "PAID" || up === "SUCCESS") return "bg-success text-white";
+        if (up === "PENDING_VERIFICATION") return "bg-info text-dark";
+        if (up === "REJECTED" || up === "FAILED") return "bg-danger text-white";
+        return "bg-warning text-dark";
+    };
+
+    const getEstimatedDeliveryDate = (createdDate) => {
         const d = createdDate ? new Date(createdDate) : new Date();
-        d.setDate(d.getDate() + days);
+        d.setDate(d.getDate() + 5);
         return d;
     };
 
@@ -649,8 +675,18 @@ function OrdersContent() {
                                                             ₹{Number(ord.grand_total || 0).toLocaleString("en-IN")}
                                                         </span>
                                                         <span className="extra-small text-muted ms-1">
-                                                            ({ord.payment_method} • {ord.payment_status})
+                                                            ({formatPaymentMethodDisplay(ord.payment_method)})
                                                         </span>
+                                                        <div className="mt-0.5 d-flex align-items-center gap-1 flex-wrap">
+                                                            <span className={`badge ${paymentBadgeClass(ord.payment_status)} extra-small`}>
+                                                                {formatCustomerPaymentStatus(ord.payment_status)}
+                                                            </span>
+                                                            {(ord.transaction_reference || ord.utr_number) && (
+                                                                <code className="extra-small text-dark">
+                                                                    UTR: {ord.transaction_reference || ord.utr_number}
+                                                                </code>
+                                                            )}
+                                                        </div>
                                                     </div>
 
                                                     <div className="vr d-none d-md-block opacity-25" style={{ height: "24px" }} />
@@ -716,9 +752,9 @@ function OrdersContent() {
                                                                 ? "Order successfully delivered & completed."
                                                                 : isCancelled
                                                                 ? "Order cancelled. Items returned to inventory."
-                                                                : isPickup
-                                                                ? `Ready for pickup at ${ord.branch_name || "Academy Branch"}: ${formatDeliveryDate(ord.estimated_delivery_date || getEstimatedDeliveryDate(ord.created_at, ord.fulfillment_type))} (+2 Days)`
-                                                                : `Ready for pickup: ${formatDeliveryDate(ord.estimated_delivery_date || getEstimatedDeliveryDate(ord.created_at, ord.fulfillment_type))} (+2 Days)`}
+                                                                : ord.estimated_delivery_min_date && ord.estimated_delivery_max_date
+                                                                ? `Estimated Delivery (${ord.estimated_delivery_label || "3–5 Working Days"}): ${formatDeliveryDate(ord.estimated_delivery_min_date)} – ${formatDeliveryDate(ord.estimated_delivery_max_date)}`
+                                                                : `Estimated Delivery (${ord.estimated_delivery_label || "3–5 Working Days"}): ${formatDeliveryDate(ord.estimated_delivery_date || getEstimatedDeliveryDate(ord.created_at))}`}
                                                         </span>
                                                     </div>
                                                 </div>
@@ -757,6 +793,19 @@ function OrdersContent() {
                                                     </button>
                                                 </div>
                                             </div>
+
+                                            {/* ======================================================== */}
+                                            {/* PAYMENT REJECTION / VERIFICATION ALERT BANNER */}
+                                            {/* ======================================================== */}
+                                            {String(ord.payment_status || "").toUpperCase() === "REJECTED" && (
+                                                <div className="px-3 px-md-4 py-2.5 bg-danger-subtle border-bottom text-danger small d-flex align-items-start gap-2">
+                                                    <AlertCircle size={16} className="flex-shrink-0 mt-0.5" />
+                                                    <div>
+                                                        <strong>Payment Rejected:</strong>{" "}
+                                                        {ord.rejection_reason || "Payment could not be verified by Super Admin. Please contact support."}
+                                                    </div>
+                                                </div>
+                                            )}
 
                                             {/* ======================================================== */}
                                             {/* 3. CONNECTED PROGRESS STEPPER */}
@@ -920,6 +969,8 @@ function OrdersContent() {
                                                                                     <div className="text-muted extra-small">
                                                                                         Qty: <strong>{item.quantity}</strong> × ₹
                                                                                         {Number(item.unit_price).toLocaleString("en-IN")}
+                                                                                        {item.selected_size ? ` · Size: ${item.selected_size}` : ""}
+                                                                                        {item.selected_variant ? ` · ${item.selected_variant}` : ""}
                                                                                         {item.product_code && ` · SKU: ${item.product_code}`}
                                                                                     </div>
                                                                                 </div>

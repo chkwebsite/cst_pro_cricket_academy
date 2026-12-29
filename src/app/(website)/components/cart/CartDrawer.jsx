@@ -1,25 +1,131 @@
 "use client";
 
+import { useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Minus, Package, Plus, ShoppingBag, Trash2, X } from "lucide-react";
-import { useCart } from "./CartContext";
+import { useRouter } from "next/navigation";
+import { ArrowRight, Check, Minus, Package, Plus, RotateCcw, Save, ShoppingBag, Trash2, X } from "lucide-react";
+import { useCart, makeCartItemKey } from "./CartContext";
 import { useUser } from "@/app/next_panel/components/UserContext";
 
 export default function CartDrawer() {
+    const router = useRouter();
     const { isLoggedIn, user } = useUser();
     const {
         items,
-        itemCount,
-        subtotal,
-        taxTotal,
-        grandTotal,
         drawerOpen,
         setDrawerOpen,
-        updateQuantity,
+        saveQuantities,
         removeFromCart,
     } = useCart();
 
+    const [draftQtys, setDraftQtys] = useState({});
+    const [saving, setSaving] = useState(false);
+    const [savedNotice, setSavedNotice] = useState(false);
+
+    const effectiveItems = useMemo(
+        () =>
+            items.map((item) => {
+                const key = makeCartItemKey(item);
+                const hasDraft = Object.prototype.hasOwnProperty.call(draftQtys, key);
+                const qty = hasDraft ? Math.max(0, Number(draftQtys[key] || 0)) : Math.max(1, Number(item.quantity || 1));
+                const isModified = hasDraft && qty !== Number(item.quantity || 1);
+                return { item, key, qty, isModified };
+            }),
+        [items, draftQtys]
+    );
+
+    const pendingUpdates = useMemo(() => {
+        const map = {};
+        for (const entry of effectiveItems) {
+            if (entry.isModified) map[entry.key] = entry.qty;
+        }
+        return map;
+    }, [effectiveItems]);
+
+    const hasUnsavedChanges = Object.keys(pendingUpdates).length > 0;
+
+    const previewSummary = useMemo(() => {
+        let count = 0;
+        let netSub = 0;
+        let total = 0;
+        for (const { item, qty } of effectiveItems) {
+            if (qty <= 0) continue;
+            const rawUnit = Number(item.sale_price ?? item.price ?? 0);
+            const unit = !isNaN(rawUnit) ? Math.max(0, rawUnit) : 0;
+            const lineTotal = unit * qty;
+            const taxRate = Number(item.tax_percent || 0);
+            const netBase = taxRate > 0 ? lineTotal / (1 + taxRate / 100) : lineTotal;
+            count += qty;
+            netSub += netBase;
+            total += lineTotal;
+        }
+        return {
+            itemCount: count,
+            subtotal: netSub,
+            taxTotal: total - netSub,
+            grandTotal: total,
+        };
+    }, [effectiveItems]);
+
     if (!isLoggedIn || !user || !drawerOpen) return null;
+
+    const closeDrawer = () => {
+        setDraftQtys({});
+        setSavedNotice(false);
+        setDrawerOpen(false);
+    };
+
+    const adjustDraftQty = (key, currentQty, delta) => {
+        setSavedNotice(false);
+        const nextQty = Math.max(0, currentQty + delta);
+        setDraftQtys((prev) => ({ ...prev, [key]: nextQty }));
+    };
+
+    const handleSaveSingle = async (key, qty) => {
+        setSaving(true);
+        try {
+            await saveQuantities({ [key]: qty });
+            setDraftQtys((prev) => {
+                const next = { ...prev };
+                delete next[key];
+                return next;
+            });
+            setSavedNotice(true);
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    const handleSaveAll = async () => {
+        if (!hasUnsavedChanges) return;
+        setSaving(true);
+        try {
+            await saveQuantities(pendingUpdates);
+            setDraftQtys({});
+            setSavedNotice(true);
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    const handleResetDrafts = () => {
+        setDraftQtys({});
+        setSavedNotice(false);
+    };
+
+    const handleCheckoutClick = async () => {
+        if (hasUnsavedChanges) {
+            setSaving(true);
+            try {
+                await saveQuantities(pendingUpdates);
+                setDraftQtys({});
+            } finally {
+                setSaving(false);
+            }
+        }
+        closeDrawer();
+        router.push("/checkout");
+    };
 
     return (
         <>
@@ -27,7 +133,7 @@ export default function CartDrawer() {
             <div
                 className="position-fixed top-0 start-0 w-100 h-100 bg-dark bg-opacity-50"
                 style={{ zIndex: 1060 }}
-                onClick={() => setDrawerOpen(false)}
+                onClick={closeDrawer}
             />
 
             {/* Offcanvas Drawer */}
@@ -43,12 +149,12 @@ export default function CartDrawer() {
                 <div className="p-3 border-bottom d-flex align-items-center justify-content-between" style={{ background: "#062f38", color: "#fff" }}>
                     <div className="d-flex align-items-center gap-2">
                         <ShoppingBag size={20} style={{ color: "#a4ff00" }} />
-                        <h6 className="mb-0 fw-bold">Your Cart ({itemCount})</h6>
+                        <h6 className="mb-0 fw-bold">Your Cart ({previewSummary.itemCount})</h6>
                     </div>
                     <button
                         type="button"
                         className="btn btn-link text-white p-0 text-decoration-none"
-                        onClick={() => setDrawerOpen(false)}
+                        onClick={closeDrawer}
                         aria-label="Close cart"
                     >
                         <X size={22} />
@@ -56,7 +162,7 @@ export default function CartDrawer() {
                 </div>
 
                 {/* Items List */}
-                <div className="flex-grow-1 overflow-y-auto p-3">
+                <div className="flex-grow-1 overflow-y-auto overflow-x-hidden p-3">
                     {items.length === 0 ? (
                         <div className="text-center py-5 text-muted">
                             <ShoppingBag size={52} className="opacity-25 mb-3" />
@@ -65,24 +171,30 @@ export default function CartDrawer() {
                             <Link
                                 href="/shop"
                                 className="btn btn-outline-success btn-sm px-4"
-                                onClick={() => setDrawerOpen(false)}
+                                onClick={closeDrawer}
                             >
                                 Browse Pro Shop
                             </Link>
                         </div>
                     ) : (
                         <div className="d-flex flex-column gap-3">
-                            {items.map((item) => {
+                            {effectiveItems.map(({ item, key, qty, isModified }) => {
                                 const rawUnit = Number(item.sale_price ?? item.price ?? 0);
                                 const unitPrice = !isNaN(rawUnit) ? Math.max(0, rawUnit) : 0;
-                                const lineTotal = unitPrice * (Number(item.quantity) || 1);
+                                const lineTotal = unitPrice * qty;
 
                                 return (
-                                    <div key={item.product_id} className="d-flex gap-3 p-2 rounded-3 border bg-light align-items-center">
+                                    <div
+                                        key={key}
+                                        className={`d-flex gap-2.5 p-2 rounded-3 border align-items-center ${
+                                            isModified ? "bg-warning-subtle border-warning" : "bg-light"
+                                        }`}
+                                        style={{ minWidth: 0 }}
+                                    >
                                         {/* Image */}
                                         <div
                                             className="rounded-3 bg-white border flex-shrink-0 d-flex align-items-center justify-content-center overflow-hidden"
-                                            style={{ width: "64px", height: "64px" }}
+                                            style={{ width: "58px", height: "58px" }}
                                         >
                                             {item.image ? (
                                                 <img
@@ -96,37 +208,70 @@ export default function CartDrawer() {
                                         </div>
 
                                         {/* Details */}
-                                        <div className="flex-grow-1 min-w-0">
+                                        <div className="flex-grow-1" style={{ minWidth: 0 }}>
                                             <div className="fw-bold text-dark text-truncate small">{item.product_name}</div>
+                                            {(item.selected_size || item.selected_variant) && (
+                                                <div className="d-flex flex-wrap gap-1 my-0.5">
+                                                    {item.selected_size && (
+                                                        <span className="badge bg-white text-secondary border" style={{ fontSize: "0.68rem" }}>
+                                                            Size: {item.selected_size}
+                                                        </span>
+                                                    )}
+                                                    {item.selected_variant && (
+                                                        <span className="badge bg-white text-secondary border" style={{ fontSize: "0.68rem" }}>
+                                                            {item.selected_variant}
+                                                        </span>
+                                                    )}
+                                                </div>
+                                            )}
                                             <div className="text-muted small">
                                                 ₹{unitPrice.toLocaleString("en-IN")} each
                                             </div>
 
                                             {/* Quantity controls */}
-                                            <div className="d-flex align-items-center gap-2 mt-1">
+                                            <div className="d-flex align-items-center flex-wrap gap-2 mt-1.5">
                                                 <div className="btn-group btn-group-sm border rounded bg-white" role="group">
                                                     <button
                                                         type="button"
                                                         className="btn btn-sm btn-light border-0 py-0 px-2"
-                                                        onClick={() => updateQuantity(item.product_id, item.quantity - 1)}
+                                                        disabled={saving}
+                                                        onClick={() => adjustDraftQty(key, qty, -1)}
+                                                        aria-label="Decrease quantity"
                                                     >
                                                         <Minus size={12} />
                                                     </button>
                                                     <span className="px-2 py-0 small fw-bold d-flex align-items-center">
-                                                        {item.quantity}
+                                                        {qty}
                                                     </span>
                                                     <button
                                                         type="button"
                                                         className="btn btn-sm btn-light border-0 py-0 px-2"
-                                                        onClick={() => updateQuantity(item.product_id, item.quantity + 1)}
+                                                        disabled={saving}
+                                                        onClick={() => adjustDraftQty(key, qty, 1)}
+                                                        aria-label="Increase quantity"
                                                     >
                                                         <Plus size={12} />
                                                     </button>
                                                 </div>
+
+                                                {isModified && (
+                                                    <button
+                                                        type="button"
+                                                        disabled={saving}
+                                                        onClick={() => handleSaveSingle(key, qty)}
+                                                        className="btn btn-success btn-sm py-0 px-2 fw-semibold d-inline-flex align-items-center gap-1"
+                                                        style={{ fontSize: "0.75rem", height: "24px" }}
+                                                    >
+                                                        <Save size={11} />
+                                                        <span>{qty === 0 ? "Save (Remove)" : "Save"}</span>
+                                                    </button>
+                                                )}
+
                                                 <button
                                                     type="button"
                                                     className="btn btn-link text-danger p-0 ms-auto"
-                                                    onClick={() => removeFromCart(item.product_id)}
+                                                    disabled={saving}
+                                                    onClick={() => removeFromCart(key)}
                                                     title="Remove item"
                                                 >
                                                     <Trash2 size={15} />
@@ -135,8 +280,12 @@ export default function CartDrawer() {
                                         </div>
 
                                         {/* Line Total */}
-                                        <div className="text-end fw-bold text-dark small">
-                                            ₹{lineTotal.toLocaleString("en-IN")}
+                                        <div className="text-end fw-bold text-dark small flex-shrink-0 text-nowrap">
+                                            {qty === 0 ? (
+                                                <span className="text-danger">Remove</span>
+                                            ) : (
+                                                `₹${lineTotal.toLocaleString("en-IN")}`
+                                            )}
                                         </div>
                                     </div>
                                 );
@@ -145,17 +294,47 @@ export default function CartDrawer() {
                     )}
                 </div>
 
-                {/* Footer Summary (Flipkart Style Inclusive GST) */}
+                {/* Footer Summary */}
                 {items.length > 0 && (
                     <div className="p-3 border-top bg-light">
+                        {savedNotice && !hasUnsavedChanges && (
+                            <div className="alert alert-success py-1.5 px-2.5 small d-flex align-items-center gap-1.5 mb-2">
+                                <Check size={14} />
+                                <span>Cart quantity changes saved.</span>
+                            </div>
+                        )}
+
+                        {hasUnsavedChanges && (
+                            <div className="d-flex align-items-center gap-2 mb-2.5">
+                                <button
+                                    type="button"
+                                    disabled={saving}
+                                    onClick={handleSaveAll}
+                                    className="btn btn-success btn-sm fw-bold flex-grow-1 py-2 d-flex align-items-center justify-content-center gap-1.5 shadow-sm"
+                                >
+                                    <Save size={15} />
+                                    <span>{saving ? "Saving..." : "Save Changes"}</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    disabled={saving}
+                                    onClick={handleResetDrafts}
+                                    className="btn btn-outline-secondary btn-sm py-2 px-2.5 d-flex align-items-center gap-1"
+                                    title="Discard unsaved quantity edits"
+                                >
+                                    <RotateCcw size={14} />
+                                </button>
+                            </div>
+                        )}
+
                         <div className="d-flex justify-content-between align-items-center mb-1 small">
                             <span className="text-muted">Item Subtotal (Net):</span>
-                            <span className="fw-semibold text-dark">₹{Math.round(!isNaN(subtotal) ? subtotal : 0).toLocaleString("en-IN")}</span>
+                            <span className="fw-semibold text-dark">₹{Math.round(!isNaN(previewSummary.subtotal) ? previewSummary.subtotal : 0).toLocaleString("en-IN")}</span>
                         </div>
-                        {taxTotal > 0 && (
+                        {previewSummary.taxTotal > 0 && (
                             <div className="d-flex justify-content-between align-items-center mb-1 small">
                                 <span className="text-muted">Taxes &amp; GST (Included):</span>
-                                <span className="fw-semibold text-success">+₹{Math.round(!isNaN(taxTotal) ? taxTotal : 0).toLocaleString("en-IN")}</span>
+                                <span className="fw-semibold text-success">+₹{Math.round(!isNaN(previewSummary.taxTotal) ? previewSummary.taxTotal : 0).toLocaleString("en-IN")}</span>
                             </div>
                         )}
                         <div className="d-flex justify-content-between align-items-center mb-2 small">
@@ -165,7 +344,7 @@ export default function CartDrawer() {
                         <div className="d-flex justify-content-between align-items-center mb-1 fs-6">
                             <span className="fw-bold text-dark">Total Payable:</span>
                             <span className="fw-bold" style={{ color: "#062f38", fontSize: "1.2rem" }}>
-                                ₹{Math.round(!isNaN(grandTotal) ? grandTotal : 0).toLocaleString("en-IN")}
+                                ₹{Math.round(!isNaN(previewSummary.grandTotal) ? previewSummary.grandTotal : 0).toLocaleString("en-IN")}
                             </span>
                         </div>
                         <div className="extra-small text-muted text-end mb-3">
@@ -173,18 +352,20 @@ export default function CartDrawer() {
                         </div>
 
                         <div className="d-grid gap-2">
-                            <Link
-                                href="/checkout"
-                                className="btn btn-success fw-semibold py-2 d-flex align-items-center justify-content-center gap-2 shadow-sm"
-                                onClick={() => setDrawerOpen(false)}
+                            <button
+                                type="button"
+                                disabled={saving || previewSummary.itemCount <= 0}
+                                onClick={handleCheckoutClick}
+                                className="btn fw-semibold py-2 d-flex align-items-center justify-content-center gap-2 shadow-sm text-white"
+                                style={{ backgroundColor: "#063D43" }}
                             >
-                                <span>Proceed to Checkout</span>
+                                <span>{hasUnsavedChanges ? "Save & Proceed to Checkout" : "Proceed to Checkout"}</span>
                                 <ArrowRight size={16} />
-                            </Link>
+                            </button>
                             <Link
                                 href="/cart"
                                 className="btn btn-outline-secondary py-2 small fw-semibold"
-                                onClick={() => setDrawerOpen(false)}
+                                onClick={closeDrawer}
                             >
                                 View Cart Details
                             </Link>

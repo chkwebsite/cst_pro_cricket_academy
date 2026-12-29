@@ -1,24 +1,23 @@
 import { NextResponse } from "next/server";
 import pool from "@/app/components/lib/db";
-import { getAuthenticatedUser } from "@/app/components/lib/tenant-isolation";
+import { getShopActor } from "@/app/components/lib/shop-auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /**
  * GET /api/saas-qr/active
- * Protected endpoint for Super Admin, Academy Admin, and Branch Admin
- * to fetch metadata and protected image delivery URL for ONLY the currently active QR code.
+ * Protected endpoint for authenticated Academy Users (including Shop customers & Admins)
+ * and authenticated Public Users to fetch metadata and protected image delivery URL
+ * for ONLY the currently active QR code.
  */
 export async function GET(request) {
     try {
-        const { user, errorResponse } = await getAuthenticatedUser(request, { skipSubscriptionCheck: true });
-        if (errorResponse) return errorResponse;
-
-        if (!user.isSuperAdmin && !user.isAcademyAdmin && !user.isBranchAdmin) {
+        const actor = await getShopActor(request);
+        if (!actor || !actor.authenticated) {
             return NextResponse.json(
-                { success: false, message: "Forbidden: You are not authorized to access SaaS payment QR details." },
-                { status: 403 }
+                { success: false, message: "Unauthorized: Please log in to view payment QR details." },
+                { status: 401 }
             );
         }
 

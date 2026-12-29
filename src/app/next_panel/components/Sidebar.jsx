@@ -29,6 +29,7 @@ import {
     Key,
     ShoppingBag,
     ShoppingCart,
+    Store,
     UserCheck,
     UserCircle,
     Users,
@@ -48,6 +49,7 @@ import styles from "./Sidebar.module.css";
 import Header from "./Header";
 import MobileBottomNav from "./MobileBottomNav";
 import { useUser } from "./UserContext";
+import { useCart } from "../../(website)/components/cart/CartContext";
 import { getUserRole, ROLES } from "../../components/lib/rbac-rules";
 import PageLoader, { PageProgressBar, PageLoadingContext } from "./PageLoader";
 import GracePeriodModal from "./GracePeriodModal";
@@ -55,6 +57,10 @@ import GracePeriodModal from "./GracePeriodModal";
 const iconMap = {
     "player-dashboard": LayoutDashboard,
     "my-orders": ShoppingBag,
+    "my-cart": ShoppingCart,
+    cart: ShoppingCart,
+    storefront: Store,
+    shop: Store,
     orders: ShoppingBag,
     account: UserCircle,
     "user-circle": UserCircle,
@@ -144,7 +150,7 @@ function normalizePath(value) {
 
 function normalizeMenuPath(value) {
     const path = normalizePath(value);
-    if (path === "/") return path;
+    if (path === "/" || path === "/shop") return path;
     return path.startsWith("/next_panel/") ? path : `/next_panel${path}`;
 }
 
@@ -172,12 +178,13 @@ function MenuIcon({ name }) {
     return <Icon size={17} strokeWidth={1.8} aria-hidden="true" />;
 }
 
-function MenuNode({ menu, siblingMenus, pathname, openMenus, setOpenMenus, closeSidebar, onNavigate, isReadOnlyPlayer }) {
+function MenuNode({ menu, siblingMenus, pathname, openMenus, setOpenMenus, closeSidebar, onNavigate, isReadOnlyPlayer, cartItemCount = 0 }) {
     const menuPath = normalizePath(menu.menu_url);
     const hasChildren = menu.children.length > 0;
     const isActive = menuPath !== "/" && (pathname === menuPath || pathname.startsWith(`${menuPath}/`));
     const hasOpenSibling = siblingMenus.some((sibling) => sibling.id !== menu.id && openMenus.has(sibling.id));
     const isOpen = openMenus.has(menu.id) || (isActive && !hasOpenSibling);
+    const isCartItem = menuPath === "/next_panel/cart" || String(menu.menu_key || "").toLowerCase() === "my-cart";
 
     const isRestrictedForPlayer = Boolean(
         isReadOnlyPlayer &&
@@ -241,6 +248,16 @@ function MenuNode({ menu, siblingMenus, pathname, openMenus, setOpenMenus, close
                         <MenuIcon name={menu.menu_icon} />
                         <span>{menu.menu_title || menu.menu_name}</span>
                     </span>
+                    {isCartItem && (
+                        <span
+                            className={`${styles.menuBadge} ${
+                                isActive ? styles.menuBadgeActive : cartItemCount === 0 ? styles.menuBadgeZero : ""
+                            }`}
+                            aria-label={`${cartItemCount} items in cart`}
+                        >
+                            {cartItemCount}
+                        </span>
+                    )}
                 </Link>
             )}
 
@@ -257,6 +274,7 @@ function MenuNode({ menu, siblingMenus, pathname, openMenus, setOpenMenus, close
                             closeSidebar={closeSidebar}
                             onNavigate={onNavigate}
                             isReadOnlyPlayer={isReadOnlyPlayer}
+                            cartItemCount={cartItemCount}
                         />
                     ))}
                 </ul>
@@ -268,6 +286,7 @@ function MenuNode({ menu, siblingMenus, pathname, openMenus, setOpenMenus, close
 export default function Sidebar({ children }) {
     const pathname = usePathname();
     const { user } = useUser();
+    const { itemCount: cartItemCount } = useCart();
     const [menus, setMenus] = useState([]);
     const [menusLoading, setMenusLoading] = useState(true);
     const [menuReloadKey, setMenuReloadKey] = useState(0);
@@ -639,6 +658,8 @@ export default function Sidebar({ children }) {
                         "/next_panel/ground-payments",
                         "/next_panel/umpire-payments",
                         "/next_panel/financial-summary",
+                        "/next_panel/cart",
+                        "/next_panel/my-orders",
                         "/next_panel/orders",
                         "/next_panel/order-payments",
                     ]);
@@ -658,6 +679,7 @@ export default function Sidebar({ children }) {
                         "/next_panel/fee-status",
                         "/next_panel/player-attendance",
                         "/next_panel/attendance",
+                        "/next_panel/cart",
                         "/next_panel/my-orders",
                         "/next_panel/account",
                     ]);
@@ -690,10 +712,10 @@ export default function Sidebar({ children }) {
                                 return { ...m, parent_id: null, menu_url: url, menu_name: "My Attendance", menu_title: "My Attendance", menu_icon: "calendar-check", menu_order: 7 };
                             }
                             if (url === "/next_panel/my-orders") {
-                                return { ...m, parent_id: null, menu_url: url, menu_name: "My Orders", menu_title: "My Orders", menu_icon: "shopping-bag", menu_order: 8 };
+                                return { ...m, parent_id: null, menu_key: "my-orders", menu_url: url, menu_name: "My Orders", menu_title: "My Orders", menu_icon: "shopping-bag", menu_order: 9 };
                             }
                             if (url === "/next_panel/account") {
-                                return { ...m, parent_id: null, menu_url: url, menu_name: "Account", menu_title: "Account", menu_icon: "account", menu_order: 9 };
+                                return { ...m, parent_id: null, menu_url: url, menu_name: "Account", menu_title: "Account", menu_icon: "account", menu_order: 11 };
                             }
                             return { ...m, parent_id: null, menu_url: url };
                         });
@@ -707,8 +729,10 @@ export default function Sidebar({ children }) {
                         { id: 99985, menu_key: "fee-status", menu_name: "Fee Status", menu_url: "/next_panel/fee-status", menu_icon: "fee-status", menu_order: 5 },
                         { id: 99986, menu_key: "player-attendance", menu_name: "Player Attendance", menu_url: "/next_panel/player-attendance", menu_icon: "calendar-check", menu_order: 6 },
                         { id: 99987, menu_key: "attendance", menu_name: "My Attendance", menu_url: "/next_panel/attendance", menu_icon: "calendar-check", menu_order: 7 },
-                        { id: 99988, menu_key: "my-orders", menu_name: "My Orders", menu_url: "/next_panel/my-orders", menu_icon: "shopping-bag", menu_order: 8 },
-                        { id: 99989, menu_key: "account", menu_name: "Account", menu_url: "/next_panel/account", menu_icon: "account", menu_order: 9 },
+                        { id: 99979, menu_key: "my-cart", menu_name: "My Cart", menu_url: "/next_panel/cart", menu_icon: "shopping-cart", menu_order: 8 },
+                        { id: 99988, menu_key: "my-orders", menu_name: "My Orders", menu_url: "/next_panel/my-orders", menu_icon: "shopping-bag", menu_order: 9 },
+                        { id: 99978, menu_key: "shop", menu_name: "Pro Shop", menu_url: "/shop", menu_icon: "storefront", menu_order: 10 },
+                        { id: 99989, menu_key: "account", menu_name: "Account", menu_url: "/next_panel/account", menu_icon: "account", menu_order: 11 },
                     ];
 
                     const presentCoachUrls = new Set(coachItems.map((m) => normalizeMenuPath(m.menu_url)));
@@ -731,6 +755,7 @@ export default function Sidebar({ children }) {
                         "/next_panel/fee-status",
                         "/next_panel/player-program-fees",
                         "/next_panel/player-messages",
+                        "/next_panel/cart",
                         "/next_panel/orders",
                         "/next_panel/my-orders",
                         "/next_panel/account",
@@ -827,15 +852,28 @@ export default function Sidebar({ children }) {
                                     menu_order: 4,
                                 };
                             }
+                            if (normUrl === "/next_panel/cart" || m.menu_key === "my-cart" || m.menu_key === "cart") {
+                                return {
+                                    ...m,
+                                    parent_id: null,
+                                    menu_key: "my-cart",
+                                    menu_url: "/next_panel/cart",
+                                    menu_name: "My Cart",
+                                    menu_title: "My Cart",
+                                    menu_icon: "shopping-cart",
+                                    menu_order: 5,
+                                };
+                            }
                             if (normUrl === "/next_panel/orders" || m.menu_key === "orders" || normUrl === "/next_panel/my-orders") {
                                 return {
                                     ...m,
                                     parent_id: null,
+                                    menu_key: "my-orders",
                                     menu_url: "/next_panel/my-orders",
                                     menu_name: "My Orders",
                                     menu_title: "My Orders",
                                     menu_icon: "shopping-bag",
-                                    menu_order: 5,
+                                    menu_order: 6,
                                 };
                             }
                             if (normUrl === "/next_panel/account" || m.menu_key === "account") {
@@ -846,7 +884,7 @@ export default function Sidebar({ children }) {
                                     menu_name: "Account",
                                     menu_title: "Account",
                                     menu_icon: "account",
-                                    menu_order: 6,
+                                    menu_order: 8,
                                 };
                             }
                             return {
@@ -921,6 +959,19 @@ export default function Sidebar({ children }) {
                         });
                     }
 
+                    if (!playerItems.some((m) => normalizeMenuPath(m.menu_url) === "/next_panel/cart")) {
+                        playerItems.push({
+                            id: 99993,
+                            parent_id: null,
+                            menu_key: "my-cart",
+                            menu_name: "My Cart",
+                            menu_title: "My Cart",
+                            menu_url: "/next_panel/cart",
+                            menu_icon: "shopping-cart",
+                            menu_order: 5,
+                        });
+                    }
+
                     if (!playerItems.some((m) => normalizeMenuPath(m.menu_url) === "/next_panel/my-orders")) {
                         playerItems.push({
                             id: 99998,
@@ -930,7 +981,20 @@ export default function Sidebar({ children }) {
                             menu_title: "My Orders",
                             menu_url: "/next_panel/my-orders",
                             menu_icon: "shopping-bag",
-                            menu_order: 5,
+                            menu_order: 6,
+                        });
+                    }
+
+                    if (!playerItems.some((m) => normalizePath(m.menu_url) === "/shop")) {
+                        playerItems.push({
+                            id: 99992,
+                            parent_id: null,
+                            menu_key: "shop",
+                            menu_name: "Pro Shop",
+                            menu_title: "Pro Shop",
+                            menu_url: "/shop",
+                            menu_icon: "storefront",
+                            menu_order: 7,
                         });
                     }
 
@@ -943,7 +1007,7 @@ export default function Sidebar({ children }) {
                             menu_title: "Account",
                             menu_url: "/next_panel/account",
                             menu_icon: "account",
-                            menu_order: 6,
+                            menu_order: 8,
                         });
                     }
 
@@ -1191,6 +1255,16 @@ export default function Sidebar({ children }) {
                         (menu) => {
                             const key = String(menu.menu_key || "").toLowerCase();
                             const url = String(menu.menu_url || "").toLowerCase();
+                            if (
+                                key === "my-orders" ||
+                                key === "my-cart" ||
+                                key === "shop" ||
+                                url.endsWith("/my-orders") ||
+                                url.endsWith("/cart") ||
+                                url === "/shop"
+                            ) {
+                                return true;
+                            }
                             return (
                                 menu.id !== 54 &&
                                 key !== "product_master" &&
@@ -1211,6 +1285,44 @@ export default function Sidebar({ children }) {
                             );
                         }
                     );
+                }
+
+                // Ensure My Cart (with live badge count), My Orders, and Pro Shop are accessible for every role
+                if (!filtered.some((m) => normalizeMenuPath(m.menu_url) === "/next_panel/cart")) {
+                    filtered.push({
+                        id: 99973,
+                        parent_id: null,
+                        menu_key: "my-cart",
+                        menu_name: "My Cart",
+                        menu_title: "My Cart",
+                        menu_url: "/next_panel/cart",
+                        menu_icon: "shopping-cart",
+                        menu_order: 94,
+                    });
+                }
+                if (!filtered.some((m) => normalizeMenuPath(m.menu_url) === "/next_panel/my-orders")) {
+                    filtered.push({
+                        id: 99974,
+                        parent_id: null,
+                        menu_key: "my-orders",
+                        menu_name: "My Orders",
+                        menu_title: "My Orders",
+                        menu_url: "/next_panel/my-orders",
+                        menu_icon: "shopping-bag",
+                        menu_order: 95,
+                    });
+                }
+                if (!filtered.some((m) => normalizePath(m.menu_url) === "/shop")) {
+                    filtered.push({
+                        id: 99975,
+                        parent_id: null,
+                        menu_key: "shop",
+                        menu_name: "Pro Shop",
+                        menu_title: "Pro Shop",
+                        menu_url: "/shop",
+                        menu_icon: "storefront",
+                        menu_order: 96,
+                    });
                 }
 
                 // Keep the sidebar label consistent for every role, including

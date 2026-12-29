@@ -12,15 +12,20 @@ import {
     RefreshCw,
     Search,
     ShoppingBag,
+    ShoppingCart,
+    Store,
     Truck,
     X,
 } from "lucide-react";
+import Link from "next/link";
 import { useUser } from "../components/UserContext";
+import { useCart } from "../../(website)/components/cart/CartContext";
 import Pagination from "../components/Pagination";
 
 const ORDER_STATUS_BADGE = {
     Pending: "bg-warning-subtle text-warning-emphasis border border-warning-subtle",
     Confirmed: "bg-info-subtle text-info-emphasis border border-info-subtle",
+    CONFIRMED: "bg-info-subtle text-info-emphasis border border-info-subtle",
     Processing: "bg-primary-subtle text-primary border border-primary-subtle",
     Ready: "bg-success-subtle text-success border border-success-subtle",
     Dispatched: "bg-primary-subtle text-primary border border-primary-subtle",
@@ -30,13 +35,24 @@ const ORDER_STATUS_BADGE = {
 };
 
 const PAYMENT_STATUS_BADGE = {
+    PENDING: "bg-warning-subtle text-warning-emphasis border border-warning-subtle",
     Pending: "bg-warning-subtle text-warning-emphasis border border-warning-subtle",
+    PENDING_VERIFICATION: "bg-info-subtle text-info-emphasis border border-info-subtle",
     Partial: "bg-info-subtle text-info-emphasis border border-info-subtle",
+    PAID: "bg-success-subtle text-success border border-success-subtle",
     Paid: "bg-success-subtle text-success border border-success-subtle",
     Success: "bg-success-subtle text-success border border-success-subtle",
+    REJECTED: "bg-danger-subtle text-danger border border-danger-subtle",
     Failed: "bg-danger-subtle text-danger border border-danger-subtle",
     Refunded: "bg-secondary-subtle text-secondary border border-secondary-subtle",
 };
+
+function formatCustomerPayStatus(s) {
+    const up = String(s || "PENDING").toUpperCase();
+    if (up === "PAID" || up === "SUCCESS") return "PAID / CONFIRMED";
+    if (up === "PENDING_VERIFICATION") return "PENDING VERIFICATION";
+    return s || "PENDING";
+}
 
 function formatCurrency(val) {
     const num = Number(val || 0);
@@ -52,6 +68,7 @@ function formatDate(val) {
 
 export default function MyOrdersPage() {
     const { user } = useUser();
+    const { itemCount: cartItemCount } = useCart();
     const [orders, setOrders] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
@@ -154,15 +171,31 @@ export default function MyOrdersPage() {
                         Track your gear, training kit, and academy store orders, payments, and delivery status.
                     </p>
                 </div>
-                <button
-                    type="button"
-                    className="btn btn-light btn-sm rounded-pill px-3 fw-semibold d-inline-flex align-items-center gap-2"
-                    onClick={fetchOrders}
-                    disabled={loading}
-                >
-                    <RefreshCw size={14} className={loading ? "spin" : ""} />
-                    Refresh Orders
-                </button>
+                <div className="d-flex flex-wrap align-items-center gap-2">
+                    <Link
+                        href="/next_panel/cart"
+                        className="btn btn-outline-light btn-sm rounded-pill px-3 fw-semibold d-inline-flex align-items-center gap-2"
+                    >
+                        <ShoppingCart size={14} />
+                        My Cart ({cartItemCount})
+                    </Link>
+                    <Link
+                        href="/shop"
+                        className="btn btn-outline-light btn-sm rounded-pill px-3 fw-semibold d-inline-flex align-items-center gap-2"
+                    >
+                        <Store size={14} />
+                        Pro Shop
+                    </Link>
+                    <button
+                        type="button"
+                        className="btn btn-light btn-sm rounded-pill px-3 fw-semibold d-inline-flex align-items-center gap-2"
+                        onClick={fetchOrders}
+                        disabled={loading}
+                    >
+                        <RefreshCw size={14} className={loading ? "spin" : ""} />
+                        Refresh Orders
+                    </button>
+                </div>
             </div>
 
             {/* KPI Strip */}
@@ -238,7 +271,7 @@ export default function MyOrdersPage() {
                                 onChange={(e) => setPaymentFilter(e.target.value)}
                             >
                                 <option value="">All Payment Statuses</option>
-                                {["Pending", "Partial", "Paid", "Failed", "Refunded"].map((ps) => (
+                                {["PENDING_VERIFICATION", "PENDING", "PAID", "REJECTED", "Partial", "Failed", "Refunded"].map((ps) => (
                                     <option key={ps} value={ps}>{ps}</option>
                                 ))}
                             </select>
@@ -325,8 +358,13 @@ export default function MyOrdersPage() {
                                             </td>
                                             <td data-label="Payment">
                                                 <span className={`badge rounded-pill ${PAYMENT_STATUS_BADGE[o.payment_status] || "bg-light text-dark border"}`}>
-                                                    {o.payment_status || "Pending"}
+                                                    {formatCustomerPayStatus(o.payment_status)}
                                                 </span>
+                                                {(o.transaction_reference || o.utr_number) && (
+                                                    <div className="extra-small text-muted font-monospace mt-1">
+                                                        UTR: {o.transaction_reference || o.utr_number}
+                                                    </div>
+                                                )}
                                             </td>
                                             <td data-label="Status">
                                                 <span className={`badge rounded-pill ${ORDER_STATUS_BADGE[o.order_status] || "bg-light text-dark border"}`}>
@@ -396,9 +434,14 @@ export default function MyOrdersPage() {
                                             <div className="text-muted small fw-semibold">Payment Status</div>
                                             <div className="mt-2">
                                                 <span className={`badge rounded-pill ${PAYMENT_STATUS_BADGE[selectedOrder.payment_status] || "bg-secondary text-white"}`}>
-                                                    {selectedOrder.payment_status || "Pending"}
+                                                    {formatCustomerPayStatus(selectedOrder.payment_status)}
                                                 </span>
                                             </div>
+                                            {(selectedOrder.transaction_reference || selectedOrder.utr_number) && (
+                                                <div className="small text-muted mt-1">
+                                                    UTR: <code>{selectedOrder.transaction_reference || selectedOrder.utr_number}</code>
+                                                </div>
+                                            )}
                                         </div>
                                     </div>
                                     <div className="col-sm-4">
@@ -410,6 +453,24 @@ export default function MyOrdersPage() {
                                                 </span>
                                             </div>
                                         </div>
+                                    </div>
+                                </div>
+
+                                {String(selectedOrder.payment_status || "").toUpperCase() === "REJECTED" && (
+                                    <div className="alert alert-danger rounded-3 mb-3 small">
+                                        <strong>Payment Rejected:</strong> {selectedOrder.rejection_reason || "Please contact Super Admin / branch support."}
+                                    </div>
+                                )}
+
+                                <div className="p-3 rounded-3 bg-light border mb-4 small d-flex flex-wrap justify-content-between gap-2">
+                                    <div>
+                                        <strong>Collection Branch:</strong> {selectedOrder.branch_name || "Academy Branch"} ({selectedOrder.academy_name || "CST"})
+                                    </div>
+                                    <div>
+                                        <strong>Estimated Delivery ({selectedOrder.estimated_delivery_label || "3–5 Working Days"}):</strong>{" "}
+                                        {selectedOrder.estimated_delivery_min_date && selectedOrder.estimated_delivery_max_date
+                                            ? `${formatDate(selectedOrder.estimated_delivery_min_date)} – ${formatDate(selectedOrder.estimated_delivery_max_date)}`
+                                            : formatDate(selectedOrder.estimated_delivery_date)}
                                     </div>
                                 </div>
 
@@ -480,7 +541,7 @@ export default function MyOrdersPage() {
                                                         <div key={h.id} className="list-group-item d-flex justify-content-between align-items-center">
                                                             <div>
                                                                 <span className="fw-semibold text-dark">{h.new_status || h.status}</span>
-                                                                {h.notes && <div className="small text-muted">{h.notes}</div>}
+                                                                {(h.remarks || h.notes) && <div className="small text-muted">{h.remarks || h.notes}</div>}
                                                             </div>
                                                             <small className="text-muted">{formatDate(h.created_at)}</small>
                                                         </div>

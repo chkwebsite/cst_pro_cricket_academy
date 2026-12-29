@@ -1,10 +1,14 @@
 import { NextResponse } from "next/server";
 import db from "@/app/components/lib/db";
-import { getAuthenticatedUser, verifyRecordAccess } from "@/app/components/lib/tenant-isolation";
+import { verifyRecordAccess } from "@/app/components/lib/tenant-isolation";
+import { ensureEcommerceTables } from "@/app/components/lib/ecommerce-init";
+import { getShopActor } from "@/app/components/lib/shop-auth";
 
 const VALID_FULFILLMENT_TYPES = ["Delivery", "Pickup"];
 
 const VALID_PAYMENT_METHODS = [
+    "PAY_AT_BRANCH",
+    "UPI_QR",
     "Cash",
     "UPI",
     "Card",
@@ -13,6 +17,10 @@ const VALID_PAYMENT_METHODS = [
 ];
 
 const VALID_PAYMENT_STATUSES = [
+    "PENDING",
+    "PENDING_VERIFICATION",
+    "PAID",
+    "REJECTED",
     "Pending",
     "Partial",
     "Paid",
@@ -29,6 +37,12 @@ const VALID_ORDER_STATUSES = [
     "Delivered",
     "Cancelled",
     "Returned",
+    "CONFIRMED",
+    "PROCESSING",
+    "READY",
+    "DISPATCHED",
+    "DELIVERED",
+    "CANCELLED",
 ];
 
 const ORDER_FIELDS = [
@@ -51,8 +65,14 @@ const ORDER_FIELDS = [
     "payment_method",
     "payment_status",
     "order_status",
+    "transaction_reference",
+    "qr_code_id",
+    "rejection_reason",
     "notes",
     "estimated_delivery_date",
+    "estimated_delivery_min_date",
+    "estimated_delivery_max_date",
+    "estimated_delivery_label",
 ];
 
 const AMOUNT_FIELDS = [
@@ -90,7 +110,7 @@ function validateAmount(value, field) {
         amount < 0 ||
         !/^\d+(\.\d{1,2})?$/.test(String(value))
     ) {
-        return `${field} must be a non - negative amount with up to 2 decimal places.`;
+        return `${field} must be a non-negative amount with up to 2 decimal places.`;
     }
 
     return null;
@@ -161,20 +181,18 @@ function validateOrder(body) {
     const deliveryCharge = Number(body.delivery_charge);
     const discountAmount = Number(body.discount_amount);
 
-    if (
-        discountAmount >
-        subtotal + taxAmount + deliveryCharge
-    ) {
+    if (discountAmount > subtotal + taxAmount + deliveryCharge) {
         return "Discount cannot exceed the order amount.";
     }
 
     return null;
 }
 
-
-// GET: Get a single order
+// GET: Get a single order with items, payments & history
 export async function GET(request, context) {
     try {
+        await ensureEcommerceTables();
+
         const { id } = await context.params;
 
         if (!isPositiveId(id)) {
@@ -187,19 +205,28 @@ export async function GET(request, context) {
         const [orders] = await db.execute(
             `
 SELECT
-o.*,
+    o.*,
     COALESCE(a.academy_name, ba.academy_name) AS academy_name,
     b.branch_name,
-    COALESCE(o.estimated_delivery_date, DATE(DATE_ADD(o.created_at, INTERVAL (CASE WHEN o.fulfillment_type = 'Pickup' THEN 2 ELSE 12 END) DAY))) AS estimated_delivery_date
-            FROM cst_orders o
-            LEFT JOIN cst_academy a
-                ON a.id = o.academy_id
-            LEFT JOIN cst_branch b
-                ON b.id = o.fulfillment_branch_id
-            LEFT JOIN cst_academy ba
-                ON ba.id = b.academy_id
-            WHERE o.id = ?
-    LIMIT 1
+    b.address AS branch_address,
+    b.city AS branch_city,
+    b.state AS branch_state,
+    b.phone AS branch_phone,
+    CONCAT(COALESCE(vb.first_name, ''), IF(vb.last_name IS NOT NULL AND vb.last_name != '', CONCAT(' ', vb.last_name), '')) AS payment_verified_by_name,
+    COALESCE(o.estimated_delivery_max_date, o.estimated_delivery_date, DATE(DATE_ADD(o.created_at, INTERVAL 5 DAY))) AS estimated_delivery_date,
+    COALESCE(o.estimated_delivery_label, '3–5 Working Days') AS estimated_delivery_label,
+    o.transaction_reference AS utr_number
+FROM cst_orders o
+LEFT JOIN cst_academy a
+    ON a.id = o.academy_id
+LEFT JOIN cst_branch b
+    ON b.id = o.fulfillment_branch_id
+LEFT JOIN cst_academy ba
+    ON ba.id = b.academy_id
+LEFT JOIN cst_users vb
+    ON vb.id = o.payment_verified_by
+WHERE o.id = ?
+LIMIT 1
             `,
             [Number(id)]
         );
@@ -212,30 +239,43 @@ o.*,
         }
 
         const order = orders[0];
-        const authResult = await getAuthenticatedUser(request);
-        const authUser = authResult?.user?.id ? authResult.user : (authResult?.id ? authResult : null);
-        if (authUser) {
-            if (authUser.isPlayer || authUser.isCoach) {
-                if (Number(order.customer_user_id) !== Number(authUser.id) && String(order.customer_email || "").toLowerCase() !== String(authUser.email || "").toLowerCase()) {
+        const actor = await getShopActor(request);
+        if (actor) {
+            if (actor.isPublic) {
+                if (
+                    Number(order.public_user_id) !== Number(actor.userId) &&
+                    String(order.customer_email || "").toLowerCase() !== String(actor.user?.email || "").toLowerCase()
+                ) {
                     return NextResponse.json(
                         { success: false, message: "Forbidden. You can only view your own orders." },
                         { status: 403 }
                     );
                 }
-            } else if (authUser.isBranchAdmin && authUser.branch_id) {
-                let isBranchCustomer = Number(order.fulfillment_branch_id) === Number(authUser.branch_id)
-                    || Number(order.customer_user_id) === Number(authUser.id);
+            } else if (actor.isPlayer || actor.isCoach) {
+                if (
+                    Number(order.customer_user_id) !== Number(actor.userId) &&
+                    String(order.customer_email || "").toLowerCase() !== String(actor.user?.email || "").toLowerCase()
+                ) {
+                    return NextResponse.json(
+                        { success: false, message: "Forbidden. You can only view your own orders." },
+                        { status: 403 }
+                    );
+                }
+            } else if (actor.isBranchAdmin && actor.branchId) {
+                let isBranchCustomer =
+                    Number(order.fulfillment_branch_id) === Number(actor.branchId) ||
+                    Number(order.customer_user_id) === Number(actor.userId);
                 if (!isBranchCustomer && order.customer_user_id) {
                     const [cuRows] = await db.execute(
                         "SELECT id FROM cst_users WHERE id = ? AND branch_id = ? AND is_deleted = 0 LIMIT 1",
-                        [order.customer_user_id, authUser.branch_id]
+                        [order.customer_user_id, actor.branchId]
                     );
                     isBranchCustomer = cuRows.length > 0;
                 }
                 if (!isBranchCustomer && order.customer_email) {
                     const [ceRows] = await db.execute(
                         "SELECT id FROM cst_users WHERE LOWER(email) = LOWER(?) AND branch_id = ? AND is_deleted = 0 LIMIT 1",
-                        [order.customer_email, authUser.branch_id]
+                        [order.customer_email, actor.branchId]
                     );
                     isBranchCustomer = ceRows.length > 0;
                 }
@@ -245,7 +285,7 @@ o.*,
                         { status: 403 }
                     );
                 }
-            } else if (!verifyRecordAccess(authUser, { academy_id: order.academy_id, branch_id: order.fulfillment_branch_id })) {
+            } else if (!verifyRecordAccess(actor.user, { academy_id: order.academy_id, branch_id: order.fulfillment_branch_id })) {
                 return NextResponse.json(
                     { success: false, message: "Forbidden. Order belongs to another academy or branch." },
                     { status: 403 }
@@ -264,9 +304,42 @@ o.*,
             }
         }
 
+        const [items] = await db.execute(
+            `SELECT
+                oi.*,
+                p.slug AS product_slug,
+                (SELECT pi.image_path FROM cst_product_images pi WHERE pi.product_id = p.id AND pi.status = 1 AND pi.is_primary = 1 LIMIT 1) AS image_path
+             FROM cst_order_items oi
+             LEFT JOIN cst_products p ON p.id = oi.product_id
+             WHERE oi.order_id = ?
+             ORDER BY oi.id ASC`,
+            [Number(id)]
+        );
+
+        const [payments] = await db.execute(
+            `SELECT * FROM cst_order_payments WHERE order_id = ? ORDER BY id DESC`,
+            [Number(id)]
+        );
+
+        let statusHistory = [];
+        try {
+            const [histRows] = await db.execute(
+                `SELECT * FROM cst_order_status_history WHERE order_id = ? ORDER BY id DESC`,
+                [Number(id)]
+            );
+            statusHistory = histRows;
+        } catch {
+            statusHistory = [];
+        }
+
         return NextResponse.json({
             success: true,
-            data: order,
+            data: {
+                ...order,
+                items,
+                payments,
+                status_history: statusHistory,
+            },
         });
     } catch (error) {
         console.error("GET Single Order Error:", error);
@@ -278,22 +351,15 @@ o.*,
     }
 }
 
-
 // PUT: Update an order
 export async function PUT(request, context) {
-    const authResult = await getAuthenticatedUser(request);
-    const authUser = authResult?.user?.id ? authResult.user : (authResult?.id ? authResult : null);
-    if (!authUser) {
+    await ensureEcommerceTables();
+
+    const actor = await getShopActor(request);
+    if (!actor) {
         return NextResponse.json(
             { success: false, message: "Unauthorized. Authentication required to update orders." },
             { status: 401 }
-        );
-    }
-
-    if (authUser.isPlayer) {
-        return NextResponse.json(
-            { success: false, message: "Forbidden. Players cannot update orders." },
-            { status: 403 }
         );
     }
 
@@ -330,7 +396,30 @@ export async function PUT(request, context) {
 
         const existing = existingOrders[0];
 
-        if (!verifyRecordAccess(authUser, { academy_id: existing.academy_id, branch_id: existing.fulfillment_branch_id })) {
+        const isSelfCustomer = actor.isPublic
+            ? (Number(existing.public_user_id) === Number(actor.userId) ||
+               String(existing.customer_email || "").toLowerCase() === String(actor.user?.email || "").toLowerCase())
+            : (actor.isPlayer || actor.isCoach) &&
+              (Number(existing.customer_user_id) === Number(actor.userId) ||
+               String(existing.customer_email || "").toLowerCase() === String(actor.user?.email || "").toLowerCase());
+
+        // Customers (Player / Coach / Public User) may ONLY cancel their own non-dispatched order
+        if (actor.isPublic || actor.isPlayer || actor.isCoach) {
+            if (!isSelfCustomer) {
+                await connection.rollback();
+                return NextResponse.json(
+                    { success: false, message: "Forbidden. You can only manage your own orders." },
+                    { status: 403 }
+                );
+            }
+            if (String(body.order_status || "").toLowerCase() !== "cancelled") {
+                await connection.rollback();
+                return NextResponse.json(
+                    { success: false, message: "Forbidden. Customers can only cancel their own orders." },
+                    { status: 403 }
+                );
+            }
+        } else if (!verifyRecordAccess(actor.user, { academy_id: existing.academy_id, branch_id: existing.fulfillment_branch_id })) {
             await connection.rollback();
             return NextResponse.json(
                 { success: false, message: "Forbidden. Order belongs to another academy or branch." },
@@ -338,20 +427,26 @@ export async function PUT(request, context) {
             );
         }
 
-        // Merge supplied fields with the existing order.
-        // Omitted fields retain their previous values.
         const updated = { ...existing };
 
-        for (const field of ORDER_FIELDS) {
-            if (Object.prototype.hasOwnProperty.call(body, field)) {
-                updated[field] = body[field];
+        if (actor.isPublic || actor.isPlayer || actor.isCoach) {
+            updated.order_status = "Cancelled";
+            if (body.notes !== undefined) updated.notes = body.notes;
+        } else {
+            for (const field of ORDER_FIELDS) {
+                if (Object.prototype.hasOwnProperty.call(body, field)) {
+                    updated[field] = body[field];
+                }
             }
         }
 
+        const prevStatusLower = String(existing.order_status || "").toLowerCase();
+        const nextStatusLower = String(updated.order_status || "").toLowerCase();
+
         // Business rule: Cannot cancel an order if it is already Dispatched or Delivered
         if (
-            updated.order_status === "Cancelled" &&
-            (existing.order_status === "Dispatched" || existing.order_status === "Delivered")
+            nextStatusLower === "cancelled" &&
+            (prevStatusLower === "dispatched" || prevStatusLower === "delivered")
         ) {
             await connection.rollback();
             return NextResponse.json(
@@ -365,9 +460,9 @@ export async function PUT(request, context) {
 
         // Business rule: Once Delivered, order cannot be reverted to earlier stages
         if (
-            existing.order_status === "Delivered" &&
-            updated.order_status !== "Delivered" &&
-            updated.order_status !== "Returned"
+            prevStatusLower === "delivered" &&
+            nextStatusLower !== "delivered" &&
+            nextStatusLower !== "returned"
         ) {
             await connection.rollback();
             return NextResponse.json(
@@ -379,16 +474,26 @@ export async function PUT(request, context) {
             );
         }
 
-        // Normalize nullable customer IDs.
-        updated.customer_user_id = normalizeNullableId(
-            updated.customer_user_id
-        );
-        updated.public_user_id = normalizeNullableId(
-            updated.public_user_id
-        );
+        // Restrict UPI_QR payment confirmation/rejection to Super Admin (enforce /verify-payment rules consistently)
+        if (
+            updated.payment_status !== existing.payment_status &&
+            String(existing.payment_method || "").toUpperCase() === "UPI_QR" &&
+            !actor.isSuperAdmin
+        ) {
+            await connection.rollback();
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: "Forbidden. Only Super Admin can confirm or reject UPI / QR Code payments.",
+                },
+                { status: 403 }
+            );
+        }
+
+        updated.customer_user_id = normalizeNullableId(updated.customer_user_id);
+        updated.public_user_id = normalizeNullableId(updated.public_user_id);
         updated.academy_id = normalizeNullableId(updated.academy_id);
 
-        // Validate the final order state.
         const validationError = validateOrder(updated);
 
         if (validationError) {
@@ -406,32 +511,22 @@ export async function PUT(request, context) {
         const discountAmount = Number(updated.discount_amount);
 
         const grandTotal = Number(
-            (
-                subtotal +
-                taxAmount +
-                deliveryCharge -
-                discountAmount
+            Math.max(
+                0,
+                subtotal + taxAmount + deliveryCharge - discountAmount
             ).toFixed(2)
         );
-
-        if (!updated.estimated_delivery_date || (body.fulfillment_type && body.fulfillment_type !== existing.fulfillment_type && !body.estimated_delivery_date)) {
-            const addDays = updated.fulfillment_type === "Pickup" ? 2 : 12;
-            const targetDate = new Date(existing.created_at || Date.now());
-            targetDate.setDate(targetDate.getDate() + addDays);
-            const yyyy = targetDate.getFullYear();
-            const mm = String(targetDate.getMonth() + 1).padStart(2, "0");
-            const dd = String(targetDate.getDate()).padStart(2, "0");
-            updated.estimated_delivery_date = `${yyyy}-${mm}-${dd}`;
-        }
 
         const setParts = [];
         const values = [];
 
         for (const field of ORDER_FIELDS) {
-            if (field === "subtotal" ||
+            if (
+                field === "subtotal" ||
                 field === "tax_amount" ||
                 field === "delivery_charge" ||
-                field === "discount_amount") {
+                field === "discount_amount"
+            ) {
                 updated[field] = Number(updated[field]);
             }
 
@@ -442,14 +537,9 @@ export async function PUT(request, context) {
         setParts.push("grand_total = ?");
         values.push(grandTotal);
 
-        // Automatically record status timestamps and manage inventory.
-        if (
-            updated.order_status === "Cancelled" &&
-            existing.order_status !== "Cancelled"
-        ) {
+        if (nextStatusLower === "cancelled" && prevStatusLower !== "cancelled") {
             setParts.push("cancelled_at = CURRENT_TIMESTAMP");
 
-            // Restore product stock when order is cancelled
             const [orderItems] = await connection.execute(
                 "SELECT product_id, quantity FROM cst_order_items WHERE order_id = ? AND product_id IS NOT NULL",
                 [Number(id)]
@@ -462,13 +552,12 @@ export async function PUT(request, context) {
                 );
             }
         } else if (
-            updated.order_status !== "Cancelled" &&
-            existing.order_status === "Cancelled" &&
+            nextStatusLower !== "cancelled" &&
+            prevStatusLower === "cancelled" &&
             Object.prototype.hasOwnProperty.call(body, "order_status")
         ) {
             setParts.push("cancelled_at = NULL");
 
-            // Re-deduct product stock when uncancelled
             const [orderItems] = await connection.execute(
                 "SELECT product_id, quantity FROM cst_order_items WHERE order_id = ? AND product_id IS NOT NULL",
                 [Number(id)]
@@ -482,13 +571,10 @@ export async function PUT(request, context) {
             }
         }
 
-        if (
-            updated.order_status === "Delivered" &&
-            existing.order_status !== "Delivered"
-        ) {
+        if (nextStatusLower === "delivered" && prevStatusLower !== "delivered") {
             setParts.push("delivered_at = CURRENT_TIMESTAMP");
         } else if (
-            updated.order_status !== "Delivered" &&
+            nextStatusLower !== "delivered" &&
             Object.prototype.hasOwnProperty.call(body, "order_status")
         ) {
             setParts.push("delivered_at = NULL");
@@ -497,14 +583,13 @@ export async function PUT(request, context) {
         values.push(Number(id));
 
         await connection.execute(
-            `UPDATE cst_orders SET ${setParts.join(", ")} WHERE id = ? `,
+            `UPDATE cst_orders SET ${setParts.join(", ")} WHERE id = ?`,
             values
         );
 
-        // Record status change in cst_order_status_history
         if (updated.order_status !== existing.order_status) {
-            const actorType = body.actor_type || "System";
-            const actorId = body.actor_id || null;
+            const actorType = body.actor_type || (actor.isPublic ? "PublicUser" : "Staff");
+            const actorId = body.actor_id || actor.userId || null;
             const historyNotes = body.notes || `Order status updated to ${updated.order_status}`;
             try {
                 await connection.execute(
@@ -523,6 +608,8 @@ export async function PUT(request, context) {
             success: true,
             message: "Order updated successfully.",
             id: Number(id),
+            order_status: updated.order_status,
+            payment_status: updated.payment_status,
             grand_total: grandTotal,
         });
     } catch (error) {
@@ -539,8 +626,7 @@ export async function PUT(request, context) {
             return NextResponse.json(
                 {
                     success: false,
-                    message:
-                        "Invalid academy, branch, or customer ID. Verify the related records.",
+                    message: "Invalid academy, branch, or customer ID. Verify the related records.",
                 },
                 { status: 400 }
             );
@@ -564,12 +650,10 @@ export async function PUT(request, context) {
     }
 }
 
-
 // DELETE: Delete an order
 export async function DELETE(request, context) {
-    const authResult = await getAuthenticatedUser(request);
-    const authUser = authResult?.user?.id ? authResult.user : (authResult?.id ? authResult : null);
-    if (!authUser || authUser.isPlayer) {
+    const actor = await getShopActor(request);
+    if (!actor || actor.isPlayer || actor.isCoach || actor.isPublic) {
         return NextResponse.json(
             { success: false, message: "Unauthorized. Admin authorization required to delete orders." },
             { status: 403 }
@@ -579,6 +663,7 @@ export async function DELETE(request, context) {
     let connection;
 
     try {
+        await ensureEcommerceTables();
         const { id } = await context.params;
 
         if (!isPositiveId(id)) {
@@ -605,7 +690,7 @@ export async function DELETE(request, context) {
             );
         }
 
-        if (!verifyRecordAccess(authUser, { academy_id: orders[0].academy_id, branch_id: orders[0].fulfillment_branch_id })) {
+        if (!verifyRecordAccess(actor.user, { academy_id: orders[0].academy_id, branch_id: orders[0].fulfillment_branch_id })) {
             await connection.rollback();
             return NextResponse.json(
                 { success: false, message: "Forbidden. Order belongs to another academy or branch." },
@@ -639,8 +724,7 @@ export async function DELETE(request, context) {
             return NextResponse.json(
                 {
                     success: false,
-                    message:
-                        "This order cannot be deleted because related records exist.",
+                    message: "This order cannot be deleted because related records exist.",
                 },
                 { status: 409 }
             );

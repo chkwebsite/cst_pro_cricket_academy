@@ -1,9 +1,13 @@
 import { NextResponse } from "next/server";
 import db from "@/app/components/lib/db";
-import { getAuthenticatedUser, verifyRecordAccess } from "@/app/components/lib/tenant-isolation";
+import { verifyRecordAccess } from "@/app/components/lib/tenant-isolation";
 import { notifyOrderPayment } from "@/app/components/lib/email";
+import { ensureEcommerceTables } from "@/app/components/lib/ecommerce-init";
+import { getShopActor } from "@/app/components/lib/shop-auth";
 
 const PAYMENT_METHODS = [
+    "PAY_AT_BRANCH",
+    "UPI_QR",
     "Cash",
     "UPI",
     "Card",
@@ -12,6 +16,10 @@ const PAYMENT_METHODS = [
 ];
 
 const PAYMENT_STATUSES = [
+    "PENDING",
+    "PENDING_VERIFICATION",
+    "PAID",
+    "REJECTED",
     "Pending",
     "Success",
     "Failed",
@@ -36,8 +44,15 @@ function validAmount(value) {
 // GET: All order payments with filters
 export async function GET(request) {
     try {
-        const { user: authUser, errorResponse } = await getAuthenticatedUser(request);
-        if (errorResponse) return errorResponse;
+        await ensureEcommerceTables();
+        const actor = await getShopActor(request);
+        if (!actor) {
+            return NextResponse.json(
+                { success: false, message: "Unauthorized. Authentication required." },
+                { status: 401 }
+            );
+        }
+        const authUser = actor.user;
         const { searchParams } = new URL(request.url);
 
         const order_id = searchParams.get("order_id");
@@ -58,11 +73,16 @@ export async function GET(request) {
 SELECT
     op.*,
     COALESCE(op.payment_date, op.created_at) AS payment_date,
+    COALESCE(op.utr_number, o.transaction_reference, op.transaction_no) AS utr_number,
     o.order_no,
+    o.fulfillment_branch_id,
+    b.branch_name,
     o.customer_name,
     o.customer_phone,
     o.order_status,
     o.payment_status AS order_payment_status,
+    o.rejection_reason AS order_rejection_reason,
+    o.payment_verified_at,
     COALESCE(ac.academy_name, ba.academy_name, 'CST Academy') AS academy_name
 FROM cst_order_payments op
 INNER JOIN cst_orders o
@@ -78,11 +98,14 @@ WHERE 1 = 1
 
         const values = [];
 
-        if (authUser) {
-            if (authUser.isPlayer || authUser.isCoach) {
-                sql += " AND (o.customer_user_id = ? OR LOWER(o.customer_email) = LOWER(?))";
-                values.push(authUser.id, authUser.email || "");
-            } else if (authUser.isSuperAdmin) {
+        if (actor) {
+            if (actor.isPublic) {
+                sql += " AND (o.public_user_id = ? OR LOWER(COALESCE(o.customer_email, '')) = LOWER(?))";
+                values.push(actor.userId, actor.user?.email || "");
+            } else if (actor.isPlayer || actor.isCoach) {
+                sql += " AND (o.customer_user_id = ? OR LOWER(COALESCE(o.customer_email, '')) = LOWER(?))";
+                values.push(actor.userId, actor.user?.email || "");
+            } else if (actor.isSuperAdmin) {
                 const academy_id = searchParams.get("academy_id");
                 const branch_id = searchParams.get("branch_id") || searchParams.get("fulfillment_branch_id");
                 if (academy_id) {
@@ -254,12 +277,19 @@ AND(
 
 // POST: Create a payment record
 export async function POST(request) {
-    const { user: authUser, errorResponse } = await getAuthenticatedUser(request);
-    if (errorResponse) return errorResponse;
-
-    if (authUser.isPlayer) {
+    await ensureEcommerceTables();
+    const actor = await getShopActor(request);
+    if (!actor) {
         return NextResponse.json(
-            { success: false, message: "Forbidden. Players cannot manually record order payments." },
+            { success: false, message: "Unauthorized. Authentication required." },
+            { status: 401 }
+        );
+    }
+    const authUser = actor.user;
+
+    if (actor.isPlayer || actor.isCoach || actor.isPublic) {
+        return NextResponse.json(
+            { success: false, message: "Forbidden. Customers cannot manually record order payments." },
             { status: 403 }
         );
     }
@@ -277,7 +307,8 @@ export async function POST(request) {
             gateway_order_id = null,
             gateway_transaction_id = null,
             transaction_no = null,
-            payment_status = "Pending",
+            utr_number = null,
+            payment_status = "PENDING",
             payment_date = null,
             notes = null,
         } = body;
@@ -357,13 +388,13 @@ export async function POST(request) {
         }
 
         // Do not accept a second successful payment beyond the order balance.
-        if (payment_status === "Success") {
+        if (payment_status === "Success" || payment_status === "PAID") {
             const [paidRows] = await connection.execute(
                 `
                 SELECT COALESCE(SUM(amount), 0) AS paid_amount
                 FROM cst_order_payments
                 WHERE order_id = ?
-    AND payment_status = 'Success'
+    AND payment_status IN ('Success', 'PAID', 'Paid')
         `,
                 [Number(order_id)]
             );
@@ -391,6 +422,8 @@ export async function POST(request) {
             ? new Date(payment_date).toISOString().slice(0, 19).replace("T", " ")
             : new Date().toISOString().slice(0, 19).replace("T", " ");
 
+        const effectiveUtr = utr_number || transaction_no || null;
+
         const [result] = await connection.execute(
             `
             INSERT INTO cst_order_payments(
@@ -401,10 +434,11 @@ export async function POST(request) {
             gateway_order_id,
             gateway_transaction_id,
             transaction_no,
+            utr_number,
             payment_status,
             payment_date,
             notes
-        ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             `,
             [
                 Number(order_id),
@@ -413,7 +447,8 @@ export async function POST(request) {
                 payment_provider || null,
                 gateway_order_id || null,
                 gateway_transaction_id || null,
-                transaction_no || null,
+                transaction_no || effectiveUtr,
+                effectiveUtr,
                 payment_status,
                 effectivePaymentDate,
                 notes || null,
@@ -425,13 +460,15 @@ export async function POST(request) {
             `
 SELECT
 COALESCE(SUM(
-    CASE WHEN payment_status = 'Success'
+    CASE WHEN payment_status IN ('Success', 'PAID', 'Paid')
                     THEN amount ELSE 0 END
 ), 0) AS paid_amount,
     COALESCE(SUM(
         CASE WHEN payment_status = 'Refunded'
                     THEN amount ELSE 0 END
     ), 0) AS refunded_amount,
+        SUM(payment_status = 'PENDING_VERIFICATION') AS verification_count,
+        SUM(payment_status = 'REJECTED') AS rejected_count,
         SUM(payment_status = 'Failed') AS failed_count
             FROM cst_order_payments
             WHERE order_id = ?
@@ -443,14 +480,18 @@ COALESCE(SUM(
         const refundedAmount = Number(summary[0].refunded_amount);
         const grandTotal = Number(orders[0].grand_total);
 
-        let orderPaymentStatus = "Pending";
+        let orderPaymentStatus = "PENDING";
 
         if (paidAmount > 0 && paidAmount >= grandTotal) {
-            orderPaymentStatus = "Paid";
+            orderPaymentStatus = "PAID";
         } else if (paidAmount > 0) {
             orderPaymentStatus = "Partial";
         } else if (refundedAmount > 0) {
             orderPaymentStatus = "Refunded";
+        } else if (Number(summary[0].verification_count) > 0) {
+            orderPaymentStatus = "PENDING_VERIFICATION";
+        } else if (Number(summary[0].rejected_count) > 0) {
+            orderPaymentStatus = "REJECTED";
         } else if (Number(summary[0].failed_count) > 0) {
             orderPaymentStatus = "Failed";
         }
@@ -463,7 +504,7 @@ COALESCE(SUM(
         await connection.commit();
 
         let emailNotification = null;
-        if (payment_status === "Success" || payment_status === "Paid") {
+        if (payment_status === "Success" || payment_status === "PAID" || payment_status === "Paid") {
             emailNotification = await notifyOrderPayment({
                 orderId: Number(order_id),
                 orderPaymentId: result.insertId,

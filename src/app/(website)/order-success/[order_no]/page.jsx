@@ -17,11 +17,24 @@ import {
     Truck,
 } from "lucide-react";
 
-function getEstimatedDeliveryDate(createdDate, type = "Pickup") {
-    const days = 2; // Academy Branch Pickup ready in 2 days
+function getEstimatedDeliveryDate(createdDate) {
     const d = createdDate ? new Date(createdDate) : new Date();
-    d.setDate(d.getDate() + days);
+    d.setDate(d.getDate() + 5);
     return d;
+}
+
+function formatPaymentStatusLabel(status) {
+    const up = String(status || "PENDING").toUpperCase();
+    if (up === "PAID" || up === "SUCCESS") return "PAID / CONFIRMED";
+    if (up === "PENDING_VERIFICATION") return "PENDING VERIFICATION";
+    if (up === "REJECTED") return "REJECTED";
+    return status || "PENDING";
+}
+
+function formatPaymentMethodLabel(method) {
+    if (method === "PAY_AT_BRANCH") return "Pay at Branch (Cash / UPI)";
+    if (method === "UPI_QR") return "UPI / QR Code";
+    return method || "—";
 }
 
 function formatDeliveryDate(dateVal) {
@@ -165,7 +178,10 @@ export default function OrderSuccessPage() {
                             </div>
 
                             <div className="small text-muted">
-                                Payment: <strong className="text-navy">{order.payment_method}</strong> ({order.payment_status})
+                                Payment: <strong className="text-navy">{formatPaymentMethodLabel(order.payment_method)}</strong> (<strong>{formatPaymentStatusLabel(order.payment_status)}</strong>)
+                                {(order.transaction_reference || order.utr_number) && (
+                                    <span className="ms-2">• UTR: <code>{order.transaction_reference || order.utr_number}</code></span>
+                                )}
                             </div>
                         </div>
 
@@ -180,16 +196,21 @@ export default function OrderSuccessPage() {
                                 </div>
                                 <div>
                                     <div className="extra-small text-uppercase fw-bold text-lime" style={{ letterSpacing: "0.5px" }}>
-                                        {order.fulfillment_type === "Pickup" ? "Ready for Branch Pickup (+2 Days)" : "Estimated Ready Date"}
+                                        Estimated Delivery: {order.estimated_delivery_label || "3–5 Working Days"}
                                     </div>
                                     <div className="fs-5 fw-bold text-white mb-0">
-                                        {formatDeliveryDate(order.estimated_delivery_date || getEstimatedDeliveryDate(order.created_at, order.fulfillment_type))}
+                                        {order.estimated_delivery_min_date && order.estimated_delivery_max_date
+                                            ? `${formatDeliveryDate(order.estimated_delivery_min_date)} – ${formatDeliveryDate(order.estimated_delivery_max_date)}`
+                                            : formatDeliveryDate(order.estimated_delivery_date || getEstimatedDeliveryDate(order.created_at))}
+                                    </div>
+                                    <div className="extra-small text-white-50">
+                                        Your order will be delivered or available for collection within 3–5 working days (excluding Sundays &amp; academy holidays).
                                     </div>
                                 </div>
                             </div>
                             <div>
                                 <span className="badge bg-white text-navy px-3 py-1.5 rounded-pill fw-semibold">
-                                    ⚡ Free Academy Branch Pickup
+                                    ⚡ Free Academy Branch Collection
                                 </span>
                             </div>
                         </div>
@@ -220,15 +241,17 @@ export default function OrderSuccessPage() {
 
                                     <div className="mt-2.5 pt-2 border-top">
                                         <div className="text-muted extra-small text-uppercase fw-semibold">
-                                            Pickup Ready Date:
+                                            Estimated Delivery Window:
                                         </div>
                                         <div className="fw-bold text-navy small d-flex align-items-center gap-1.5 mt-0.5">
                                             <Calendar size={13} className="text-teal" />
                                             <span>
-                                                {formatDeliveryDate(order.estimated_delivery_date || getEstimatedDeliveryDate(order.created_at, order.fulfillment_type))}
+                                                {order.estimated_delivery_min_date && order.estimated_delivery_max_date
+                                                    ? `${formatDeliveryDate(order.estimated_delivery_min_date)} – ${formatDeliveryDate(order.estimated_delivery_max_date)}`
+                                                    : formatDeliveryDate(order.estimated_delivery_date || getEstimatedDeliveryDate(order.created_at))}
                                             </span>
                                             <span className="badge bg-success-subtle text-success border border-success-subtle extra-small ms-1">
-                                                Ready in 2 Days
+                                                {order.estimated_delivery_label || "3–5 Working Days"}
                                             </span>
                                         </div>
                                     </div>

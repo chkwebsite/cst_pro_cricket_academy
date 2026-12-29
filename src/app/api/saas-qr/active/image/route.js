@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import pool from "@/app/components/lib/db";
-import { getAuthenticatedUser } from "@/app/components/lib/tenant-isolation";
+import { getShopActor } from "@/app/components/lib/shop-auth";
 import { decryptQrImageBuffer } from "@/app/components/lib/qr-crypto";
 
 export const runtime = "nodejs";
@@ -8,18 +8,16 @@ export const dynamic = "force-dynamic";
 
 /**
  * GET /api/saas-qr/active/image
- * Decrypts the single active QR code server-side and streams it only to authorized users.
+ * Decrypts the single active QR code server-side and streams it only to authenticated users.
  * Never returns inactive or deleted QR codes.
  */
 export async function GET(request) {
     try {
-        const { user, errorResponse } = await getAuthenticatedUser(request, { skipSubscriptionCheck: true });
-        if (errorResponse) return errorResponse;
-
-        if (!user.isSuperAdmin && !user.isAcademyAdmin && !user.isBranchAdmin) {
+        const actor = await getShopActor(request);
+        if (!actor || !actor.authenticated) {
             return NextResponse.json(
-                { success: false, message: "Forbidden: Not authorized to view SaaS payment QR image." },
-                { status: 403 }
+                { success: false, message: "Unauthorized: Please log in to view payment QR image." },
+                { status: 401 }
             );
         }
 

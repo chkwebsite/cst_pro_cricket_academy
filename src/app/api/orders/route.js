@@ -1,11 +1,54 @@
 import { NextResponse } from "next/server";
 import db from "@/app/components/lib/db";
 import crypto from "crypto";
-import { getAuthenticatedUser } from "@/app/components/lib/tenant-isolation";
+import { ensureEcommerceTables } from "@/app/components/lib/ecommerce-init";
+import { getShopActor, getAuthoritativeCheckoutProfile } from "@/app/components/lib/shop-auth";
+import { getServerDeliveryEstimate } from "@/app/components/lib/delivery-estimate";
+
+const VALID_PAYMENT_METHODS = [
+    "PAY_AT_BRANCH",
+    "UPI_QR",
+    "Cash",
+    "UPI",
+    "Card",
+    "Bank Transfer",
+    "COD",
+];
+
+const VALID_PAYMENT_STATUSES = [
+    "PENDING",
+    "PENDING_VERIFICATION",
+    "PAID",
+    "REJECTED",
+    "Pending",
+    "Partial",
+    "Paid",
+    "Failed",
+    "Refunded",
+];
+
+const VALID_ORDER_STATUSES = [
+    "Pending",
+    "Confirmed",
+    "Processing",
+    "Ready",
+    "Dispatched",
+    "Delivered",
+    "Cancelled",
+    "Returned",
+    "CONFIRMED",
+    "PROCESSING",
+    "READY",
+    "DISPATCHED",
+    "DELIVERED",
+    "CANCELLED",
+];
 
 // GET: All orders with filters
 export async function GET(request) {
     try {
+        await ensureEcommerceTables();
+
         const { searchParams } = new URL(request.url);
 
         const academy_id = searchParams.get("academy_id");
@@ -29,38 +72,52 @@ export async function GET(request) {
 
         const min_total = searchParams.get("min_total");
         const max_total = searchParams.get("max_total");
+        const include_items =
+            searchParams.get("include_items") === "1" ||
+            searchParams.get("with_items") === "1";
 
         let sql = `
 SELECT
     o.*,
     COALESCE(a.academy_name, ba.academy_name) AS academy_name,
     b.branch_name,
-    COALESCE(o.estimated_delivery_date, DATE(DATE_ADD(o.created_at, INTERVAL (CASE WHEN o.fulfillment_type = 'Pickup' THEN 2 ELSE 12 END) DAY))) AS estimated_delivery_date,
+    b.address AS branch_address,
+    b.city AS branch_city,
+    b.state AS branch_state,
+    b.phone AS branch_phone,
+    CONCAT(COALESCE(vb.first_name, ''), IF(vb.last_name IS NOT NULL AND vb.last_name != '', CONCAT(' ', vb.last_name), '')) AS payment_verified_by_name,
+    COALESCE(o.estimated_delivery_max_date, o.estimated_delivery_date, DATE(DATE_ADD(o.created_at, INTERVAL 5 DAY))) AS estimated_delivery_date,
+    COALESCE(o.estimated_delivery_label, '3–5 Working Days') AS estimated_delivery_label,
+    o.transaction_reference AS utr_number,
     (SELECT COUNT(*) FROM cst_order_items oi WHERE oi.order_id = o.id) AS item_count,
     (SELECT GROUP_CONCAT(oi.product_name SEPARATOR ', ') FROM cst_order_items oi WHERE oi.order_id = o.id) AS item_summary
-            FROM cst_orders o
-            LEFT JOIN cst_academy a
-                ON a.id = o.academy_id
-            LEFT JOIN cst_branch b
-                ON b.id = o.fulfillment_branch_id
-            LEFT JOIN cst_academy ba
-                ON ba.id = b.academy_id
-            WHERE 1 = 1
-    `;
+FROM cst_orders o
+LEFT JOIN cst_academy a
+    ON a.id = o.academy_id
+LEFT JOIN cst_branch b
+    ON b.id = o.fulfillment_branch_id
+LEFT JOIN cst_academy ba
+    ON ba.id = b.academy_id
+LEFT JOIN cst_users vb
+    ON vb.id = o.payment_verified_by
+WHERE 1 = 1
+        `;
 
         const values = [];
 
         const scopeMine =
-            searchParams.get("scope") === "mine" || searchParams.get("my_orders") === "1";
+            searchParams.get("scope") === "mine" ||
+            searchParams.get("my_orders") === "1";
 
-        const authResult = await getAuthenticatedUser(request);
-        const authUser = authResult?.user?.id ? authResult.user : (authResult?.id ? authResult : null);
-        if (authUser) {
-            if (authUser.isPlayer || authUser.isCoach || scopeMine) {
-                sql += " AND (o.customer_user_id = ? OR LOWER(o.customer_email) = LOWER(?))";
-                values.push(authUser.id, authUser.email || "");
-            } else if (authUser.isSuperAdmin) {
-                // Super Admin: full access, optional filters
+        const actor = await getShopActor(request);
+        if (actor) {
+            if (actor.isPublic) {
+                sql += " AND (o.public_user_id = ? OR LOWER(COALESCE(o.customer_email, '')) = LOWER(?))";
+                values.push(actor.userId, actor.user?.email || "");
+            } else if (actor.isPlayer || actor.isCoach || scopeMine) {
+                sql += " AND (o.customer_user_id = ? OR LOWER(COALESCE(o.customer_email, '')) = LOWER(?))";
+                values.push(actor.userId, actor.user?.email || "");
+            } else if (actor.isSuperAdmin) {
                 if (academy_id !== null && academy_id !== "" && academy_id !== undefined) {
                     sql += " AND (o.academy_id = ? OR b.academy_id = ?)";
                     values.push(academy_id, academy_id);
@@ -69,14 +126,14 @@ SELECT
                     sql += " AND o.fulfillment_branch_id = ?";
                     values.push(fulfillment_branch_id);
                 }
-            } else if (authUser.isAcademyAdmin) {
+            } else if (actor.isAcademyAdmin) {
                 sql += " AND (o.academy_id = ? OR b.academy_id = ?)";
-                values.push(authUser.academy_id, authUser.academy_id);
+                values.push(actor.academyId, actor.academyId);
                 if (fulfillment_branch_id !== null && fulfillment_branch_id !== "" && fulfillment_branch_id !== undefined) {
                     sql += " AND o.fulfillment_branch_id = ?";
                     values.push(fulfillment_branch_id);
                 }
-            } else if (authUser.isBranchAdmin && authUser.branch_id) {
+            } else if (actor.isBranchAdmin && actor.branchId) {
                 sql += ` AND (
                     o.fulfillment_branch_id = ?
                     OR o.customer_user_id = ?
@@ -86,18 +143,19 @@ SELECT
                         WHERE branch_id = ? AND is_deleted = 0 AND email IS NOT NULL AND email != ''
                     )
                 )`;
-                values.push(authUser.branch_id, authUser.id, authUser.branch_id, authUser.branch_id);
+                values.push(actor.branchId, actor.userId, actor.branchId, actor.branchId);
             } else {
-                if (authUser.accessibleBranchIds && authUser.accessibleBranchIds.length > 0) {
-                    const placeholders = authUser.accessibleBranchIds.map(() => "?").join(", ");
+                const accessibleIds = actor.user?.accessibleBranchIds || actor.assignedBranchIds || [];
+                if (accessibleIds.length > 0) {
+                    const placeholders = accessibleIds.map(() => "?").join(", ");
                     sql += ` AND o.fulfillment_branch_id IN (${placeholders})`;
-                    values.push(...authUser.accessibleBranchIds);
-                } else if (authUser.branch_id) {
+                    values.push(...accessibleIds);
+                } else if (actor.branchId) {
                     sql += " AND o.fulfillment_branch_id = ?";
-                    values.push(authUser.branch_id);
-                } else if (authUser.academy_id) {
+                    values.push(actor.branchId);
+                } else if (actor.academyId) {
                     sql += " AND (o.academy_id = ? OR b.academy_id = ?)";
-                    values.push(authUser.academy_id, authUser.academy_id);
+                    values.push(actor.academyId, actor.academyId);
                 }
             }
         } else {
@@ -151,63 +209,57 @@ SELECT
             }
         }
 
-        // Enum filters
         if (fulfillment_type) {
             sql += " AND o.fulfillment_type = ?";
             values.push(fulfillment_type);
         }
 
         if (order_status) {
-            sql += " AND o.order_status = ?";
+            sql += " AND UPPER(o.order_status) = UPPER(?)";
             values.push(order_status);
         }
 
         if (payment_status) {
-            sql += " AND o.payment_status = ?";
+            sql += " AND UPPER(o.payment_status) = UPPER(?)";
             values.push(payment_status);
         }
 
         if (payment_method) {
-            sql += " AND o.payment_method = ?";
+            sql += " AND UPPER(o.payment_method) = UPPER(?)";
             values.push(payment_method);
         }
 
-        // Order number
         if (order_no) {
             sql += " AND o.order_no LIKE ?";
             values.push(`%${order_no}%`);
         }
 
-        // Search order number, customer name, phone and email
         if (search) {
-            if (authUser) {
+            if (actor) {
                 sql += `
-AND(
+AND (
     o.order_no LIKE ?
     OR o.customer_name LIKE ?
     OR o.customer_phone LIKE ?
     OR o.customer_email LIKE ?
+    OR COALESCE(o.transaction_reference, '') LIKE ?
 )
-    `;
-
+                `;
                 const keyword = `%${search.trim()}%`;
-
-                values.push(keyword, keyword, keyword, keyword);
+                values.push(keyword, keyword, keyword, keyword, keyword);
             } else {
-                // Prevent wildcard PII enumeration for unauthenticated callers
                 const exact = search.trim();
                 sql += `
-AND(
+AND (
     o.order_no = ?
     OR o.customer_phone = ?
     OR LOWER(o.customer_email) = LOWER(?)
 )
-    `;
+                `;
                 values.push(exact, exact, exact);
             }
         }
 
-        // Date filters
         if (start_date) {
             sql += " AND o.created_at >= ?";
             values.push(`${start_date} 00:00:00`);
@@ -218,7 +270,6 @@ AND(
             values.push(end_date);
         }
 
-        // Grand total filters
         if (min_total !== null && min_total !== "") {
             sql += " AND o.grand_total >= ?";
             values.push(min_total);
@@ -232,6 +283,30 @@ AND(
         sql += " ORDER BY o.created_at DESC";
 
         const [orders] = await db.query(sql, values);
+
+        if (include_items && orders.length > 0) {
+            const orderIds = orders.map((o) => o.id);
+            const placeholders = orderIds.map(() => "?").join(", ");
+            const [itemRows] = await db.query(
+                `SELECT
+                    oi.*,
+                    p.slug AS product_slug,
+                    (SELECT pi.image_path FROM cst_product_images pi WHERE pi.product_id = p.id AND pi.status = 1 AND pi.is_primary = 1 LIMIT 1) AS image_path
+                 FROM cst_order_items oi
+                 LEFT JOIN cst_products p ON p.id = oi.product_id
+                 WHERE oi.order_id IN (${placeholders})
+                 ORDER BY oi.id ASC`,
+                orderIds
+            );
+            const itemsMap = new Map();
+            for (const item of itemRows) {
+                if (!itemsMap.has(item.order_id)) itemsMap.set(item.order_id, []);
+                itemsMap.get(item.order_id).push(item);
+            }
+            for (const order of orders) {
+                order.items = itemsMap.get(order.id) || [];
+            }
+        }
 
         return NextResponse.json({
             success: true,
@@ -251,14 +326,14 @@ AND(
     }
 }
 
-
 // POST: Create a new order
 export async function POST(request) {
     let connection;
 
     try {
-        const authResult = await getAuthenticatedUser(request);
-        const authUser = authResult?.user?.id ? authResult.user : (authResult?.id ? authResult : null);
+        await ensureEcommerceTables();
+
+        const actor = await getShopActor(request);
         const body = await request.json();
 
         let {
@@ -266,7 +341,7 @@ export async function POST(request) {
             customer_user_id = null,
             public_user_id = null,
             fulfillment_branch_id,
-            fulfillment_type = "Delivery",
+            fulfillment_type = "Pickup",
 
             customer_name,
             customer_phone,
@@ -282,24 +357,97 @@ export async function POST(request) {
             delivery_charge = 0,
             discount_amount = 0,
 
-            payment_method = "COD",
-            payment_status = "Pending",
+            payment_method = "PAY_AT_BRANCH",
+            payment_status = "PENDING",
             order_status = "Processing",
+            transaction_reference = null,
+            utr_number = null,
+            qr_code_id = null,
             notes = null,
             estimated_delivery_date = null,
+            items = null,
+            clear_cart = true,
+            create_payment_record = true,
         } = body;
 
-        // When order is created and order number generated, default status to Processing
-        if (!body.order_status || body.order_status === "Pending") {
+        if (!body.order_status || String(body.order_status).toUpperCase() === "PENDING") {
             order_status = "Processing";
         }
 
-        if (authUser) {
-            if (authUser.isPlayer) {
-                customer_user_id = authUser.id;
-                public_user_id = null;
-            } else if (!fulfillment_branch_id && Number(authUser.role_id) === 3 && authUser.branch_id) {
-                fulfillment_branch_id = authUser.branch_id;
+        connection = await db.getConnection();
+        await connection.beginTransaction();
+
+        const isAdminManualOrder =
+            Boolean(body.is_admin_manual_order) &&
+            Boolean(actor && (actor.isSuperAdmin || actor.isAcademyAdmin || actor.isBranchAdmin));
+
+        let authoritativeProfile = null;
+        if (actor) {
+            authoritativeProfile = await getAuthoritativeCheckoutProfile(connection, actor);
+
+            if (!isAdminManualOrder) {
+                // Enforce customer ownership from verified session
+                if (actor.isPublic) {
+                    public_user_id = actor.userId;
+                    customer_user_id = null;
+                } else {
+                    customer_user_id = actor.userId;
+                    public_user_id = null;
+                }
+
+                // Contact information is READ-ONLY from database profile
+                if (authoritativeProfile) {
+                    if (authoritativeProfile.full_name) {
+                        customer_name = authoritativeProfile.full_name;
+                    }
+                    if (authoritativeProfile.phone) {
+                        customer_phone = authoritativeProfile.phone;
+                    }
+                    if (authoritativeProfile.email) {
+                        customer_email = authoritativeProfile.email;
+                    }
+                    if (!delivery_address && authoritativeProfile.address) {
+                        delivery_address = authoritativeProfile.address;
+                    }
+                }
+            }
+
+            // Branch restriction for assigned Academy Users (Players, Coaches, Branch Staff, single-branch users)
+            if (authoritativeProfile?.is_branch_locked && authoritativeProfile.branch_id) {
+                const lockedBranchId = Number(authoritativeProfile.branch_id);
+                if (
+                    fulfillment_branch_id !== undefined &&
+                    fulfillment_branch_id !== null &&
+                    fulfillment_branch_id !== "" &&
+                    Number(fulfillment_branch_id) !== lockedBranchId
+                ) {
+                    await connection.rollback();
+                    return NextResponse.json(
+                        {
+                            success: false,
+                            message: "Forbidden. You can only place orders for your assigned academy branch.",
+                        },
+                        { status: 403 }
+                    );
+                }
+                fulfillment_branch_id = lockedBranchId;
+                academy_id = authoritativeProfile.academy_id || academy_id;
+            } else if (actor.isAcademyAdmin && !actor.isSuperAdmin && fulfillment_branch_id) {
+                // Academy Admin can select branches within their own academy only
+                const [branchCheck] = await connection.execute(
+                    "SELECT id, academy_id FROM cst_branch WHERE id = ? AND is_deleted = 0 LIMIT 1",
+                    [Number(fulfillment_branch_id)]
+                );
+                if (branchCheck.length === 0 || Number(branchCheck[0].academy_id) !== Number(actor.academyId)) {
+                    await connection.rollback();
+                    return NextResponse.json(
+                        {
+                            success: false,
+                            message: "Forbidden. Selected branch does not belong to your academy.",
+                        },
+                        { status: 403 }
+                    );
+                }
             }
         }
 
@@ -311,43 +459,37 @@ export async function POST(request) {
             (customerId === null || customerId === undefined) ===
             (publicId === null || publicId === undefined)
         ) {
+            await connection.rollback();
             return NextResponse.json(
                 {
                     success: false,
-                    message:
-                        "Provide either customer_user_id or public_user_id, not both.",
+                    message: "Authentication required or provide either customer_user_id or public_user_id.",
                 },
                 { status: 400 }
             );
         }
 
-        // Required fields
-        if (
-            !fulfillment_branch_id ||
-            !customer_name?.trim() ||
-            !customer_phone?.trim()
-        ) {
+        if (!fulfillment_branch_id || !customer_name?.trim() || !customer_phone?.trim()) {
+            await connection.rollback();
             return NextResponse.json(
                 {
                     success: false,
-                    message:
-                        "fulfillment_branch_id, customer_name and customer_phone are required.",
+                    message: "fulfillment_branch_id, customer_name and customer_phone are required.",
                 },
                 { status: 400 }
             );
         }
 
         if (!["Delivery", "Pickup"].includes(fulfillment_type)) {
+            await connection.rollback();
             return NextResponse.json(
                 { success: false, message: "Invalid fulfillment_type." },
                 { status: 400 }
             );
         }
 
-        if (
-            fulfillment_type === "Delivery" &&
-            !delivery_address?.trim()
-        ) {
+        if (fulfillment_type === "Delivery" && !delivery_address?.trim()) {
+            await connection.rollback();
             return NextResponse.json(
                 {
                     success: false,
@@ -357,75 +499,186 @@ export async function POST(request) {
             );
         }
 
-        const validPaymentMethods = [
-            "Cash",
-            "UPI",
-            "Card",
-            "Bank Transfer",
-            "COD",
-        ];
-
-        const validPaymentStatuses = [
-            "Pending",
-            "Partial",
-            "Paid",
-            "Failed",
-            "Refunded",
-        ];
-
-        const validOrderStatuses = [
-            "Pending",
-            "Confirmed",
-            "Processing",
-            "Ready",
-            "Dispatched",
-            "Delivered",
-            "Cancelled",
-            "Returned",
-        ];
-
-        if (!validPaymentMethods.includes(payment_method)) {
+        // Normalize payment method and enforce payment rules
+        const normalizedMethod = String(payment_method || "PAY_AT_BRANCH").trim();
+        if (!VALID_PAYMENT_METHODS.includes(normalizedMethod)) {
+            await connection.rollback();
             return NextResponse.json(
-                { success: false, message: "Invalid payment_method." },
+                { success: false, message: "Invalid payment_method. Allowed: PAY_AT_BRANCH, UPI_QR." },
                 { status: 400 }
             );
         }
 
-        if (!validPaymentStatuses.includes(payment_status)) {
-            return NextResponse.json(
-                { success: false, message: "Invalid payment_status." },
-                { status: 400 }
-            );
+        const effectiveRef = String(transaction_reference || utr_number || "").trim() || null;
+
+        if (normalizedMethod === "PAY_AT_BRANCH") {
+            payment_method = "PAY_AT_BRANCH";
+            payment_status = "PENDING";
+            order_status = isAdminManualOrder && body.order_status ? body.order_status : "Processing";
+        } else if (normalizedMethod === "UPI_QR") {
+            if (!effectiveRef || effectiveRef.length < 4) {
+                await connection.rollback();
+                return NextResponse.json(
+                    {
+                        success: false,
+                        message: "UTR / Transaction Reference Number is required for UPI / QR Code payment.",
+                    },
+                    { status: 400 }
+                );
+            }
+            payment_method = "UPI_QR";
+            // Always require Super Admin verification; never auto-mark PAID
+            payment_status = "PENDING_VERIFICATION";
+            order_status = "Processing";
+        } else {
+            payment_method = normalizedMethod;
+            if (!VALID_PAYMENT_STATUSES.includes(payment_status)) {
+                await connection.rollback();
+                return NextResponse.json(
+                    { success: false, message: "Invalid payment_status." },
+                    { status: 400 }
+                );
+            }
         }
 
-        if (!validOrderStatuses.includes(order_status)) {
+        if (!VALID_ORDER_STATUSES.includes(order_status)) {
+            await connection.rollback();
             return NextResponse.json(
                 { success: false, message: "Invalid order_status." },
                 { status: 400 }
             );
         }
 
-        // Validate amounts
+        // Validate branch & resolve academy
+        const [bRows] = await connection.execute(
+            "SELECT id, academy_id FROM cst_branch WHERE id = ? AND is_deleted = 0 LIMIT 1",
+            [Number(fulfillment_branch_id)]
+        );
+        if (bRows.length === 0) {
+            await connection.rollback();
+            return NextResponse.json(
+                { success: false, message: "Selected academy branch was not found." },
+                { status: 400 }
+            );
+        }
+        const resolvedAcademyId = bRows[0].academy_id || academy_id || 1;
+
+        // Resolve active SaaS QR code ID if UPI_QR and not provided
+        let resolvedQrId = qr_code_id ? Number(qr_code_id) : null;
+        if (payment_method === "UPI_QR" && !resolvedQrId) {
+            try {
+                const [qrRows] = await connection.execute(
+                    "SELECT id FROM cst_saas_payment_qr WHERE is_active = 1 ORDER BY id DESC LIMIT 1"
+                );
+                if (qrRows.length > 0) resolvedQrId = qrRows[0].id;
+            } catch {
+                /* optional */
+            }
+        }
+
+        // Calculate authoritative working-day delivery estimate (3-5 working days excluding Sundays & academy holidays)
+        const deliveryEst = await getServerDeliveryEstimate(connection, resolvedAcademyId);
+        const effectiveMinDate = deliveryEst.estimated_delivery_min_date;
+        const effectiveMaxDate = estimated_delivery_date || deliveryEst.estimated_delivery_max_date;
+        const effectiveLabel = deliveryEst.estimated_delivery_label;
+
+        // Validate and optionally compute totals from items[]
+        const hasLineItems = Array.isArray(items) && items.length > 0;
+        const validatedItems = [];
+        let computedSubtotal = 0;
+        let computedTaxAmount = 0;
+        let computedDiscountAmount = Number(discount_amount) || 0;
+
+        if (hasLineItems) {
+            for (const rawItem of items) {
+                const pid = rawItem.product_id ? Number(rawItem.product_id) : null;
+                const qty = Number(rawItem.quantity || 1);
+                if (!pid || !Number.isInteger(qty) || qty <= 0) {
+                    await connection.rollback();
+                    return NextResponse.json(
+                        { success: false, message: "Each order item requires a valid product_id and positive quantity." },
+                        { status: 400 }
+                    );
+                }
+
+                const [prodRows] = await connection.execute(
+                    "SELECT id, product_name, product_code, price, sale_price, tax_percent FROM cst_products WHERE id = ? AND is_deleted = 0 LIMIT 1",
+                    [pid]
+                );
+                if (prodRows.length === 0) {
+                    await connection.rollback();
+                    return NextResponse.json(
+                        { success: false, message: `Product #${pid} was not found.` },
+                        { status: 400 }
+                    );
+                }
+
+                const prod = prodRows[0];
+                const effectivePrice = prod.sale_price !== null && Number(prod.sale_price) > 0
+                    ? Number(prod.sale_price)
+                    : Number(prod.price);
+                const taxPct = Number(prod.tax_percent || 0);
+                const itemDiscount = Math.max(0, Number(rawItem.discount_amount || 0));
+                const lineTotal = Number((qty * effectivePrice - itemDiscount).toFixed(2));
+                const taxable = Number((taxPct > 0 ? lineTotal / (1 + taxPct / 100) : lineTotal).toFixed(2));
+                const lineTax = Number((lineTotal - taxable).toFixed(2));
+
+                computedSubtotal += Number((qty * effectivePrice).toFixed(2));
+                computedTaxAmount += lineTax;
+
+                validatedItems.push({
+                    product_id: pid,
+                    product_name: prod.product_name,
+                    product_code: prod.product_code || null,
+                    selected_size: rawItem.selected_size ? String(rawItem.selected_size).trim() : null,
+                    selected_variant: rawItem.selected_variant ? String(rawItem.selected_variant).trim() : null,
+                    quantity: qty,
+                    unit_price: effectivePrice,
+                    tax_percent: taxPct,
+                    tax_amount: lineTax,
+                    discount_amount: itemDiscount,
+                    line_total: lineTotal,
+                });
+            }
+            computedSubtotal = Number(computedSubtotal.toFixed(2));
+            computedTaxAmount = Number(computedTaxAmount.toFixed(2));
+        }
+
         const amounts = {
-            subtotal: Number(subtotal),
-            tax_amount: Number(tax_amount),
+            subtotal: hasLineItems ? computedSubtotal : Number(subtotal),
+            tax_amount: hasLineItems ? computedTaxAmount : Number(tax_amount),
             delivery_charge: Number(delivery_charge),
-            discount_amount: Number(discount_amount),
+            discount_amount: hasLineItems ? computedDiscountAmount : Number(discount_amount),
         };
 
         for (const [key, amount] of Object.entries(amounts)) {
             if (!Number.isFinite(amount) || amount < 0) {
+                await connection.rollback();
                 return NextResponse.json(
                     {
                         success: false,
-                        message: `${key} must be a valid non - negative number.`,
+                        message: `${key} must be a valid non-negative number.`,
                     },
                     { status: 400 }
                 );
             }
         }
 
+        // GST-inclusive pricing on shop items when items[] is supplied: grand_total = subtotal + delivery_charge - discount_amount
+        const grand_total = hasLineItems
+            ? Number(Math.max(0, amounts.subtotal + amounts.delivery_charge - amounts.discount_amount).toFixed(2))
+            : Number(
+                Math.max(
+                    0,
+                    amounts.subtotal +
+                        amounts.tax_amount +
+                        amounts.delivery_charge -
+                        amounts.discount_amount
+                ).toFixed(2)
+            );
+
         if (amounts.discount_amount > amounts.subtotal + amounts.tax_amount + amounts.delivery_charge) {
+            await connection.rollback();
             return NextResponse.json(
                 {
                     success: false,
@@ -435,85 +688,49 @@ export async function POST(request) {
             );
         }
 
-        // Calculate total on the server
-        const grand_total = Number(
-            (
-                amounts.subtotal +
-                amounts.tax_amount +
-                amounts.delivery_charge -
-                amounts.discount_amount
-            ).toFixed(2)
-        );
-
-        // Generate order number if not supplied
         const order_no =
             body.order_no?.trim() ||
             `ORD-${Date.now()}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
 
-        connection = await db.getConnection();
-        await connection.beginTransaction();
-
-        let resolvedAcademyId = academy_id || null;
-        if (fulfillment_branch_id) {
-            const [bRows] = await connection.execute(
-                "SELECT academy_id FROM cst_branch WHERE id = ? LIMIT 1",
-                [fulfillment_branch_id]
-            );
-            if (bRows.length > 0 && bRows[0].academy_id) {
-                resolvedAcademyId = bRows[0].academy_id;
-            } else {
-                resolvedAcademyId = resolvedAcademyId || 1;
-            }
-        }
-
-        // Calculate estimated delivery date: Branch Pickup = +2 days, Home Delivery = +12 days
-        let effectiveDeliveryDate = estimated_delivery_date;
-        if (!effectiveDeliveryDate) {
-            const addDays = fulfillment_type === "Pickup" ? 2 : 12;
-            const targetDate = new Date();
-            targetDate.setDate(targetDate.getDate() + addDays);
-            const yyyy = targetDate.getFullYear();
-            const mm = String(targetDate.getMonth() + 1).padStart(2, "0");
-            const dd = String(targetDate.getDate()).padStart(2, "0");
-            effectiveDeliveryDate = `${yyyy}-${mm}-${dd}`;
-        }
-
         const [result] = await connection.execute(
             `
             INSERT INTO cst_orders(
-        order_no,
-        academy_id,
-        customer_user_id,
-        public_user_id,
-        fulfillment_branch_id,
-        fulfillment_type,
-        customer_name,
-        customer_phone,
-        customer_email,
-        delivery_address,
-        delivery_city,
-        delivery_state,
-        delivery_pincode,
-        subtotal,
-        tax_amount,
-        delivery_charge,
-        discount_amount,
-        grand_total,
-        payment_method,
-        payment_status,
-        order_status,
-        notes,
-        estimated_delivery_date
-    ) VALUES(
-                ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
-    )
-        `,
+                order_no,
+                academy_id,
+                customer_user_id,
+                public_user_id,
+                fulfillment_branch_id,
+                fulfillment_type,
+                customer_name,
+                customer_phone,
+                customer_email,
+                delivery_address,
+                delivery_city,
+                delivery_state,
+                delivery_pincode,
+                subtotal,
+                tax_amount,
+                delivery_charge,
+                discount_amount,
+                grand_total,
+                payment_method,
+                payment_status,
+                order_status,
+                transaction_reference,
+                qr_code_id,
+                notes,
+                estimated_delivery_date,
+                estimated_delivery_min_date,
+                estimated_delivery_max_date,
+                estimated_delivery_label
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            `,
             [
                 order_no,
                 resolvedAcademyId,
                 customerId ?? null,
                 publicId ?? null,
-                fulfillment_branch_id,
+                Number(fulfillment_branch_id),
                 fulfillment_type,
                 customer_name.trim(),
                 customer_phone.trim(),
@@ -530,10 +747,129 @@ export async function POST(request) {
                 payment_method,
                 payment_status,
                 order_status,
+                effectiveRef,
+                resolvedQrId,
                 notes || null,
-                effectiveDeliveryDate,
+                effectiveMaxDate,
+                effectiveMinDate,
+                effectiveMaxDate,
+                effectiveLabel,
             ]
         );
+
+        const orderId = result.insertId;
+
+        // Atomically insert order items & deduct stock if items[] provided
+        if (hasLineItems) {
+            for (const item of validatedItems) {
+                await connection.execute(
+                    `INSERT INTO cst_order_items (
+                        order_id, product_id, product_name, product_code,
+                        selected_size, selected_variant,
+                        quantity, unit_price, tax_percent, tax_amount,
+                        discount_amount, line_total
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                    [
+                        orderId,
+                        item.product_id,
+                        item.product_name,
+                        item.product_code,
+                        item.selected_size,
+                        item.selected_variant,
+                        item.quantity,
+                        item.unit_price,
+                        item.tax_percent,
+                        item.tax_amount,
+                        item.discount_amount,
+                        item.line_total,
+                    ]
+                );
+
+                // Deduct branch stock
+                const [stockRows] = await connection.execute(
+                    "SELECT id, quantity FROM cst_product_stock WHERE product_id = ? AND branch_id = ? LIMIT 1 FOR UPDATE",
+                    [item.product_id, Number(fulfillment_branch_id)]
+                );
+                if (stockRows.length > 0) {
+                    await connection.execute(
+                        "UPDATE cst_product_stock SET quantity = GREATEST(0, CAST(quantity AS SIGNED) - ?) WHERE id = ?",
+                        [item.quantity, stockRows[0].id]
+                    );
+                } else {
+                    await connection.execute(
+                        "INSERT INTO cst_product_stock (product_id, branch_id, quantity, reserved_quantity, low_stock_alert) VALUES (?, ?, 0, 0, 5)",
+                        [item.product_id, Number(fulfillment_branch_id)]
+                    );
+                }
+            }
+        }
+
+        // Record initial order payment row so payment_method & status stay in sync across Website & Super Admin
+        if (create_payment_record) {
+            await connection.execute(
+                `INSERT INTO cst_order_payments (
+                    order_id,
+                    amount,
+                    payment_method,
+                    payment_provider,
+                    transaction_no,
+                    utr_number,
+                    qr_code_id,
+                    payment_status,
+                    payment_date,
+                    notes
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, ?)`,
+                [
+                    orderId,
+                    grand_total,
+                    payment_method,
+                    payment_method === "UPI_QR" ? "UPI QR Code" : "Academy Branch Counter",
+                    effectiveRef,
+                    effectiveRef,
+                    resolvedQrId,
+                    payment_status,
+                    payment_method === "UPI_QR"
+                        ? "Customer submitted UPI/QR UTR reference awaiting Super Admin verification."
+                        : "Pay at Branch (Cash / UPI) selected during checkout.",
+                ]
+            );
+        }
+
+        // Record initial order status history
+        try {
+            await connection.execute(
+                `INSERT INTO cst_order_status_history (
+                    order_id, old_status, new_status, remarks, actor_type, actor_id, created_at
+                ) VALUES (?, NULL, ?, ?, ?, ?, CURRENT_TIMESTAMP)`,
+                [
+                    orderId,
+                    order_status,
+                    payment_method === "UPI_QR"
+                        ? `Order placed with UPI/QR (UTR: ${effectiveRef}). Payment status: PENDING_VERIFICATION.`
+                        : "Order placed with Pay at Branch (Cash / UPI). Payment status: PENDING.",
+                    actor ? (actor.isPublic ? "PublicUser" : "Customer") : "Guest",
+                    customerId ?? publicId ?? null,
+                ]
+            );
+        } catch {
+            /* non-fatal */
+        }
+
+        // Optionally clear backend cart for the authenticated customer
+        if (clear_cart && (customerId || publicId)) {
+            const [cartRows] = await connection.execute(
+                customerId
+                    ? "SELECT id FROM cst_cart WHERE customer_user_id = ? LIMIT 1"
+                    : "SELECT id FROM cst_cart WHERE public_user_id = ? LIMIT 1",
+                [customerId || publicId]
+            );
+            if (cartRows.length > 0) {
+                await connection.execute(
+                    "DELETE FROM cst_cart_items WHERE cart_id = ?",
+                    [cartRows[0].id]
+                );
+            }
+        }
 
         await connection.commit();
 
@@ -541,9 +877,17 @@ export async function POST(request) {
             {
                 success: true,
                 message: "Order created successfully",
-                id: result.insertId,
+                id: orderId,
                 order_no,
                 grand_total,
+                payment_method,
+                payment_status,
+                order_status,
+                transaction_reference: effectiveRef,
+                estimated_delivery_min_date: effectiveMinDate,
+                estimated_delivery_max_date: effectiveMaxDate,
+                estimated_delivery_date: effectiveMaxDate,
+                estimated_delivery_label: effectiveLabel,
             },
             { status: 201 }
         );

@@ -7,6 +7,7 @@ import { BootstrapJs } from "../components/utils/BootstrapClient";
 import GoogleTagManager from "../components/utils/GoogleTagManager";
 import Sidebar from "./components/Sidebar";
 import { UserProvider } from "./components/UserContext";
+import { CartProvider } from "../(website)/components/cart/CartContext";
 import WorkspaceRouteTabs from "./components/WorkspaceRouteTabs";
 import ResponsiveTableEnhancer from "./components/ResponsiveTableEnhancer";
 import ResponsiveFilterEnhancer from "./components/ResponsiveFilterEnhancer";
@@ -47,9 +48,11 @@ export default async function RootLayout({ children }) {
         <GoogleTagManager />
         <BootstrapJs />
         <UserProvider initialSession={session}>
-          <Sidebar>
-            <WorkspaceRouteTabs>{children}</WorkspaceRouteTabs>
-          </Sidebar>
+          <CartProvider>
+            <Sidebar>
+              <WorkspaceRouteTabs>{children}</WorkspaceRouteTabs>
+            </Sidebar>
+          </CartProvider>
           <ResponsiveTableEnhancer />
           <ResponsiveFilterEnhancer />
         </UserProvider>

@@ -258,7 +258,19 @@ export function proxy(request) {
         }
 
         // B. Strictly Admin-Only APIs (GET, POST, PUT, DELETE)
-        const isAdminOnly = ADMIN_ONLY_APIS.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
+        // Exempt read-only authenticated shop customer endpoints that perform strict getShopActor() checks inside their handlers:
+        // - GET /api/saas-qr/active and /api/saas-qr/active/image (single active QR for checkout)
+        // - GET /api/order-payments (owner-scoped read for order details)
+        const isActiveQrRead =
+            (pathname === "/api/saas-qr/active" || pathname === "/api/saas-qr/active/image") &&
+            method === "GET";
+        const isOrderPaymentsRead =
+            (pathname === "/api/order-payments" || pathname.startsWith("/api/order-payments/")) &&
+            method === "GET";
+        const isAdminOnly =
+            !isActiveQrRead &&
+            !isOrderPaymentsRead &&
+            ADMIN_ONLY_APIS.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
         if (isAdminOnly) {
             if (!payload) {
                 return applySecurityHeaders(
@@ -452,7 +464,10 @@ export function proxy(request) {
                 `${PANEL_PREFIX}/player-fees-matrix`,
                 `${PANEL_PREFIX}/ground-payments`,
                 `${PANEL_PREFIX}/orders`,
+                `${PANEL_PREFIX}/my-orders`,
+                `${PANEL_PREFIX}/cart`,
                 `${PANEL_PREFIX}/order-payments`,
+                `${PANEL_PREFIX}/account`,
             ];
             const isAllowed = allowedForAccountant.some((a) => matchesMenuPath(pathname, a));
             if (!isAllowed) {
@@ -479,6 +494,7 @@ export function proxy(request) {
                 `${PANEL_PREFIX}/player-program-fees`,
                 `${PANEL_PREFIX}/player-fees-matrix`,
                 `${PANEL_PREFIX}/my-orders`,
+                `${PANEL_PREFIX}/cart`,
                 `${PANEL_PREFIX}/orders`,
                 `${PANEL_PREFIX}/account`,
             ];
@@ -537,6 +553,9 @@ export function proxy(request) {
                 `${PANEL_PREFIX}/ground-bookings`,
                 `${PANEL_PREFIX}/ground-slots`,
                 `${PANEL_PREFIX}/ground-availability`,
+                `${PANEL_PREFIX}/my-orders`,
+                `${PANEL_PREFIX}/cart`,
+                `${PANEL_PREFIX}/account`,
             ];
             const isAllowed = allowedForStaff.some((a) => matchesMenuPath(pathname, a));
             if (!isAllowed) {
@@ -579,6 +598,7 @@ export function proxy(request) {
                 `${PANEL_PREFIX}/player-program-fees`,
                 `${PANEL_PREFIX}/player-messages`,
                 `${PANEL_PREFIX}/my-orders`,
+                `${PANEL_PREFIX}/cart`,
                 `${PANEL_PREFIX}/orders`,
                 `${PANEL_PREFIX}/account`,
             ];

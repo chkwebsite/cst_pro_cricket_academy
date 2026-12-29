@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import db from "@/app/components/lib/db";
-import { getAuthenticatedUser, verifyRecordAccess } from "@/app/components/lib/tenant-isolation";
+import { verifyRecordAccess } from "@/app/components/lib/tenant-isolation";
+import { getShopActor } from "@/app/components/lib/shop-auth";
 
 const ORDER_STATUSES = [
     "Pending",
@@ -17,23 +18,27 @@ const ACTOR_TYPES = ["Public User", "Academy User", "System"];
 
 export async function GET(request) {
     try {
-        const authResult = await getAuthenticatedUser(request);
-        const authUser = authResult?.user?.id ? authResult.user : (authResult?.id ? authResult : null);
+        const actor = await getShopActor(request);
+        const authUser = actor?.user || null;
         const { searchParams } = new URL(request.url);
 
         const conditions = [];
         const values = [];
 
-        if (authUser) {
-            const roleId = Number(authUser.role_id);
-            if (authUser.isPlayer || authUser.isCoach) {
-                conditions.push("(o.customer_user_id = ? OR LOWER(o.customer_email) = LOWER(?))");
-                values.push(authUser.id, authUser.email || "");
-            } else if (roleId === 2) {
-                conditions.push("o.academy_id = ?");
-                values.push(authUser.academy_id);
-            } else if (authUser.isBranchAdmin && authUser.branch_id) {
-                conditions.push(`(
+        if (actor) {
+            if (actor.isPublic) {
+                conditions.push("(o.public_user_id = ? OR LOWER(COALESCE(o.customer_email, '')) = LOWER(?))");
+                values.push(actor.userId, actor.user?.email || "");
+            } else if (actor.isPlayer || actor.isCoach) {
+                conditions.push("(o.customer_user_id = ? OR LOWER(COALESCE(o.customer_email, '')) = LOWER(?))");
+                values.push(actor.userId, actor.user?.email || "");
+            } else {
+                const roleId = Number(authUser?.role_id);
+                if (roleId === 2) {
+                    conditions.push("o.academy_id = ?");
+                    values.push(authUser.academy_id);
+                } else if (authUser?.isBranchAdmin && authUser?.branch_id) {
+                    conditions.push(`(
                     o.fulfillment_branch_id = ?
                     OR o.customer_user_id = ?
                     OR o.customer_user_id IN (SELECT id FROM cst_users WHERE branch_id = ? AND is_deleted = 0)
@@ -42,15 +47,16 @@ export async function GET(request) {
                         WHERE branch_id = ? AND is_deleted = 0 AND email IS NOT NULL AND email != ''
                     )
                 )`);
-                values.push(authUser.branch_id, authUser.id, authUser.branch_id, authUser.branch_id);
-            } else if (roleId !== 1) {
-                if (authUser.branchIds && authUser.branchIds.length > 0) {
-                    const placeholders = authUser.branchIds.map(() => "?").join(", ");
-                    conditions.push(`o.fulfillment_branch_id IN (${placeholders})`);
-                    values.push(...authUser.branchIds);
-                } else if (authUser.branch_id) {
-                    conditions.push("o.fulfillment_branch_id = ?");
-                    values.push(authUser.branch_id);
+                    values.push(authUser.branch_id, authUser.id, authUser.branch_id, authUser.branch_id);
+                } else if (roleId !== 1) {
+                    if (authUser?.branchIds && authUser.branchIds.length > 0) {
+                        const placeholders = authUser.branchIds.map(() => "?").join(", ");
+                        conditions.push(`o.fulfillment_branch_id IN (${placeholders})`);
+                        values.push(...authUser.branchIds);
+                    } else if (authUser?.branch_id) {
+                        conditions.push("o.fulfillment_branch_id = ?");
+                        values.push(authUser.branch_id);
+                    }
                 }
             }
         }

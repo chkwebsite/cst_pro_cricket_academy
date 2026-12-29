@@ -33,7 +33,9 @@ import OrganizationScopeFilters from "../components/OrganizationScopeFilters";
 const ORDER_STATUS_COLORS = {
     Pending: "bg-warning text-dark",
     Confirmed: "bg-info text-dark",
+    CONFIRMED: "bg-info text-dark",
     Processing: "bg-primary text-white",
+    PROCESSING: "bg-primary text-white",
     Ready: "bg-teal text-white",
     Dispatched: "bg-indigo text-white",
     Delivered: "bg-success text-white",
@@ -42,19 +44,28 @@ const ORDER_STATUS_COLORS = {
 };
 
 const PAYMENT_STATUS_COLORS = {
+    PENDING: "bg-warning text-dark",
     Pending: "bg-warning text-dark",
+    PENDING_VERIFICATION: "bg-info text-dark",
     Partial: "bg-info text-dark",
+    PAID: "bg-success text-white",
     Paid: "bg-success text-white",
+    REJECTED: "bg-danger text-white",
     Failed: "bg-danger text-white",
     Refunded: "bg-secondary text-white",
 };
 
-const getEstimatedDeliveryDate = (createdDate, type = "Pickup") => {
-    const days = 2;
+function formatPaymentMethodLabel(method) {
+    if (method === "PAY_AT_BRANCH") return "Pay at Branch (Cash / UPI)";
+    if (method === "UPI_QR") return "UPI / QR Code";
+    return method || "—";
+}
+
+function getEstimatedDeliveryDate(createdDate) {
     const d = createdDate ? new Date(createdDate) : new Date();
-    d.setDate(d.getDate() + days);
+    d.setDate(d.getDate() + 5);
     return d;
-};
+}
 
 const formatDeliveryDate = (dateVal) => {
     if (!dateVal) return "—";
@@ -120,6 +131,15 @@ export default function OrdersPage() {
     const [transactionNo, setTransactionNo] = useState("");
     const [paymentNotes, setPaymentNotes] = useState("");
     const [savingPayment, setSavingPayment] = useState(false);
+
+    // Verification Modal (Confirm / Reject QR or Confirm Branch Payment)
+    const [verifyingOrderId, setVerifyingOrderId] = useState(null);
+    const [rejectModalOrder, setRejectModalOrder] = useState(null);
+    const [rejectionReason, setRejectionReason] = useState("");
+    const [rejecting, setRejecting] = useState(false);
+
+    const isAccountant = Boolean(user?.role_id === 5 || String(user?.user_type || "").toLowerCase().includes("account"));
+    const canConfirmBranchPayment = Boolean(isSuperAdmin || me.isAcademy || isBranchAdmin || isAccountant);
 
     // Load Orders
     useEffect(() => {
@@ -281,25 +301,16 @@ export default function OrdersPage() {
                 body: JSON.stringify({
                     order_id: paymentModalOrder.id,
                     payment_method: paymentMethod,
-                    payment_status: "Success",
+                    payment_status: "PAID",
                     amount: Number(paymentAmount),
                     transaction_no: transactionNo.trim() || null,
+                    utr_number: transactionNo.trim() || null,
                     notes: paymentNotes.trim() || null,
                     payment_date: new Date().toISOString().slice(0, 19).replace("T", " "),
                 }),
             });
             const json = await res.json();
             if (!res.ok || !json.success) throw new Error(json.message || "Failed to record payment.");
-
-            // Also update order payment status to Paid
-            await fetch(`/api/orders/${paymentModalOrder.id}`, {
-                method: "PUT",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    payment_status: "Paid",
-                    payment_method: paymentMethod,
-                }),
-            });
 
             setNotice(`Payment of ₹${Number(paymentAmount).toLocaleString("en-IN")} recorded for #${paymentModalOrder.order_no}.`);
             setTimeout(() => setNotice(null), 3500);
@@ -309,6 +320,89 @@ export default function OrdersPage() {
             alert(err.message);
         } finally {
             setSavingPayment(false);
+        }
+    };
+
+    // Confirm QR / Pay-at-Branch Payment via /api/orders/[id]/verify-payment
+    const handleConfirmPayment = async (order) => {
+        const isQr = String(order.payment_method || "").toUpperCase() === "UPI_QR";
+        const confirmMsg = isQr
+            ? `Confirm UPI / QR payment (UTR: ${order.transaction_reference || order.utr_number || "—"}) for order #${order.order_no}?`
+            : `Confirm Cash / UPI payment received at branch for order #${order.order_no}?`;
+        if (!window.confirm(confirmMsg)) return;
+
+        setVerifyingOrderId(order.id);
+        try {
+            const res = await fetch(`/api/orders/${order.id}/verify-payment`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ action: "confirm" }),
+            });
+            const json = await res.json();
+            if (!res.ok || !json.success) {
+                throw new Error(json.message || "Failed to confirm payment.");
+            }
+            setNotice(`Payment confirmed for #${order.order_no} (Payment: ${json.data?.payment_status}, Order: ${json.data?.order_status}).`);
+            setTimeout(() => setNotice(null), 4000);
+            if (viewOrder && viewOrder.id === order.id) {
+                const updated = {
+                    ...viewOrder,
+                    payment_status: json.data?.payment_status || "PAID",
+                    order_status: json.data?.order_status || viewOrder.order_status,
+                    payment_verified_by: json.data?.payment_verified_by,
+                    payment_verified_at: json.data?.payment_verified_at,
+                };
+                handleOpenView(updated);
+            }
+            setReloadCount((c) => c + 1);
+        } catch (err) {
+            alert(err.message);
+        } finally {
+            setVerifyingOrderId(null);
+        }
+    };
+
+    // Reject QR Payment with reason
+    const handleSubmitRejectPayment = async (e) => {
+        e.preventDefault();
+        if (!rejectModalOrder) return;
+        const reason = rejectionReason.trim();
+        if (reason.length < 3) {
+            alert("Please enter a rejection reason (minimum 3 characters).");
+            return;
+        }
+        setRejecting(true);
+        try {
+            const res = await fetch(`/api/orders/${rejectModalOrder.id}/verify-payment`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    action: "reject",
+                    rejection_reason: reason,
+                }),
+            });
+            const json = await res.json();
+            if (!res.ok || !json.success) {
+                throw new Error(json.message || "Failed to reject payment.");
+            }
+            setNotice(`Payment rejected for #${rejectModalOrder.order_no}. Reason saved.`);
+            setTimeout(() => setNotice(null), 4000);
+            if (viewOrder && viewOrder.id === rejectModalOrder.id) {
+                handleOpenView({
+                    ...viewOrder,
+                    payment_status: "REJECTED",
+                    rejection_reason: reason,
+                    payment_verified_by: json.data?.payment_verified_by,
+                    payment_verified_at: json.data?.payment_verified_at,
+                });
+            }
+            setRejectModalOrder(null);
+            setRejectionReason("");
+            setReloadCount((c) => c + 1);
+        } catch (err) {
+            alert(err.message);
+        } finally {
+            setRejecting(false);
         }
     };
 
@@ -464,11 +558,13 @@ export default function OrdersPage() {
                             className="form-select"
                             value={paymentFilter}
                             onChange={(e) => setPaymentFilter(e.target.value)}
-                            style={{ maxWidth: "150px" }}
+                            style={{ maxWidth: "185px" }}
                         >
                             <option value="">All Payments</option>
-                            <option value="Pending">Pending</option>
-                            <option value="Paid">Paid</option>
+                            <option value="PENDING_VERIFICATION">Pending Verification</option>
+                            <option value="PENDING">Pending</option>
+                            <option value="PAID">Paid</option>
+                            <option value="REJECTED">Rejected</option>
                             <option value="Partial">Partial</option>
                             <option value="Failed">Failed</option>
                         </select>
@@ -545,12 +641,15 @@ export default function OrdersPage() {
                             </thead>
                             <tbody>
                                 {pagedOrders.map((item, idx) => {
-                                    const isDelivered = item.order_status === "Delivered";
-                                    const isCancelled = item.order_status === "Cancelled";
+                                    const isDelivered = String(item.order_status || "").toLowerCase() === "delivered";
+                                    const isCancelled = String(item.order_status || "").toLowerCase() === "cancelled";
+                                    const payStatusUpper = String(item.payment_status || "").toUpperCase();
+                                    const payMethodUpper = String(item.payment_method || "").toUpperCase();
+                                    const isPaid = payStatusUpper === "PAID" || payStatusUpper === "SUCCESS";
+                                    const isQrVerification = isSuperAdmin && payMethodUpper === "UPI_QR" && payStatusUpper === "PENDING_VERIFICATION" && !isCancelled;
+                                    const isBranchPendingConfirm = canConfirmBranchPayment && payMethodUpper === "PAY_AT_BRANCH" && payStatusUpper === "PENDING" && !isCancelled;
 
                                     // Dynamic background based on order lifecycle
-                                    // Delivered: Light Green (#f0fdf4)
-                                    // Cancelled: Light Red (#fef2f2)
                                     const rowStyle = isDelivered
                                         ? { backgroundColor: "#f0fdf4" }
                                         : isCancelled
@@ -588,7 +687,32 @@ export default function OrdersPage() {
                                                             >
                                                                 <Truck size={15} />
                                                             </button>
-                                                            {item.payment_status !== "Paid" && (
+                                                            {(isQrVerification || isBranchPendingConfirm) && (
+                                                                <button
+                                                                    type="button"
+                                                                    className="btn btn-success"
+                                                                    onClick={() => handleConfirmPayment(item)}
+                                                                    disabled={verifyingOrderId === item.id}
+                                                                    title={isQrVerification ? "Confirm UPI/QR Payment" : "Confirm Cash/UPI at Branch"}
+                                                                >
+                                                                    <CheckCircle2 size={15} />
+                                                                </button>
+                                                            )}
+                                                            {isQrVerification && (
+                                                                <button
+                                                                    type="button"
+                                                                    className="btn btn-danger"
+                                                                    onClick={() => {
+                                                                        setRejectModalOrder(item);
+                                                                        setRejectionReason("");
+                                                                    }}
+                                                                    disabled={verifyingOrderId === item.id}
+                                                                    title="Reject UPI/QR Payment"
+                                                                >
+                                                                    <XCircle size={15} />
+                                                                </button>
+                                                            )}
+                                                            {!isPaid && !isQrVerification && !isBranchPendingConfirm && (
                                                                 <button
                                                                     type="button"
                                                                     className="btn btn-outline-success"
@@ -677,7 +801,12 @@ export default function OrdersPage() {
                                                 <span className={`badge ${PAYMENT_STATUS_COLORS[item.payment_status] || "bg-secondary"} px-2 py-1 small`}>
                                                     {item.payment_status}
                                                 </span>
-                                                <div className="small text-muted mt-1">{item.payment_method}</div>
+                                                <div className="small text-muted mt-1">{formatPaymentMethodLabel(item.payment_method)}</div>
+                                                {(item.transaction_reference || item.utr_number) && (
+                                                    <div className="extra-small font-monospace text-dark mt-0.5">
+                                                        UTR: {item.transaction_reference || item.utr_number}
+                                                    </div>
+                                                )}
                                             </td>
                                             {/* Order Status */}
                                             <td className="text-center">
@@ -702,11 +831,13 @@ export default function OrdersPage() {
                                                 <div className="fw-semibold text-dark small d-flex align-items-center gap-1">
                                                     <Calendar size={13} className="text-primary flex-shrink-0" />
                                                     <span>
-                                                        {formatDeliveryDate(item.estimated_delivery_date || getEstimatedDeliveryDate(item.created_at, item.fulfillment_type))}
+                                                        {item.estimated_delivery_min_date && item.estimated_delivery_max_date
+                                                            ? `${formatDeliveryDate(item.estimated_delivery_min_date)} – ${formatDeliveryDate(item.estimated_delivery_max_date)}`
+                                                            : formatDeliveryDate(item.estimated_delivery_date || getEstimatedDeliveryDate(item.created_at))}
                                                     </span>
                                                 </div>
                                                 <span className="badge bg-light text-muted border extra-small mt-0.5" style={{ fontSize: "var(--fs-xs)" }}>
-                                                    {item.fulfillment_type === "Pickup" ? "+2D (Pickup)" : "+12D (Delivery)"}
+                                                    {item.estimated_delivery_label || "3–5 Working Days"}
                                                 </span>
                                             </td>
                                             {/* Actions */}
@@ -788,17 +919,21 @@ export default function OrdersPage() {
                                                     </div>
                                                 ) : (
                                                     <div className="mb-2">
-                                                        <span className="text-muted small d-block">Pickup Branch:</span>
-                                                        <span className="small text-dark">{viewOrder.branch_name || "Academy Branch"}</span>
+                                                        <span className="text-muted small d-block">Academy &amp; Pickup Branch:</span>
+                                                        <span className="small text-dark fw-semibold">
+                                                            {viewOrder.academy_name || "CST Academy"} — {viewOrder.branch_name || "Academy Branch"}
+                                                        </span>
                                                     </div>
                                                 )}
                                                 <div className="mb-2">
                                                     <span className="text-muted small d-block">
-                                                        {viewOrder.fulfillment_type === "Pickup" ? "Estimated Ready Date (+2 Days):" : "Estimated Delivery Date (+12 Days):"}
+                                                        Estimated Delivery ({viewOrder.estimated_delivery_label || "3–5 Working Days"}):
                                                     </span>
                                                     <span className="badge bg-light text-dark border fw-bold px-2.5 py-1 small">
                                                         <Calendar size={12} className="me-1 text-primary" />
-                                                        {formatDeliveryDate(viewOrder.estimated_delivery_date || getEstimatedDeliveryDate(viewOrder.created_at, viewOrder.fulfillment_type))}
+                                                        {viewOrder.estimated_delivery_min_date && viewOrder.estimated_delivery_max_date
+                                                            ? `${formatDeliveryDate(viewOrder.estimated_delivery_min_date)} – ${formatDeliveryDate(viewOrder.estimated_delivery_max_date)}`
+                                                            : formatDeliveryDate(viewOrder.estimated_delivery_date || getEstimatedDeliveryDate(viewOrder.created_at))}
                                                     </span>
                                                 </div>
 
@@ -815,10 +950,61 @@ export default function OrdersPage() {
                                                         {viewOrder.payment_status}
                                                     </span>
                                                 </div>
-                                                <div className="d-flex justify-content-between align-items-center">
+                                                <div className="d-flex justify-content-between align-items-center mb-1">
                                                     <span className="text-muted small">Method:</span>
-                                                    <span className="small fw-semibold">{viewOrder.payment_method}</span>
+                                                    <span className="small fw-semibold">{formatPaymentMethodLabel(viewOrder.payment_method)}</span>
                                                 </div>
+                                                {(viewOrder.transaction_reference || viewOrder.utr_number) && (
+                                                    <div className="d-flex justify-content-between align-items-center mb-1">
+                                                        <span className="text-muted small">UTR / Ref No:</span>
+                                                        <code className="small fw-bold text-dark">{viewOrder.transaction_reference || viewOrder.utr_number}</code>
+                                                    </div>
+                                                )}
+                                                {viewOrder.payment_verified_at && (
+                                                    <div className="mt-2 small text-success">
+                                                        Verified {viewOrder.payment_verified_by_name ? `by ${viewOrder.payment_verified_by_name}` : ""} on {formatDeliveryDate(viewOrder.payment_verified_at)}
+                                                    </div>
+                                                )}
+                                                {viewOrder.rejection_reason && (
+                                                    <div className="alert alert-danger py-2 px-3 mt-2 mb-0 small">
+                                                        <strong>Rejection Reason:</strong> {viewOrder.rejection_reason}
+                                                    </div>
+                                                )}
+
+                                                {/* Super Admin QR Verification / Branch Payment Verification Actions */}
+                                                {((isSuperAdmin && String(viewOrder.payment_method || "").toUpperCase() === "UPI_QR" && String(viewOrder.payment_status || "").toUpperCase() === "PENDING_VERIFICATION") ||
+                                                    (canConfirmBranchPayment && String(viewOrder.payment_method || "").toUpperCase() === "PAY_AT_BRANCH" && String(viewOrder.payment_status || "").toUpperCase() === "PENDING")) &&
+                                                    String(viewOrder.order_status || "").toLowerCase() !== "cancelled" && (
+                                                    <div className="mt-3 pt-3 border-top d-flex flex-column gap-2">
+                                                        <button
+                                                            type="button"
+                                                            className="btn btn-success btn-sm w-100 fw-bold d-flex align-items-center justify-content-center gap-1.5"
+                                                            onClick={() => handleConfirmPayment(viewOrder)}
+                                                            disabled={verifyingOrderId === viewOrder.id}
+                                                        >
+                                                            <CheckCircle2 size={15} />
+                                                            <span>
+                                                                {String(viewOrder.payment_method || "").toUpperCase() === "UPI_QR"
+                                                                    ? "Confirm Payment"
+                                                                    : "Confirm Cash/UPI Payment"}
+                                                            </span>
+                                                        </button>
+                                                        {isSuperAdmin && String(viewOrder.payment_method || "").toUpperCase() === "UPI_QR" && (
+                                                            <button
+                                                                type="button"
+                                                                className="btn btn-outline-danger btn-sm w-100 fw-bold d-flex align-items-center justify-content-center gap-1.5"
+                                                                onClick={() => {
+                                                                    setRejectModalOrder(viewOrder);
+                                                                    setRejectionReason("");
+                                                                }}
+                                                                disabled={verifyingOrderId === viewOrder.id}
+                                                            >
+                                                                <XCircle size={15} />
+                                                                <span>Reject Payment</span>
+                                                            </button>
+                                                        )}
+                                                    </div>
+                                                )}
                                             </div>
                                         </div>
 
@@ -880,7 +1066,7 @@ export default function OrdersPage() {
                                                             <div key={h.id} className="list-group-item d-flex justify-content-between align-items-center py-2 small">
                                                                 <div>
                                                                     <span className="fw-semibold text-dark">{h.new_status}</span>
-                                                                    {h.notes && <span className="text-muted ms-2">— {h.notes}</span>}
+                                                                    {(h.remarks || h.notes) && <span className="text-muted ms-2">— {h.remarks || h.notes}</span>}
                                                                 </div>
                                                                 <div className="text-muted text-nowrap">
                                                                     {new Date(h.created_at).toLocaleString("en-IN", {
@@ -1118,6 +1304,72 @@ export default function OrdersPage() {
                                         disabled={savingPayment}
                                     >
                                         {savingPayment ? "Recording..." : "Save Payment"}
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* MODAL 4: REJECT UPI / QR PAYMENT */}
+            {rejectModalOrder && (
+                <div
+                    className="modal fade show d-block"
+                    tabIndex="-1"
+                    style={{ background: "rgba(0,0,0,0.55)", zIndex: 1070 }}
+                    onClick={() => !rejecting && setRejectModalOrder(null)}
+                >
+                    <div className="modal-dialog modal-dialog-centered" onClick={(e) => e.stopPropagation()}>
+                        <div className="modal-content border-0 rounded-4 shadow-lg overflow-hidden">
+                            <form onSubmit={handleSubmitRejectPayment}>
+                                <div className="modal-header bg-danger text-white">
+                                    <h5 className="modal-title fw-bold d-flex align-items-center gap-2">
+                                        <XCircle size={20} />
+                                        <span>Reject Payment: #{rejectModalOrder.order_no}</span>
+                                    </h5>
+                                    <button
+                                        type="button"
+                                        className="btn-close btn-close-white"
+                                        onClick={() => !rejecting && setRejectModalOrder(null)}
+                                    />
+                                </div>
+                                <div className="modal-body p-4">
+                                    <div className="p-3 bg-light rounded-3 border mb-3 small">
+                                        <div>Customer: <strong>{rejectModalOrder.customer_name}</strong></div>
+                                        <div>Amount: <strong>₹{Number(rejectModalOrder.grand_total).toLocaleString("en-IN")}</strong></div>
+                                        <div>Submitted UTR: <code>{rejectModalOrder.transaction_reference || rejectModalOrder.utr_number || "—"}</code></div>
+                                    </div>
+                                    <div className="mb-2">
+                                        <label className="form-label small fw-bold text-secondary">
+                                            Rejection Reason <span className="text-danger">*</span>
+                                        </label>
+                                        <textarea
+                                            className="form-control"
+                                            rows={3}
+                                            required
+                                            placeholder="e.g. UTR not found in bank statement, incorrect amount received..."
+                                            value={rejectionReason}
+                                            onChange={(e) => setRejectionReason(e.target.value)}
+                                            disabled={rejecting}
+                                        />
+                                    </div>
+                                </div>
+                                <div className="modal-footer bg-light border-top">
+                                    <button
+                                        type="button"
+                                        className="btn btn-outline-secondary px-4"
+                                        onClick={() => setRejectModalOrder(null)}
+                                        disabled={rejecting}
+                                    >
+                                        Cancel
+                                    </button>
+                                    <button
+                                        type="submit"
+                                        className="btn btn-danger px-4 fw-bold"
+                                        disabled={rejecting}
+                                    >
+                                        {rejecting ? "Rejecting..." : "Reject Payment"}
                                     </button>
                                 </div>
                             </form>

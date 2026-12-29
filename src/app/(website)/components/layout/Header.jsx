@@ -3,7 +3,16 @@
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu, X } from "lucide-react";
+import {
+  ChevronDown,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  ReceiptText,
+  ShoppingBag,
+  UserCircle,
+  X,
+} from "lucide-react";
 import { useUser } from "@/app/next_panel/components/UserContext";
 import { useCart } from "../cart/CartContext";
 import { SAAS_NAV_LINKS } from "../../data/platformData";
@@ -54,7 +63,10 @@ export default function Header() {
   useEffect(() => {
     document.body.style.overflow = navOpen ? "hidden" : "";
     const onKey = (e) => {
-      if (e.key === "Escape") setNavOpen(false);
+      if (e.key === "Escape") {
+        setNavOpen(false);
+        setUserDropdownOpen(false);
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => {
@@ -118,7 +130,7 @@ export default function Header() {
             />
           </Link>
 
-          <nav aria-label="Primary navigation">
+          <nav className="saas-nav-wrap" aria-label="Primary navigation">
             <ul className="saas-desktop-nav">
               {SAAS_NAV_LINKS.map((item) => (
                 <li key={item.href}>
@@ -137,27 +149,17 @@ export default function Header() {
             {isLoggedIn && (
               <button
                 type="button"
-                className="btn btn-sm btn-outline-secondary position-relative"
-                style={{ borderRadius: "10px", padding: "7px 11px" }}
-                onClick={() => setDrawerOpen(true)}
+                className="saas-cart-btn"
+                onClick={() => {
+                  setUserDropdownOpen(false);
+                  setDrawerOpen(true);
+                }}
                 aria-label="View Cart"
                 title="View Cart"
               >
-                <i className="bi bi-bag"></i>
+                <ShoppingBag size={18} strokeWidth={2.1} />
                 {itemCount > 0 && (
-                  <span
-                    className="badge rounded-pill"
-                    style={{
-                      position: "absolute",
-                      top: "-6px",
-                      right: "-6px",
-                      background: "#FF6B35",
-                      color: "#fff",
-                      fontSize: "10px",
-                    }}
-                  >
-                    {itemCount}
-                  </span>
+                  <span className="saas-cart-badge">{itemCount}</span>
                 )}
               </button>
             )}
@@ -166,76 +168,79 @@ export default function Header() {
               <div className="position-relative" ref={userDropdownRef}>
                 <button
                   type="button"
-                  className="saas-btn saas-btn--outline"
-                  style={{ minHeight: "38px", padding: "6px 12px", fontSize: "13px" }}
+                  className="saas-btn saas-btn--outline d-inline-flex align-items-center gap-2"
+                  style={{ height: "38px", minHeight: "38px", padding: "0 12px", fontSize: "13px" }}
                   onClick={() => setUserDropdownOpen((p) => !p)}
                   aria-expanded={userDropdownOpen}
                 >
-                  <i className="bi bi-person-circle"></i>
-                  <span className="d-none d-sm-inline text-truncate" style={{ maxWidth: "96px" }}>
+                  <UserCircle size={17} strokeWidth={2} className="flex-shrink-0" />
+                  <span className="d-none d-sm-inline text-truncate" style={{ maxWidth: "110px" }}>
                     {displayName}
                   </span>
-                  <i className="bi bi-chevron-down small"></i>
+                  <ChevronDown
+                    size={14}
+                    style={{
+                      transform: userDropdownOpen ? "rotate(180deg)" : "rotate(0deg)",
+                      transition: "transform 0.18s ease",
+                    }}
+                  />
                 </button>
 
                 {userDropdownOpen && (
-                  <div
-                    style={{
-                      position: "absolute",
-                      top: "calc(100% + 8px)",
-                      right: 0,
-                      minWidth: "215px",
-                      background: "#fff",
-                      borderRadius: "14px",
-                      padding: "8px",
-                      boxShadow: "0 20px 44px -10px rgba(16,36,58,0.28)",
-                      border: "1px solid #E3EAF3",
-                      zIndex: 1050,
-                    }}
-                  >
-                    <div style={{ padding: "8px 12px", borderBottom: "1px solid #F1F5F9" }}>
-                      <div style={{ fontWeight: 700, fontSize: "13px", color: "#142238" }}>
+                  <div className="saas-user-dropdown-menu">
+                    <div
+                      style={{
+                        padding: "8px 12px 10px",
+                        marginBottom: "4px",
+                        borderBottom: "1px solid #EEF2F6",
+                      }}
+                    >
+                      <div style={{ fontWeight: 700, fontSize: "13.5px", color: "#142238", lineHeight: 1.3 }}>
                         {displayName}
                       </div>
-                      <div style={{ fontSize: "11.5px", color: "#687487" }}>
+                      <div
+                        className="text-truncate"
+                        style={{ fontSize: "11.5px", color: "#687487", marginTop: "2px" }}
+                      >
                         {user?.email || "Signed In"}
                       </div>
                     </div>
+
                     {user?.role && (
                       <Link
                         href="/next_panel"
-                        className="dropdown-item rounded-2 py-2 px-3 fw-semibold"
-                        style={{ fontSize: "13.5px", color: "#10243A" }}
+                        className="saas-user-dropdown-item"
                         onClick={() => setUserDropdownOpen(false)}
                       >
-                        <i className="bi bi-speedometer2 me-2"></i>MIS Portal
+                        <LayoutDashboard size={15} />
+                        <span>MIS Portal</span>
                       </Link>
                     )}
                     <Link
                       href="/orders"
-                      className="dropdown-item rounded-2 py-2 px-3"
-                      style={{ fontSize: "13.5px", color: "#10243A" }}
+                      className="saas-user-dropdown-item"
                       onClick={() => setUserDropdownOpen(false)}
                     >
-                      <i className="bi bi-receipt me-2"></i>My Orders
+                      <ReceiptText size={15} />
+                      <span>My Orders</span>
                     </Link>
                     <Link
                       href="/profile"
-                      className="dropdown-item rounded-2 py-2 px-3"
-                      style={{ fontSize: "13.5px", color: "#10243A" }}
+                      className="saas-user-dropdown-item"
                       onClick={() => setUserDropdownOpen(false)}
                     >
-                      <i className="bi bi-person-badge me-2"></i>My Account
+                      <UserCircle size={15} />
+                      <span>My Account</span>
                     </Link>
+                    <div style={{ borderTop: "1px solid #EEF2F6", margin: "6px 0 4px" }} />
                     <button
                       type="button"
-                      className="dropdown-item rounded-2 py-2 px-3 text-danger border-0 bg-transparent w-100 text-start fw-semibold"
-                      style={{ fontSize: "13.5px" }}
+                      className="saas-user-dropdown-item text-danger"
                       onClick={handleLogout}
                       disabled={loggingOut}
                     >
-                      <i className="bi bi-box-arrow-right me-2"></i>
-                      {loggingOut ? "Signing Out..." : "Sign Out"}
+                      <LogOut size={15} />
+                      <span>{loggingOut ? "Signing Out..." : "Sign Out"}</span>
                     </button>
                   </div>
                 )}

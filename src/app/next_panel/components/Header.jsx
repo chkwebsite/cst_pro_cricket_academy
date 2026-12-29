@@ -18,11 +18,13 @@ import {
     RefreshCw,
     Shield,
     ShoppingBag,
+    ShoppingCart,
     UserCircle,
     X,
 } from "lucide-react";
 import { logout } from "../../components/utils/auth";
 import { useUser } from "./UserContext";
+import { useCart } from "../../(website)/components/cart/CartContext";
 import { normalizeUploadUrl } from "@/app/components/lib/upload-path";
 import styles from "./Header.module.css";
 
@@ -66,6 +68,7 @@ const MOBILE_PAGE_TITLES = {
     teams: "Teams",
     orders: "Orders",
     "my-orders": "My Orders",
+    cart: "My Cart",
     account: "My Account",
     "academy-subscriptions": "Subscriptions",
     "message-center": "Message Center",
@@ -130,6 +133,7 @@ export default function Header({ onToggleSidebar, isMobileOpen = false }) {
     const notifRef = useRef(null);
     const playerNotifRef = useRef(null);
     const { user } = useUser();
+    const { itemCount: cartItemCount } = useCart();
     const [isOpen, setIsOpen] = useState(false);
     const [notifOpen, setNotifOpen] = useState(false);
     const [notifItems, setNotifItems] = useState([]);
@@ -451,6 +455,21 @@ export default function Header({ onToggleSidebar, isMobileOpen = false }) {
                     <span className={styles.websiteBtnText}>Visit Website</span>
                 </Link>
 
+                {/* Quick Link to My Cart with Live Item Count */}
+                <Link
+                    href="/next_panel/cart"
+                    className={styles.notifButton}
+                    title={`My Cart (${cartItemCount})`}
+                    aria-label={`My Cart (${cartItemCount} items)`}
+                >
+                    <ShoppingCart size={18} />
+                    {cartItemCount > 0 && (
+                        <span className={styles.notifBadge}>
+                            {cartItemCount > 99 ? "99+" : cartItemCount}
+                        </span>
+                    )}
+                </Link>
+
                 {/* Super Admin Subscription Alerts Notification */}
                 {isSuperAdmin && (
                     <div className={styles.notifMenu} ref={notifRef}>
@@ -761,6 +780,15 @@ export default function Header({ onToggleSidebar, isMobileOpen = false }) {
                             >
                                 <UserCircle size={15} />
                                 <span>My Account</span>
+                            </Link>
+
+                            <Link
+                                href="/next_panel/cart"
+                                className={styles.dropdownLink}
+                                onClick={() => setIsOpen(false)}
+                            >
+                                <ShoppingCart size={15} />
+                                <span>My Cart ({cartItemCount})</span>
                             </Link>
 
                             <Link

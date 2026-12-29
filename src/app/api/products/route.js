@@ -1,12 +1,14 @@
 import { NextResponse } from "next/server";
 import db from "@/app/components/lib/db";
 import { getAuthenticatedUser } from "@/app/components/lib/tenant-isolation";
+import { ensureEcommerceTables } from "@/app/components/lib/ecommerce-init";
 
 export const runtime = "nodejs";
 
 // GET: Product list with filters
 export async function GET(request) {
     try {
+        await ensureEcommerceTables();
         const { searchParams } = new URL(request.url);
         const isPublicScope =
             searchParams.get("scope") === "all" ||
@@ -41,6 +43,8 @@ SELECT
     p.price,
     p.sale_price,
     p.tax_percent,
+    p.available_sizes,
+    p.available_colors,
     p.status,
     p.is_deleted,
     p.created_at,
@@ -245,6 +249,7 @@ AND (
 // POST: Create product
 export async function POST(request) {
     try {
+        await ensureEcommerceTables();
         const authResult = await getAuthenticatedUser(request);
         const authUser = authResult?.user?.id ? authResult.user : (authResult?.id ? authResult : null);
         if (!authUser) {
@@ -273,6 +278,8 @@ export async function POST(request) {
             price,
             sale_price,
             tax_percent,
+            available_sizes = null,
+            available_colors = null,
             status,
         } = body;
 
@@ -423,6 +430,13 @@ export async function POST(request) {
                 ? description.trim()
                 : null;
 
+        const availableSizes = typeof available_sizes === "string" && available_sizes.trim()
+            ? available_sizes.trim()
+            : (Array.isArray(available_sizes) ? available_sizes.join(",") : null);
+        const availableColors = typeof available_colors === "string" && available_colors.trim()
+            ? available_colors.trim()
+            : (Array.isArray(available_colors) ? available_colors.join(",") : null);
+
         const [result] = await db.execute(
             `INSERT INTO cst_products
     (
@@ -435,9 +449,11 @@ export async function POST(request) {
         price,
         sale_price,
         tax_percent,
+        available_sizes,
+        available_colors,
         status
     )
-VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             [
                 academyId,
                 categoryId,
@@ -448,6 +464,8 @@ VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
                 productPrice,
                 salePrice,
                 taxPercent,
+                availableSizes,
+                availableColors,
                 productStatus,
             ]
         );

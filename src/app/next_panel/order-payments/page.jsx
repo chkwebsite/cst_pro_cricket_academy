@@ -29,8 +29,8 @@ import useCurrentUser, { ROLES } from "../teams/useCurrentUser";
 import useOrgOptions from "../teams/useOrgOptions";
 import OrganizationScopeFilters from "../components/OrganizationScopeFilters";
 
-const PAYMENT_METHODS = ["Cash", "UPI", "Card", "Bank Transfer", "COD"];
-const PAYMENT_STATUSES = ["Pending", "Success", "Failed", "Refunded"];
+const PAYMENT_METHODS = ["PAY_AT_BRANCH", "UPI_QR", "Cash", "UPI", "Card", "Bank Transfer", "COD"];
+const PAYMENT_STATUSES = ["PENDING", "PENDING_VERIFICATION", "PAID", "REJECTED", "Pending", "Success", "Failed", "Refunded"];
 
 function formatPaymentDate(dateVal) {
     if (!dateVal) return "—";
@@ -160,11 +160,11 @@ export default function OrderPaymentsPage() {
 
     // KPI Metrics
     const totalCollected = payments
-        .filter((p) => p.payment_status === "Success")
+        .filter((p) => ["Success", "PAID", "Paid"].includes(p.payment_status))
         .reduce((sum, p) => sum + Number(p.amount || 0), 0);
-    const successfulCount = payments.filter((p) => p.payment_status === "Success").length;
-    const pendingCount = payments.filter((p) => p.payment_status === "Pending").length;
-    const failedOrRefundedCount = payments.filter((p) => ["Failed", "Refunded"].includes(p.payment_status)).length;
+    const successfulCount = payments.filter((p) => ["Success", "PAID", "Paid"].includes(p.payment_status)).length;
+    const pendingCount = payments.filter((p) => ["Pending", "PENDING", "PENDING_VERIFICATION"].includes(p.payment_status)).length;
+    const failedOrRefundedCount = payments.filter((p) => ["Failed", "Refunded", "REJECTED"].includes(p.payment_status)).length;
 
     // Reset create modal
     const handleOpenRecordModal = (presetOrderId = "") => {
@@ -532,12 +532,13 @@ export default function OrderPaymentsPage() {
                                 </tr>
                             ) : (
                                 pagedPayments.map((p) => {
+                                    const statusUpper = String(p.payment_status || "").toUpperCase();
                                     const statusBadge =
-                                        p.payment_status === "Success"
+                                        statusUpper === "SUCCESS" || statusUpper === "PAID"
                                             ? "bg-success-subtle text-success border border-success-subtle"
-                                            : p.payment_status === "Pending"
+                                            : statusUpper === "PENDING"
                                             ? "bg-warning-subtle text-warning border border-warning-subtle"
-                                            : p.payment_status === "Refunded"
+                                            : statusUpper === "PENDING_VERIFICATION" || statusUpper === "REFUNDED"
                                             ? "bg-info-subtle text-info border border-info-subtle"
                                             : "bg-danger-subtle text-danger border border-danger-subtle";
 
@@ -615,7 +616,7 @@ export default function OrderPaymentsPage() {
                                             </td>
                                             <td>
                                                 <div className="text-muted small text-truncate" style={{ maxWidth: "160px" }}>
-                                                    {p.transaction_no || p.gateway_transaction_id || p.gateway_order_id || "—"}
+                                                    {p.utr_number || p.transaction_no || p.gateway_transaction_id || p.gateway_order_id || "—"}
                                                 </div>
                                                 {p.payment_provider && (
                                                     <div className="text-muted" style={{ fontSize: "var(--fs-sm)" }}>

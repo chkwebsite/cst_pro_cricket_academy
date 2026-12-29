@@ -186,6 +186,34 @@
     white-space: nowrap;
 }
 
+.menuBadge {
+    flex-shrink: 0;
+    min-width: 22px;
+    height: 20px;
+    padding: 0 7px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.72rem;
+    font-weight: 700;
+    background: rgba(0, 168, 143, 0.14);
+    color: #063D43;
+    border: 1px solid rgba(0, 168, 143, 0.3);
+}
+
+.menuBadgeZero {
+    background: #f1f5f9;
+    color: #64748b;
+    border-color: rgba(7, 30, 38, 0.1);
+}
+
+.menuBadgeActive {
+    background: rgba(255, 255, 255, 0.22);
+    color: #ffffff;
+    border-color: rgba(255, 255, 255, 0.35);
+}
+
 /* Footer in sidebar */
 .sidebarFooter {
     padding: 12px 18px;

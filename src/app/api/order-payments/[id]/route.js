@@ -1,9 +1,13 @@
 import { NextResponse } from "next/server";
 import db from "@/app/components/lib/db";
-import { getAuthenticatedUser, verifyRecordAccess } from "@/app/components/lib/tenant-isolation";
+import { verifyRecordAccess } from "@/app/components/lib/tenant-isolation";
 import { notifyOrderPayment } from "@/app/components/lib/email";
+import { ensureEcommerceTables } from "@/app/components/lib/ecommerce-init";
+import { getShopActor } from "@/app/components/lib/shop-auth";
 
 const PAYMENT_METHODS = [
+    "PAY_AT_BRANCH",
+    "UPI_QR",
     "Cash",
     "UPI",
     "Card",
@@ -12,6 +16,10 @@ const PAYMENT_METHODS = [
 ];
 
 const PAYMENT_STATUSES = [
+    "PENDING",
+    "PENDING_VERIFICATION",
+    "PAID",
+    "REJECTED",
     "Pending",
     "Success",
     "Failed",
@@ -48,13 +56,15 @@ async function syncOrderPaymentStatus(connection, orderId) {
         `
 SELECT
 COALESCE(SUM(
-    CASE WHEN payment_status = 'Success'
+    CASE WHEN payment_status IN ('Success', 'PAID', 'Paid')
                 THEN amount ELSE 0 END
 ), 0) AS paid_amount,
     COALESCE(SUM(
         CASE WHEN payment_status = 'Refunded'
                 THEN amount ELSE 0 END
     ), 0) AS refunded_amount,
+        SUM(payment_status = 'PENDING_VERIFICATION') AS verification_count,
+        SUM(payment_status = 'REJECTED') AS rejected_count,
         SUM(payment_status = 'Failed') AS failed_count
         FROM cst_order_payments
         WHERE order_id = ?
@@ -66,14 +76,18 @@ COALESCE(SUM(
     const refunded = Number(rows[0].refunded_amount);
     const grandTotal = Number(orders[0].grand_total);
 
-    let status = "Pending";
+    let status = "PENDING";
 
     if (paid > 0 && paid >= grandTotal) {
-        status = "Paid";
+        status = "PAID";
     } else if (paid > 0) {
         status = "Partial";
     } else if (refunded > 0) {
         status = "Refunded";
+    } else if (Number(rows[0].verification_count) > 0) {
+        status = "PENDING_VERIFICATION";
+    } else if (Number(rows[0].rejected_count) > 0) {
+        status = "REJECTED";
     } else if (Number(rows[0].failed_count) > 0) {
         status = "Failed";
     }
@@ -90,6 +104,7 @@ COALESCE(SUM(
 // GET: Single payment
 export async function GET(request, { params }) {
     try {
+        await ensureEcommerceTables();
         const { id } = await params;
 
         if (!validId(id)) {
@@ -127,21 +142,29 @@ op.*,
             );
         }
 
-        const authUser = await getAuthenticatedUser(request);
-        if (authUser) {
-            if (authUser.isPlayer) {
-                if (Number(rows[0].customer_user_id) !== Number(authUser.id) && String(rows[0].customer_email || "").toLowerCase() !== String(authUser.email || "").toLowerCase()) {
-                    return NextResponse.json(
-                        { success: false, message: "Forbidden. You can only view your own order payments." },
-                        { status: 403 }
-                    );
-                }
-            } else if (!verifyRecordAccess(authUser, { academy_id: rows[0].academy_id, branch_id: rows[0].fulfillment_branch_id })) {
+        const actor = await getShopActor(request);
+        if (!actor) {
+            return NextResponse.json(
+                { success: false, message: "Unauthorized. Authentication required." },
+                { status: 401 }
+            );
+        }
+        const authUser = actor.user;
+        if (actor.isPublic || actor.isPlayer || actor.isCoach) {
+            const ownerMatch = actor.isPublic
+                ? String(rows[0].customer_email || "").toLowerCase() === String(authUser?.email || "").toLowerCase()
+                : Number(rows[0].customer_user_id) === Number(actor.userId) || String(rows[0].customer_email || "").toLowerCase() === String(authUser?.email || "").toLowerCase();
+            if (!ownerMatch) {
                 return NextResponse.json(
-                    { success: false, message: "Forbidden. Order payment belongs to another academy or branch." },
+                    { success: false, message: "Forbidden. You can only view your own order payments." },
                     { status: 403 }
                 );
             }
+        } else if (!verifyRecordAccess(authUser, { academy_id: rows[0].academy_id, branch_id: rows[0].fulfillment_branch_id })) {
+            return NextResponse.json(
+                { success: false, message: "Forbidden. Order payment belongs to another academy or branch." },
+                { status: 403 }
+            );
         }
 
         return NextResponse.json({
@@ -164,6 +187,15 @@ export async function PUT(request, { params }) {
     let connection;
 
     try {
+        await ensureEcommerceTables();
+        const actor = await getShopActor(request);
+        if (!actor || actor.isPublic || actor.isPlayer || actor.isCoach) {
+            return NextResponse.json(
+                { success: false, message: "Forbidden. Staff authorization required." },
+                { status: 403 }
+            );
+        }
+        const authUser = actor.user;
         const { id } = await params;
 
         if (!validId(id)) {
@@ -212,8 +244,7 @@ export async function PUT(request, { params }) {
 
         const existing = rows[0];
 
-        const authUser = await getAuthenticatedUser(request);
-        if (authUser && !verifyRecordAccess(authUser, { academy_id: existing.academy_id, branch_id: existing.fulfillment_branch_id })) {
+        if (!verifyRecordAccess(authUser, { academy_id: existing.academy_id, branch_id: existing.fulfillment_branch_id })) {
             await connection.rollback();
             return NextResponse.json(
                 { success: false, message: "Forbidden. Order payment belongs to another academy or branch." },
@@ -282,13 +313,13 @@ export async function PUT(request, { params }) {
             );
         }
 
-        if (payment.payment_status === "Success") {
+        if (payment.payment_status === "Success" || payment.payment_status === "PAID") {
             const [paidRows] = await connection.execute(
                 `
                 SELECT COALESCE(SUM(amount), 0) AS paid_amount
                 FROM cst_order_payments
                 WHERE order_id = ?
-    AND payment_status = 'Success'
+    AND payment_status IN ('Success', 'PAID', 'Paid')
                   AND id <> ?
     `,
                 [existing.order_id, Number(id)]
@@ -432,8 +463,8 @@ export async function DELETE(request, { params }) {
 
         const payment = rows[0];
 
-        const authUser = await getAuthenticatedUser(request);
-        if (authUser && !verifyRecordAccess(authUser, { academy_id: payment.academy_id, branch_id: payment.fulfillment_branch_id })) {
+        const actor = await getShopActor(request);
+        if (!actor || actor.isPublic || actor.isPlayer || actor.isCoach || !verifyRecordAccess(actor.user, { academy_id: payment.academy_id, branch_id: payment.fulfillment_branch_id })) {
             await connection.rollback();
             return NextResponse.json(
                 { success: false, message: "Forbidden. Order payment belongs to another academy or branch." },
@@ -444,6 +475,7 @@ export async function DELETE(request, { params }) {
         // Avoid deleting successful or refunded financial records.
         if (
             payment.payment_status === "Success" ||
+            payment.payment_status === "PAID" ||
             payment.payment_status === "Refunded"
         ) {
             await connection.rollback();

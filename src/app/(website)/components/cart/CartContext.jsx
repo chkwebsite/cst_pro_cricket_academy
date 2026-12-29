@@ -1,141 +1,181 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { useUser } from "@/app/next_panel/components/UserContext";
 import CartLoginModal from "./CartLoginModal";
 
 const CartContext = createContext(null);
 
-const STORAGE_KEY = "cst_store_cart_v1";
+const LEGACY_STORAGE_KEY = "cst_store_cart_v1";
+
+function getUserStorageKey(user) {
+    if (!user?.id) return null;
+    const isPublic = Boolean(user.is_public || user.user_type === "Public User");
+    return `cst_store_cart_v2_${isPublic ? "pub" : "usr"}_${user.id}`;
+}
+
+export function makeCartItemKey(item) {
+    if (!item) return "";
+    return `${item.product_id}::${item.selected_size || ""}::${item.selected_variant || ""}`;
+}
 
 export function CartProvider({ children }) {
     const { user, isLoggedIn } = useUser();
     const [items, setItems] = useState([]);
     const [drawerOpen, setDrawerOpen] = useState(false);
-    const [hasHydrated, setHasHydrated] = useState(false);
+    const [cartId, setCartId] = useState(null);
+    const [loadedOwnerKey, setLoadedOwnerKey] = useState(null);
 
     // Modal state for guest login prompt
     const [loginModalOpen, setLoginModalOpen] = useState(false);
     const [attemptedProduct, setAttemptedProduct] = useState(null);
 
-    const [cartId, setCartId] = useState(null);
+    const userStorageKey = useMemo(
+        () => (isLoggedIn && user?.id ? getUserStorageKey(user) : null),
+        [isLoggedIn, user]
+    );
 
-    // 1. Initial Load from localStorage (with NaN protection)
+    // Remove legacy global shared cart key once so previous user's items never leak
     useEffect(() => {
         try {
-            const raw = localStorage.getItem(STORAGE_KEY);
-            if (raw) {
-                const parsed = JSON.parse(raw);
-                if (Array.isArray(parsed)) {
-                    // Filter out any corrupt items with NaN or invalid price
-                    const sanitized = parsed.filter((i) => {
-                        const pr = Number(i.sale_price ?? i.price ?? 0);
-                        return !isNaN(pr) && pr > 0 && i.product_id;
-                    });
-                    setItems(sanitized);
-                }
-            }
+            localStorage.removeItem(LEGACY_STORAGE_KEY);
         } catch {
             // ignore
-        } finally {
-            setHasHydrated(true);
         }
     }, []);
 
-    // 2. Persist to localStorage on change
-    useEffect(() => {
-        if (!hasHydrated) return;
+    // Synchronize strictly per-user cart when user session changes
+    const refreshBackendCart = useCallback(async () => {
+        if (!isLoggedIn || !user?.id || !userStorageKey) {
+            setItems([]);
+            setCartId(null);
+            setLoadedOwnerKey(null);
+            return;
+        }
+
         try {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+            const res = await fetch("/api/cart?mine=1", { cache: "no-store" });
+            const json = await res.json();
+            const activeCartId = json?.cart?.id || json?.data?.[0]?.id || null;
+            if (!activeCartId) {
+                setItems([]);
+                setCartId(null);
+                setLoadedOwnerKey(userStorageKey);
+                return;
+            }
+            setCartId(activeCartId);
+
+            const itemsRes = await fetch(
+                `/api/cart-items?mine=1&cart_id=${activeCartId}`,
+                { cache: "no-store" }
+            );
+            const itemsJson = await itemsRes.json();
+
+            if (itemsJson.success && Array.isArray(itemsJson.data)) {
+                const validBackendItems = [];
+
+                for (const bi of itemsJson.data) {
+                    const pPrice = Number(bi.price);
+                    const pSalePrice = Number(bi.sale_price);
+                    const validPrice =
+                        !isNaN(pSalePrice) && pSalePrice > 0
+                            ? pSalePrice
+                            : !isNaN(pPrice) && pPrice > 0
+                            ? pPrice
+                            : 0;
+
+                    if (validPrice <= 0 || isNaN(validPrice)) {
+                        fetch(`/api/cart-items?id=${bi.id}`, { method: "DELETE" }).catch(() => {});
+                        continue;
+                    }
+
+                    validBackendItems.push({
+                        cart_item_id: bi.id,
+                        product_id: bi.product_id,
+                        product_name: bi.product_name,
+                        slug: bi.product_slug || `product-${bi.product_id}`,
+                        product_code: bi.product_code || null,
+                        price: !isNaN(pPrice) && pPrice > 0 ? pPrice : validPrice,
+                        sale_price: !isNaN(pSalePrice) && pSalePrice > 0 ? pSalePrice : null,
+                        tax_percent: Number(bi.tax_percent || 0),
+                        image: bi.image_path || null,
+                        selected_size: bi.selected_size || null,
+                        selected_variant: bi.selected_variant || null,
+                        available_sizes: bi.available_sizes || null,
+                        available_colors: bi.available_colors || null,
+                        quantity: Number(bi.quantity || 1),
+                    });
+                }
+
+                // Authoritative DB cart replaces state for the current user
+                setItems(validBackendItems);
+                setLoadedOwnerKey(userStorageKey);
+            }
+        } catch {
+            // Fallback only to THIS user's scoped cache if offline
+            try {
+                const raw = localStorage.getItem(userStorageKey);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed)) {
+                        setItems(parsed);
+                    }
+                } else {
+                    setItems([]);
+                }
+            } catch {
+                setItems([]);
+            }
+            setLoadedOwnerKey(userStorageKey);
+        }
+    }, [isLoggedIn, user?.id, userStorageKey]);
+
+    // When active user changes (login / logout / account switch), reset immediately then load this user's DB cart
+    useEffect(() => {
+        if (!isLoggedIn || !user?.id || !userStorageKey) {
+            setItems([]);
+            setCartId(null);
+            setDrawerOpen(false);
+            setLoadedOwnerKey(null);
+            return;
+        }
+
+        // Load only this user's cached snapshot initially (or empty []) while DB sync runs
+        try {
+            const raw = localStorage.getItem(userStorageKey);
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                setItems(
+                    Array.isArray(parsed)
+                        ? parsed.filter((i) => Number(i.sale_price ?? i.price ?? 0) > 0 && i.product_id)
+                        : []
+                );
+            } else {
+                setItems([]);
+            }
+        } catch {
+            setItems([]);
+        }
+        setCartId(null);
+        setLoadedOwnerKey(userStorageKey);
+
+        refreshBackendCart();
+    }, [isLoggedIn, user?.id, userStorageKey, refreshBackendCart]);
+
+    // Persist strictly to THIS user's scoped key only after owner matches
+    useEffect(() => {
+        if (!userStorageKey || loadedOwnerKey !== userStorageKey) return;
+        try {
+            localStorage.setItem(userStorageKey, JSON.stringify(items));
         } catch {
             // ignore
         }
-    }, [items, hasHydrated]);
-
-    // 3. Optional sync with backend cart for logged-in user
-    useEffect(() => {
-        if (!isLoggedIn || !user || !hasHydrated) return;
-
-        let cancelled = false;
-
-        async function syncBackendCart() {
-            try {
-                const ownerParam = user.is_public
-                    ? `public_user_id=${user.id}`
-                    : `customer_user_id=${user.id}`;
-
-                // Check or create backend cart
-                const res = await fetch(`/api/cart?${ownerParam}`);
-                const json = await res.json();
-
-                if (json.success && json.data && json.data.length > 0) {
-                    const activeCartId = json.data[0].id;
-                    if (!cancelled) setCartId(activeCartId);
-
-                    const itemsRes = await fetch(`/api/cart-items?cart_id=${activeCartId}`);
-                    const itemsJson = await itemsRes.json();
-
-                    if (!cancelled && itemsJson.success && Array.isArray(itemsJson.data)) {
-                        const validBackendItems = [];
-
-                        for (const bi of itemsJson.data) {
-                            const pPrice = Number(bi.price);
-                            const pSalePrice = Number(bi.sale_price);
-                            const validPrice = (!isNaN(pSalePrice) && pSalePrice > 0)
-                                ? pSalePrice
-                                : (!isNaN(pPrice) && pPrice > 0 ? pPrice : 0);
-
-                            // If corrupt/broken item with no price or NaN price, clean it from DB
-                            if (validPrice <= 0 || isNaN(validPrice)) {
-                                fetch(`/api/cart-items?cart_id=${activeCartId}&product_id=${bi.product_id}`, {
-                                    method: "DELETE",
-                                }).catch(() => {});
-                                continue;
-                            }
-
-                            validBackendItems.push({
-                                product_id: bi.product_id,
-                                product_name: bi.product_name,
-                                slug: bi.product_slug || `product-${bi.product_id}`,
-                                price: !isNaN(pPrice) && pPrice > 0 ? pPrice : validPrice,
-                                sale_price: !isNaN(pSalePrice) && pSalePrice > 0 ? pSalePrice : null,
-                                tax_percent: Number(bi.tax_percent || 0),
-                                image: bi.image_path || null,
-                                quantity: Number(bi.quantity || 1),
-                            });
-                        }
-
-                        if (validBackendItems.length > 0) {
-                            // Merge valid backend cart items with local
-                            setItems((localItems) => {
-                                const map = new Map(localItems.map((i) => [i.product_id, i]));
-                                validBackendItems.forEach((bi) => {
-                                    if (!map.has(bi.product_id)) {
-                                        map.set(bi.product_id, bi);
-                                    }
-                                });
-                                return Array.from(map.values());
-                            });
-                        }
-                    }
-                }
-            } catch {
-                // Background sync error is non-fatal
-            }
-        }
-
-        syncBackendCart();
-
-        return () => {
-            cancelled = true;
-        };
-    }, [isLoggedIn, user?.id, hasHydrated]);
+    }, [items, userStorageKey, loadedOwnerKey]);
 
     // Add to cart (requires login)
-    const addToCart = (product, quantity = 1) => {
+    const addToCart = (product, quantity = 1, variantOptions = {}) => {
         if (!product || !product.id) return false;
 
-        // Block if user is not logged in
         if (!isLoggedIn || !user) {
             setAttemptedProduct(product);
             setLoginModalOpen(true);
@@ -144,9 +184,12 @@ export function CartProvider({ children }) {
 
         const effectivePrice = Number(product.sale_price ?? product.price ?? 0);
         const effectiveTax = Number(product.tax_percent ?? 0);
+        const selectedSize = variantOptions.selected_size ?? product.selected_size ?? null;
+        const selectedVariant = variantOptions.selected_variant ?? product.selected_variant ?? null;
+        const targetKey = `${product.id}::${selectedSize || ""}::${selectedVariant || ""}`;
 
         setItems((prev) => {
-            const existingIndex = prev.findIndex((i) => i.product_id === product.id);
+            const existingIndex = prev.findIndex((i) => makeCartItemKey(i) === targetKey);
             if (existingIndex > -1) {
                 const next = [...prev];
                 next[existingIndex] = {
@@ -154,68 +197,222 @@ export function CartProvider({ children }) {
                     quantity: next[existingIndex].quantity + quantity,
                 };
                 return next;
-            } else {
-                return [
-                    ...prev,
-                    {
-                        product_id: product.id,
-                        product_name: product.product_name || product.name || "Product",
-                        slug: product.slug || `product-${product.id}`,
-                        product_code: product.product_code || null,
-                        price: Number(product.price ?? effectivePrice),
-                        sale_price: product.sale_price !== null && product.sale_price !== undefined ? Number(product.sale_price) : null,
-                        tax_percent: effectiveTax,
-                        image: product.image || product.primary_image || product.category_image || null,
-                        quantity,
-                    },
-                ];
             }
+            return [
+                ...prev,
+                {
+                    product_id: product.id,
+                    product_name: product.product_name || product.name || "Product",
+                    slug: product.slug || `product-${product.id}`,
+                    product_code: product.product_code || null,
+                    price: Number(product.price ?? effectivePrice),
+                    sale_price: product.sale_price !== null && product.sale_price !== undefined ? Number(product.sale_price) : null,
+                    tax_percent: effectiveTax,
+                    image: product.image || product.primary_image || product.category_image || null,
+                    selected_size: selectedSize,
+                    selected_variant: selectedVariant,
+                    available_sizes: product.available_sizes || null,
+                    available_colors: product.available_colors || null,
+                    quantity,
+                },
+            ];
         });
 
-        // Open cart drawer for instant feedback
+        fetch("/api/cart-items", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                ...(cartId ? { cart_id: cartId } : {}),
+                product_id: product.id,
+                quantity,
+                selected_size: selectedSize,
+                selected_variant: selectedVariant,
+            }),
+        })
+            .then((r) => r.json())
+            .then((res) => {
+                if (res?.success && res?.data?.id) {
+                    setItems((prev) =>
+                        prev.map((it) =>
+                            makeCartItemKey(it) === targetKey
+                                ? { ...it, cart_item_id: res.data.id }
+                                : it
+                        )
+                    );
+                }
+            })
+            .catch(() => {});
+
         setDrawerOpen(true);
         return true;
     };
 
-    // Update quantity
-    const updateQuantity = (productId, quantity) => {
+    const matchesTarget = (item, targetKeyOrProductId) => {
+        if (typeof targetKeyOrProductId === "string" && targetKeyOrProductId.includes("::")) {
+            return makeCartItemKey(item) === targetKeyOrProductId;
+        }
+        return Number(item.product_id) === Number(targetKeyOrProductId);
+    };
+
+    const updateQuantity = (targetKeyOrProductId, quantity) => {
         if (quantity <= 0) {
-            removeFromCart(productId);
+            removeFromCart(targetKeyOrProductId);
             return;
         }
 
+        let matchedItem = null;
         setItems((prev) =>
-            prev.map((item) =>
-                item.product_id === productId ? { ...item, quantity } : item
-            )
+            prev.map((item) => {
+                if (matchesTarget(item, targetKeyOrProductId)) {
+                    matchedItem = item;
+                    return { ...item, quantity };
+                }
+                return item;
+            })
         );
-    };
 
-    // Remove item
-    const removeFromCart = (productId) => {
-        setItems((prev) => prev.filter((item) => item.product_id !== productId));
-
-        // Delete from backend cart in database for logged in user so it never re-appears
-        if (isLoggedIn && user?.id) {
-            const ownerParam = user.is_public
-                ? `public_user_id=${user.id}`
-                : `customer_user_id=${user.id}`;
-            fetch(`/api/cart-items?${ownerParam}&product_id=${productId}`, {
-                method: "DELETE",
+        if (isLoggedIn && user?.id && matchedItem) {
+            fetch("/api/cart-items", {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    ...(matchedItem.cart_item_id ? { id: matchedItem.cart_item_id } : { product_id: matchedItem.product_id, cart_id: cartId }),
+                    quantity,
+                }),
             }).catch(() => {});
         }
     };
 
-    // Clear cart
+    const saveQuantities = async (updatesByKey = {}) => {
+        const entries = Object.entries(updatesByKey || {});
+        if (entries.length === 0) return true;
+
+        const targetItems = [...items];
+        const requests = [];
+
+        setItems((prev) =>
+            prev.flatMap((item) => {
+                const k = makeCartItemKey(item);
+                if (!Object.prototype.hasOwnProperty.call(updatesByKey, k)) {
+                    return [item];
+                }
+                const nextQty = Math.max(0, Number(updatesByKey[k] || 0));
+                if (nextQty <= 0) return [];
+                return [{ ...item, quantity: nextQty }];
+            })
+        );
+
+        if (isLoggedIn && user?.id) {
+            for (const [key, rawQty] of entries) {
+                const matchedItem = targetItems.find((it) => makeCartItemKey(it) === key);
+                if (!matchedItem) continue;
+                const nextQty = Math.max(0, Number(rawQty || 0));
+                if (nextQty <= 0) {
+                    if (matchedItem.cart_item_id) {
+                        requests.push(
+                            fetch(`/api/cart-items?id=${matchedItem.cart_item_id}`, {
+                                method: "DELETE",
+                            }).catch(() => {})
+                        );
+                    } else {
+                        const ownerParam = user.is_public
+                            ? `public_user_id=${user.id}`
+                            : `customer_user_id=${user.id}`;
+                        requests.push(
+                            fetch(`/api/cart-items?${ownerParam}&product_id=${matchedItem.product_id}`, {
+                                method: "DELETE",
+                            }).catch(() => {})
+                        );
+                    }
+                } else {
+                    requests.push(
+                        fetch("/api/cart-items", {
+                            method: "PUT",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                                ...(matchedItem.cart_item_id
+                                    ? { id: matchedItem.cart_item_id }
+                                    : { product_id: matchedItem.product_id, cart_id: cartId }),
+                                quantity: nextQty,
+                            }),
+                        }).catch(() => {})
+                    );
+                }
+            }
+            if (requests.length > 0) {
+                await Promise.all(requests);
+            }
+        }
+        return true;
+    };
+
+    const updateVariant = (targetKeyOrProductId, { selected_size, selected_variant }) => {
+        let matchedItem = null;
+        setItems((prev) =>
+            prev.map((item) => {
+                if (matchesTarget(item, targetKeyOrProductId)) {
+                    matchedItem = {
+                        ...item,
+                        selected_size: selected_size !== undefined ? selected_size : item.selected_size,
+                        selected_variant: selected_variant !== undefined ? selected_variant : item.selected_variant,
+                    };
+                    return matchedItem;
+                }
+                return item;
+            })
+        );
+
+        if (isLoggedIn && user?.id && matchedItem) {
+            fetch("/api/cart-items", {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    ...(matchedItem.cart_item_id ? { id: matchedItem.cart_item_id } : { product_id: matchedItem.product_id, cart_id: cartId }),
+                    selected_size: matchedItem.selected_size || null,
+                    selected_variant: matchedItem.selected_variant || null,
+                }),
+            }).catch(() => {});
+        }
+    };
+
+    const removeFromCart = (targetKeyOrProductId) => {
+        let removedItem = null;
+        setItems((prev) =>
+            prev.filter((item) => {
+                if (matchesTarget(item, targetKeyOrProductId)) {
+                    removedItem = item;
+                    return false;
+                }
+                return true;
+            })
+        );
+
+        if (isLoggedIn && user?.id) {
+            if (removedItem?.cart_item_id) {
+                fetch(`/api/cart-items?id=${removedItem.cart_item_id}`, {
+                    method: "DELETE",
+                }).catch(() => {});
+            } else {
+                const pid = removedItem?.product_id || Number(String(targetKeyOrProductId).split("::")[0]);
+                const ownerParam = user.is_public
+                    ? `public_user_id=${user.id}`
+                    : `customer_user_id=${user.id}`;
+                fetch(`/api/cart-items?${ownerParam}&product_id=${pid}`, {
+                    method: "DELETE",
+                }).catch(() => {});
+            }
+        }
+    };
+
     const clearCart = () => {
         setItems([]);
         try {
-            localStorage.removeItem(STORAGE_KEY);
+            if (userStorageKey) localStorage.removeItem(userStorageKey);
+            localStorage.removeItem(LEGACY_STORAGE_KEY);
         } catch {
             // ignore
         }
 
-        // Clear in backend database as well
         if (isLoggedIn && user?.id) {
             const ownerParam = user.is_public
                 ? `public_user_id=${user.id}`
@@ -226,13 +423,11 @@ export function CartProvider({ children }) {
         }
     };
 
-    // Computations (Flipkart / Amazon Inclusive GST Model)
     const itemCount = useMemo(
         () => items.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0),
         [items]
     );
 
-    // Total selling price of all items (inclusive of taxes)
     const itemsTotal = useMemo(
         () =>
             items.reduce((sum, item) => {
@@ -243,7 +438,6 @@ export function CartProvider({ children }) {
         [items]
     );
 
-    // Base taxable amount (net of tax) - e.g. 1000 with 25% tax = 800
     const subtotal = useMemo(
         () =>
             items.reduce((sum, item) => {
@@ -258,7 +452,6 @@ export function CartProvider({ children }) {
         [items]
     );
 
-    // Taxes & GST included within itemsTotal - e.g. 1000 - 800 = 200
     const taxTotal = useMemo(
         () =>
             items.reduce((sum, item) => {
@@ -273,7 +466,6 @@ export function CartProvider({ children }) {
         [items]
     );
 
-    // Total amount payable by customer (subtotal + taxTotal === itemsTotal)
     const grandTotal = useMemo(() => itemsTotal, [itemsTotal]);
 
     return (
@@ -289,8 +481,11 @@ export function CartProvider({ children }) {
                 setDrawerOpen,
                 addToCart,
                 updateQuantity,
+                saveQuantities,
+                updateVariant,
                 removeFromCart,
                 clearCart,
+                refreshBackendCart,
                 loginModalOpen,
                 setLoginModalOpen,
                 openLoginModal: (prod) => {
@@ -322,8 +517,11 @@ export function useCart() {
             setDrawerOpen: () => {},
             addToCart: () => {},
             updateQuantity: () => {},
+            saveQuantities: async () => true,
+            updateVariant: () => {},
             removeFromCart: () => {},
             clearCart: () => {},
+            refreshBackendCart: () => {},
         };
     }
     return context;

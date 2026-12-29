@@ -1,39 +1,132 @@
 "use client";
 
+import { useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
     ArrowLeft,
     ArrowRight,
     Building2,
+    Check,
     CheckCircle2,
     Lock,
     Minus,
     Plus,
     RotateCcw,
+    Save,
     ShieldCheck,
     ShoppingBag,
     ShoppingCart,
     Trash2,
-    Truck,
 } from "lucide-react";
-import { useCart } from "../components/cart/CartContext";
+import { useCart, makeCartItemKey } from "../components/cart/CartContext";
 import { useUser } from "@/app/next_panel/components/UserContext";
 
 export default function CartPage() {
+    const router = useRouter();
     const { isLoggedIn, user } = useUser();
     const {
         items,
-        itemCount,
-        subtotal,
-        taxTotal,
-        grandTotal,
-        updateQuantity,
+        saveQuantities,
+        updateVariant,
         removeFromCart,
         clearCart,
     } = useCart();
 
-    const deliveryFee = 0; // Academy Branch Pickup is always Free
-    const finalAmount = grandTotal;
+    const [draftQtys, setDraftQtys] = useState({});
+    const [saving, setSaving] = useState(false);
+    const [savedNotice, setSavedNotice] = useState(false);
+
+    const effectiveItems = useMemo(
+        () =>
+            items.map((item) => {
+                const key = makeCartItemKey(item);
+                const hasDraft = Object.prototype.hasOwnProperty.call(draftQtys, key);
+                const qty = hasDraft ? Math.max(0, Number(draftQtys[key] || 0)) : Math.max(1, Number(item.quantity || 1));
+                const isModified = hasDraft && qty !== Number(item.quantity || 1);
+                return { item, key, qty, isModified };
+            }),
+        [items, draftQtys]
+    );
+
+    const pendingUpdates = useMemo(() => {
+        const map = {};
+        for (const entry of effectiveItems) {
+            if (entry.isModified) map[entry.key] = entry.qty;
+        }
+        return map;
+    }, [effectiveItems]);
+
+    const hasUnsavedChanges = Object.keys(pendingUpdates).length > 0;
+
+    const previewSummary = useMemo(() => {
+        let count = 0;
+        let netSub = 0;
+        let total = 0;
+        for (const { item, qty } of effectiveItems) {
+            if (qty <= 0) continue;
+            const rawUnit = Number(item.sale_price ?? item.price ?? 0);
+            const unit = !isNaN(rawUnit) ? Math.max(0, rawUnit) : 0;
+            const lineTotal = unit * qty;
+            const taxRate = Number(item.tax_percent || 0);
+            const netBase = taxRate > 0 ? lineTotal / (1 + taxRate / 100) : lineTotal;
+            count += qty;
+            netSub += netBase;
+            total += lineTotal;
+        }
+        return {
+            itemCount: count,
+            subtotal: netSub,
+            taxTotal: total - netSub,
+            grandTotal: total,
+        };
+    }, [effectiveItems]);
+
+    const adjustDraftQty = (key, currentQty, delta) => {
+        setSavedNotice(false);
+        const nextQty = Math.max(0, currentQty + delta);
+        setDraftQtys((prev) => ({ ...prev, [key]: nextQty }));
+    };
+
+    const handleSaveSingle = async (key, qty) => {
+        setSaving(true);
+        try {
+            await saveQuantities({ [key]: qty });
+            setDraftQtys((prev) => {
+                const next = { ...prev };
+                delete next[key];
+                return next;
+            });
+            setSavedNotice(true);
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    const handleSaveAll = async () => {
+        if (!hasUnsavedChanges) return;
+        setSaving(true);
+        try {
+            await saveQuantities(pendingUpdates);
+            setDraftQtys({});
+            setSavedNotice(true);
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    const handleCheckout = async () => {
+        if (hasUnsavedChanges) {
+            setSaving(true);
+            try {
+                await saveQuantities(pendingUpdates);
+                setDraftQtys({});
+            } finally {
+                setSaving(false);
+            }
+        }
+        router.push("/checkout");
+    };
 
     if (!isLoggedIn || !user) {
         return (
@@ -87,13 +180,23 @@ export default function CartPage() {
                     {items.length > 0 && (
                         <button
                             type="button"
-                            onClick={clearCart}
+                            onClick={() => {
+                                setDraftQtys({});
+                                clearCart();
+                            }}
                             className="btn btn-outline-danger btn-sm rounded-pill px-3 py-1.5 fw-semibold d-flex align-items-center gap-1.5"
                         >
                             <Trash2 size={14} /> Clear Cart
                         </button>
                     )}
                 </div>
+
+                {savedNotice && !hasUnsavedChanges && (
+                    <div className="alert alert-success rounded-4 d-flex align-items-center gap-2 mb-3">
+                        <Check size={16} />
+                        <span>Cart item quantities updated and saved.</span>
+                    </div>
+                )}
 
                 {items.length === 0 ? (
                     /* Empty State */
@@ -128,20 +231,24 @@ export default function CartPage() {
                         <div className="col-12 col-lg-8">
                             <div className="card border-0 shadow-sm rounded-4 overflow-hidden bg-white mb-3">
                                 <div className="card-header bg-white border-bottom py-3 px-4 d-flex justify-content-between align-items-center">
-                                    <span className="fw-bold text-navy">Items in Cart ({itemCount})</span>
+                                    <span className="fw-bold text-navy">Items in Cart ({previewSummary.itemCount})</span>
                                     <span className="small text-muted">Price</span>
                                 </div>
 
                                 <div className="divide-y">
-                                    {items.map((item) => {
+                                    {effectiveItems.map(({ item, key: itemKey, qty, isModified }) => {
                                         const rawUnit = Number(item.sale_price ?? item.price ?? 0);
                                         const unitPrice = !isNaN(rawUnit) ? Math.max(0, rawUnit) : 0;
-                                        const itemTotal = unitPrice * Number(item.quantity || 1);
+                                        const itemTotal = unitPrice * qty;
+                                        const sizeList = String(item.available_sizes || "").split(",").map((s) => s.trim()).filter(Boolean);
+                                        const variantList = String(item.available_colors || "").split(",").map((s) => s.trim()).filter(Boolean);
 
                                         return (
                                             <div
-                                                key={item.product_id}
-                                                className="p-3 p-md-4 border-bottom d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-3"
+                                                key={itemKey}
+                                                className={`p-3 p-md-4 border-bottom d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-3 ${
+                                                    isModified ? "bg-warning-subtle" : ""
+                                                }`}
                                             >
                                                 {/* Left: Image & Name */}
                                                 <div className="d-flex align-items-center gap-3">
@@ -172,6 +279,38 @@ export default function CartPage() {
                                                                 SKU: <span className="fw-semibold">{item.product_code}</span>
                                                             </div>
                                                         )}
+                                                        {(sizeList.length > 0 || variantList.length > 0 || item.selected_size || item.selected_variant) && (
+                                                            <div className="d-flex flex-wrap align-items-center gap-2 mb-1.5">
+                                                                {sizeList.length > 0 ? (
+                                                                    <select
+                                                                        className="form-select form-select-sm w-auto"
+                                                                        value={item.selected_size || ""}
+                                                                        onChange={(e) => updateVariant(itemKey, { selected_size: e.target.value })}
+                                                                        aria-label="Select size"
+                                                                    >
+                                                                        {sizeList.map((sz) => (
+                                                                            <option key={sz} value={sz}>Size: {sz}</option>
+                                                                        ))}
+                                                                    </select>
+                                                                ) : item.selected_size ? (
+                                                                    <span className="badge bg-light text-navy border">Size: {item.selected_size}</span>
+                                                                ) : null}
+                                                                {variantList.length > 0 ? (
+                                                                    <select
+                                                                        className="form-select form-select-sm w-auto"
+                                                                        value={item.selected_variant || ""}
+                                                                        onChange={(e) => updateVariant(itemKey, { selected_variant: e.target.value })}
+                                                                        aria-label="Select variant"
+                                                                    >
+                                                                        {variantList.map((vr) => (
+                                                                            <option key={vr} value={vr}>{vr}</option>
+                                                                        ))}
+                                                                    </select>
+                                                                ) : item.selected_variant ? (
+                                                                    <span className="badge bg-light text-navy border">{item.selected_variant}</span>
+                                                                ) : null}
+                                                            </div>
+                                                        )}
                                                         <div className="d-flex align-items-center gap-2 small">
                                                             <span className="fw-bold text-navy">
                                                                 ₹{unitPrice.toLocaleString("en-IN")}
@@ -191,11 +330,12 @@ export default function CartPage() {
                                                 </div>
 
                                                 {/* Right: Quantity Stepper & Subtotal */}
-                                                <div className="d-flex align-items-center justify-content-between justify-content-sm-end gap-3 mt-2 mt-sm-0">
+                                                <div className="d-flex align-items-center flex-wrap justify-content-between justify-content-sm-end gap-3 mt-2 mt-sm-0">
                                                     <div className="d-flex align-items-center border rounded-pill bg-light p-1">
                                                         <button
                                                             type="button"
-                                                            onClick={() => updateQuantity(item.product_id, item.quantity - 1)}
+                                                            disabled={saving}
+                                                            onClick={() => adjustDraftQty(itemKey, qty, -1)}
                                                             className="btn btn-sm btn-light rounded-circle p-1 d-flex align-items-center justify-content-center"
                                                             style={{ width: "28px", height: "28px" }}
                                                             aria-label="Decrease quantity"
@@ -206,11 +346,12 @@ export default function CartPage() {
                                                             className="px-3 fw-bold small text-navy text-center"
                                                             style={{ minWidth: "36px" }}
                                                         >
-                                                            {item.quantity}
+                                                            {qty}
                                                         </span>
                                                         <button
                                                             type="button"
-                                                            onClick={() => updateQuantity(item.product_id, item.quantity + 1)}
+                                                            disabled={saving}
+                                                            onClick={() => adjustDraftQty(itemKey, qty, 1)}
                                                             className="btn btn-sm btn-light rounded-circle p-1 d-flex align-items-center justify-content-center"
                                                             style={{ width: "28px", height: "28px" }}
                                                             aria-label="Increase quantity"
@@ -219,15 +360,32 @@ export default function CartPage() {
                                                         </button>
                                                     </div>
 
+                                                    {isModified && (
+                                                        <button
+                                                            type="button"
+                                                            disabled={saving}
+                                                            onClick={() => handleSaveSingle(itemKey, qty)}
+                                                            className="btn btn-success btn-sm rounded-pill px-3 fw-semibold d-inline-flex align-items-center gap-1"
+                                                        >
+                                                            <Save size={13} />
+                                                            <span>{qty === 0 ? "Save (Remove)" : "Save"}</span>
+                                                        </button>
+                                                    )}
+
                                                     <div className="text-end" style={{ minWidth: "85px" }}>
                                                         <div className="fw-bold text-navy">
-                                                            ₹{itemTotal.toLocaleString("en-IN")}
+                                                            {qty === 0 ? (
+                                                                <span className="text-danger small">Remove</span>
+                                                            ) : (
+                                                                `₹${itemTotal.toLocaleString("en-IN")}`
+                                                            )}
                                                         </div>
                                                     </div>
 
                                                     <button
                                                         type="button"
-                                                        onClick={() => removeFromCart(item.product_id)}
+                                                        disabled={saving}
+                                                        onClick={() => removeFromCart(itemKey)}
                                                         className="btn btn-outline-danger btn-sm rounded-circle p-1.5 d-flex align-items-center justify-content-center"
                                                         title="Remove product"
                                                         aria-label="Remove item"
@@ -272,9 +430,9 @@ export default function CartPage() {
                                         <div className="text-info mb-2">
                                             <Building2 size={24} className="mx-auto" />
                                         </div>
-                                        <div className="fw-bold text-navy small">Academy Pickup</div>
+                                        <div className="fw-bold text-navy small">Estimated Delivery</div>
                                         <div className="text-muted extra-small" style={{ fontSize: "0.75rem" }}>
-                                            Collect ready gear in 2 days from branch
+                                            Ready in 3–5 Working Days (excl. Sundays &amp; holidays)
                                         </div>
                                     </div>
                                 </div>
@@ -297,20 +455,43 @@ export default function CartPage() {
                             <div className="card border-0 shadow-sm rounded-4 p-4 bg-white sticky-top" style={{ top: "100px" }}>
                                 <h4 className="fw-bold text-navy mb-3 display-font">PRICE DETAILS</h4>
 
+                                {hasUnsavedChanges && (
+                                    <div className="d-flex align-items-center gap-2 mb-3">
+                                        <button
+                                            type="button"
+                                            disabled={saving}
+                                            onClick={handleSaveAll}
+                                            className="btn btn-success btn-sm rounded-pill fw-bold flex-grow-1 py-2 d-inline-flex align-items-center justify-content-center gap-1.5"
+                                        >
+                                            <Save size={15} />
+                                            <span>{saving ? "Saving..." : "Save Changes"}</span>
+                                        </button>
+                                        <button
+                                            type="button"
+                                            disabled={saving}
+                                            onClick={() => setDraftQtys({})}
+                                            className="btn btn-outline-secondary btn-sm rounded-pill py-2 px-2.5"
+                                            title="Discard unsaved quantity edits"
+                                        >
+                                            <RotateCcw size={14} />
+                                        </button>
+                                    </div>
+                                )}
+
                                 <div className="d-flex justify-content-between py-2 border-bottom">
-                                    <span className="text-muted">Price ({itemCount} {itemCount === 1 ? "item" : "items"})</span>
-                                    <span className="fw-semibold text-navy">₹{grandTotal.toLocaleString("en-IN")}</span>
+                                    <span className="text-muted">Price ({previewSummary.itemCount} {previewSummary.itemCount === 1 ? "item" : "items"})</span>
+                                    <span className="fw-semibold text-navy">₹{Math.round(previewSummary.grandTotal).toLocaleString("en-IN")}</span>
                                 </div>
 
                                 <div className="d-flex justify-content-between py-2 border-bottom">
                                     <span className="text-muted">Net Base Amount</span>
-                                    <span className="fw-semibold text-navy">₹{Math.round(subtotal).toLocaleString("en-IN")}</span>
+                                    <span className="fw-semibold text-navy">₹{Math.round(previewSummary.subtotal).toLocaleString("en-IN")}</span>
                                 </div>
 
                                 <div className="d-flex justify-content-between py-2 border-bottom">
                                     <span className="text-muted">Taxes &amp; GST (Included)</span>
                                     <span className="fw-semibold text-success">
-                                        {taxTotal > 0 ? `+₹${Math.round(taxTotal).toLocaleString("en-IN")}` : "Included"}
+                                        {previewSummary.taxTotal > 0 ? `+₹${Math.round(previewSummary.taxTotal).toLocaleString("en-IN")}` : "Included"}
                                     </span>
                                 </div>
 
@@ -322,7 +503,7 @@ export default function CartPage() {
                                 <div className="d-flex justify-content-between py-3 my-2 border-bottom">
                                     <span className="fw-bold text-navy fs-5">Total Amount</span>
                                     <span className="fw-bold text-navy fs-5" style={{ color: "#062f38" }}>
-                                        ₹{Math.round(grandTotal).toLocaleString("en-IN")}
+                                        ₹{Math.round(previewSummary.grandTotal).toLocaleString("en-IN")}
                                     </span>
                                 </div>
 
@@ -331,13 +512,16 @@ export default function CartPage() {
                                     <span>Inclusive of all taxes &amp; GST</span>
                                 </div>
 
-                                <Link
-                                    href="/checkout"
+                                <button
+                                    type="button"
+                                    disabled={saving || previewSummary.itemCount <= 0}
+                                    onClick={handleCheckout}
                                     className="btn btn-navy w-100 py-3 rounded-pill fw-bold d-flex align-items-center justify-content-center gap-2 shadow-sm text-uppercase"
                                     style={{ letterSpacing: "0.5px" }}
                                 >
-                                    Proceed to Checkout <ArrowRight size={18} />
-                                </Link>
+                                    <span>{hasUnsavedChanges ? "Save & Proceed to Checkout" : "Proceed to Checkout"}</span>
+                                    <ArrowRight size={18} />
+                                </button>
 
                                 <div className="mt-3 text-center">
                                     <span className="small text-muted d-inline-flex align-items-center gap-1">

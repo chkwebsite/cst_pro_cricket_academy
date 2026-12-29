@@ -116,6 +116,7 @@ export const ROLE_ALLOWED_ROUTES = {
         "/next_panel/product-stock",
         "/next_panel/orders",
         "/next_panel/my-orders",
+        "/next_panel/cart",
         "/next_panel/order-payments",
         "/next_panel/account",
         "/next_panel/umpire-payments",
@@ -192,6 +193,7 @@ export const ROLE_ALLOWED_ROUTES = {
         "/next_panel/product-stock",
         "/next_panel/orders",
         "/next_panel/my-orders",
+        "/next_panel/cart",
         "/next_panel/order-payments",
         "/next_panel/account",
         "/next_panel/umpire-payments",
@@ -239,6 +241,8 @@ export const ROLE_ALLOWED_ROUTES = {
         "/next_panel/ground-bookings",
         "/next_panel/products",
         "/next_panel/orders",
+        "/next_panel/my-orders",
+        "/next_panel/cart",
         "/next_panel/umpire-payments",
         "/next_panel/financial-summary",
     ],
@@ -255,6 +259,7 @@ export const ROLE_ALLOWED_ROUTES = {
         "/next_panel/ground-payments",
         "/next_panel/orders",
         "/next_panel/my-orders",
+        "/next_panel/cart",
         "/next_panel/order-payments",
         "/next_panel/account",
         "/next_panel/umpire-payments",
@@ -271,6 +276,7 @@ export const ROLE_ALLOWED_ROUTES = {
         "/next_panel/player-fees-matrix",
         "/next_panel/fee-status",
         "/next_panel/my-orders",
+        "/next_panel/cart",
         "/next_panel/orders",
         "/next_panel/account",
     ],
@@ -283,6 +289,7 @@ export const ROLE_ALLOWED_ROUTES = {
         "/next_panel/player-program-fees",
         "/next_panel/player-messages",
         "/next_panel/my-orders",
+        "/next_panel/cart",
         "/next_panel/orders",
         "/next_panel/account",
     ],
@@ -297,6 +304,9 @@ export const ROLE_ALLOWED_ROUTES = {
         "/next_panel/ground-bookings",
         "/next_panel/ground-slots",
         "/next_panel/ground-availability",
+        "/next_panel/my-orders",
+        "/next_panel/cart",
+        "/next_panel/account",
     ],
 
     [ROLES.GROUND_STAFF]: [
@@ -306,6 +316,9 @@ export const ROLE_ALLOWED_ROUTES = {
         "/next_panel/ground-slots",
         "/next_panel/ground-availability",
         "/next_panel/ground-bookings",
+        "/next_panel/my-orders",
+        "/next_panel/cart",
+        "/next_panel/account",
     ],
 
     [ROLES.UMPIRE]: [
@@ -319,6 +332,9 @@ export const ROLE_ALLOWED_ROUTES = {
         "/next_panel/ground-bookings",
         "/next_panel/ground-availability",
         "/next_panel/umpires",
+        "/next_panel/my-orders",
+        "/next_panel/cart",
+        "/next_panel/account",
     ],
 };
 
@@ -332,7 +348,9 @@ export function isRoutePermittedForRole(roleKey, pathname) {
         normalized === "/next_panel/account" ||
         normalized.startsWith("/next_panel/account/") ||
         normalized === "/next_panel/my-orders" ||
-        normalized.startsWith("/next_panel/my-orders/")
+        normalized.startsWith("/next_panel/my-orders/") ||
+        normalized === "/next_panel/cart" ||
+        normalized.startsWith("/next_panel/cart/")
     ) {
         return true;
     }

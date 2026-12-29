@@ -1,12 +1,15 @@
 import { NextResponse } from "next/server";
 import db from "@/app/components/lib/db";
-import { getAuthenticatedUser, verifyRecordAccess } from "@/app/components/lib/tenant-isolation";
+import { verifyRecordAccess } from "@/app/components/lib/tenant-isolation";
+import { ensureEcommerceTables } from "@/app/components/lib/ecommerce-init";
+import { getShopActor } from "@/app/components/lib/shop-auth";
 
 // GET: All order items with filters
 export async function GET(request) {
     try {
-        const authResult = await getAuthenticatedUser(request);
-        const authUser = authResult?.user?.id ? authResult.user : (authResult?.id ? authResult : null);
+        await ensureEcommerceTables();
+        const actor = await getShopActor(request);
+        const authUser = actor?.user || null;
         const { searchParams } = new URL(request.url);
 
         const order_id = searchParams.get("order_id");
@@ -41,11 +44,14 @@ oi.*,
 
         const values = [];
 
-        if (authUser) {
-            if (authUser.isPlayer || authUser.isCoach) {
-                sql += " AND (o.customer_user_id = ? OR LOWER(o.customer_email) = LOWER(?))";
-                values.push(authUser.id, authUser.email || "");
-            } else if (authUser.isSuperAdmin) {
+        if (actor) {
+            if (actor.isPublic) {
+                sql += " AND (o.public_user_id = ? OR LOWER(COALESCE(o.customer_email, '')) = LOWER(?))";
+                values.push(actor.userId, actor.user?.email || "");
+            } else if (actor.isPlayer || actor.isCoach) {
+                sql += " AND (o.customer_user_id = ? OR LOWER(COALESCE(o.customer_email, '')) = LOWER(?))";
+                values.push(actor.userId, actor.user?.email || "");
+            } else if (actor.isSuperAdmin) {
                 const academy_id = searchParams.get("academy_id");
                 if (academy_id) {
                     sql += " AND o.academy_id = ?";
@@ -168,6 +174,9 @@ export async function POST(request) {
     let connection;
 
     try {
+        await ensureEcommerceTables();
+        const actor = await getShopActor(request);
+        const authUser = actor?.user || null;
         const body = await request.json();
 
         const {
@@ -175,6 +184,8 @@ export async function POST(request) {
             product_id = null,
             product_name,
             product_code = null,
+            selected_size = null,
+            selected_variant = null,
             quantity,
             unit_price,
             tax_percent = 0,
@@ -277,7 +288,7 @@ export async function POST(request) {
             );
         }
 
-        if (authUser && !verifyRecordAccess(authUser, { academy_id: orders[0].academy_id, branch_id: orders[0].fulfillment_branch_id })) {
+        if (actor && !actor.isPublic && !actor.isPlayer && !actor.isCoach && authUser && !verifyRecordAccess(authUser, { academy_id: orders[0].academy_id, branch_id: orders[0].fulfillment_branch_id })) {
             await connection.rollback();
             return NextResponse.json(
                 { success: false, message: "Forbidden. Order belongs to another academy or branch." },
@@ -309,19 +320,23 @@ export async function POST(request) {
         product_id,
         product_name,
         product_code,
+        selected_size,
+        selected_variant,
         quantity,
         unit_price,
         tax_percent,
         tax_amount,
         discount_amount,
         line_total
-    ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `,
             [
                 Number(order_id),
                 productId,
                 product_name.trim(),
                 product_code || null,
+                selected_size ? String(selected_size).trim() : null,
+                selected_variant ? String(selected_variant).trim() : null,
                 qty,
                 price,
                 taxPercent,

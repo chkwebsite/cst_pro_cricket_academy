@@ -1,24 +1,46 @@
 import { NextResponse } from "next/server";
 import db from "@/app/components/lib/db";
-import { getAuthenticatedUser } from "@/app/components/lib/tenant-isolation";
+import { ensureEcommerceTables } from "@/app/components/lib/ecommerce-init";
+import { getShopActor } from "@/app/components/lib/shop-auth";
 
-// GET: All cart items with filters
+async function resolveActorCartId(actor) {
+    if (!actor) return null;
+    const ownerCondition = actor.isPublic
+        ? "public_user_id = ? AND customer_user_id IS NULL"
+        : "customer_user_id = ? AND public_user_id IS NULL";
+    const [existing] = await db.execute(
+        `SELECT id FROM cst_cart WHERE ${ownerCondition} ORDER BY id DESC LIMIT 1`,
+        [actor.userId]
+    );
+    if (existing.length > 0) return existing[0].id;
+
+    const publicId = actor.isPublic ? actor.userId : null;
+    const customerId = actor.isPublic ? null : actor.userId;
+    const [ins] = await db.execute(
+        "INSERT INTO cst_cart (public_user_id, customer_user_id) VALUES (?, ?)",
+        [publicId, customerId]
+    );
+    return ins.insertId;
+}
+
+// GET: All cart items with filters (always strictly user-scoped unless Super Admin requests ?scope=all)
 export async function GET(request) {
     try {
-        const authResult = await getAuthenticatedUser(request);
-        const authUser = authResult?.user?.id ? authResult.user : (authResult?.id ? authResult : null);
+        await ensureEcommerceTables();
+        const actor = await getShopActor(request);
         const { searchParams } = new URL(request.url);
 
         const conditions = [];
         const values = [];
+        const allowAdminAll = actor?.isSuperAdmin && searchParams.get("scope") === "all";
 
-        if (authUser) {
-            if (authUser.isPlayer) {
-                conditions.push("c.customer_user_id = ?");
-                values.push(authUser.id);
-            } else if (!authUser.isSuperAdmin && authUser.academy_id) {
-                conditions.push("p.academy_id = ?");
-                values.push(authUser.academy_id);
+        if (actor && !allowAdminAll) {
+            if (actor.isPublic) {
+                conditions.push("c.public_user_id = ? AND c.customer_user_id IS NULL");
+                values.push(actor.userId);
+            } else {
+                conditions.push("c.customer_user_id = ? AND c.public_user_id IS NULL");
+                values.push(actor.userId);
             }
         }
 
@@ -39,7 +61,7 @@ export async function GET(request) {
                     return NextResponse.json(
                         {
                             success: false,
-                            message: `Invalid ${key} `,
+                            message: `Invalid ${key}`,
                         },
                         { status: 400 }
                     );
@@ -58,39 +80,25 @@ export async function GET(request) {
 
         if (min_quantity !== null && min_quantity !== "") {
             const min = Number(min_quantity);
-
             if (!Number.isInteger(min) || min < 1) {
-                return NextResponse.json(
-                    { success: false, message: "Invalid min_quantity" },
-                    { status: 400 }
-                );
+                return NextResponse.json({ success: false, message: "Invalid min_quantity" }, { status: 400 });
             }
-
             conditions.push("ci.quantity >= ?");
             values.push(min);
         }
 
         if (max_quantity !== null && max_quantity !== "") {
             const max = Number(max_quantity);
-
             if (!Number.isInteger(max) || max < 1) {
-                return NextResponse.json(
-                    { success: false, message: "Invalid max_quantity" },
-                    { status: 400 }
-                );
+                return NextResponse.json({ success: false, message: "Invalid max_quantity" }, { status: 400 });
             }
-
             conditions.push("ci.quantity <= ?");
             values.push(max);
         }
 
-        if (min_quantity && max_quantity &&
-            Number(min_quantity) > Number(max_quantity)) {
+        if (min_quantity && max_quantity && Number(min_quantity) > Number(max_quantity)) {
             return NextResponse.json(
-                {
-                    success: false,
-                    message: "min_quantity cannot exceed max_quantity",
-                },
+                { success: false, message: "min_quantity cannot exceed max_quantity" },
                 { status: 400 }
             );
         }
@@ -102,23 +110,22 @@ export async function GET(request) {
 
         if (end_date) {
             conditions.push("ci.created_at <= ?");
-            values.push(`${end_date} 23: 59: 59`);
+            values.push(`${end_date} 23:59:59`);
         }
 
         if (search) {
             conditions.push(`(
-    p.product_name LIKE ?
-    OR p.product_code LIKE ?
-    OR CAST(ci.product_id AS CHAR) LIKE ?
-    OR CAST(ci.cart_id AS CHAR) LIKE ?
+                p.product_name LIKE ?
+                OR p.product_code LIKE ?
+                OR CAST(ci.product_id AS CHAR) LIKE ?
+                OR CAST(ci.cart_id AS CHAR) LIKE ?
             )`);
-
-            const term = `% ${search}% `;
+            const term = `%${search}%`;
             values.push(term, term, term, term);
         }
 
         const where = conditions.length
-            ? `WHERE ${conditions.join(" AND ")} `
+            ? `WHERE ${conditions.join(" AND ")}`
             : "";
 
         const [rows] = await db.execute(
@@ -130,6 +137,9 @@ export async function GET(request) {
                 p.price,
                 p.sale_price,
                 p.tax_percent,
+                p.available_sizes,
+                p.available_colors,
+                COALESCE((SELECT SUM(GREATEST(0, s.quantity - s.reserved_quantity)) FROM cst_product_stock s WHERE s.product_id = p.id), 0) AS total_stock,
                 (SELECT pi.image_path FROM cst_product_images pi WHERE pi.product_id = p.id AND pi.status = 1 AND pi.is_primary = 1 LIMIT 1) AS image_path
              FROM cst_cart_items ci
              JOIN cst_cart c ON c.id = ci.cart_id
@@ -158,31 +168,41 @@ export async function GET(request) {
     }
 }
 
-// POST: Add product to cart
+// POST: Add product to cart (auto-resolves actor cart if omitted, increments quantity if matching item/variant exists)
 export async function POST(request) {
     try {
-        const authUser = await getAuthenticatedUser(request);
+        await ensureEcommerceTables();
+        const actor = await getShopActor(request);
         const body = await request.json();
 
-        const cart_id = Number(body.cart_id);
+        let cart_id = body.cart_id ? Number(body.cart_id) : null;
+        if (!cart_id && actor) {
+            cart_id = await resolveActorCartId(actor);
+        }
+
         const product_id = Number(body.product_id);
-        const quantity = body.quantity === undefined
-            ? 1
-            : Number(body.quantity);
+        const quantity = body.quantity === undefined ? 1 : Number(body.quantity);
+        const selected_size = body.selected_size ? String(body.selected_size).trim() : null;
+        const selected_variant = body.selected_variant ? String(body.selected_variant).trim() : null;
 
         if (!Number.isInteger(cart_id) || cart_id <= 0) {
             return NextResponse.json(
-                { success: false, message: "Valid cart_id is required" },
+                { success: false, message: "Valid cart_id or authenticated session is required" },
                 { status: 400 }
             );
         }
 
-        if (authUser && authUser.isPlayer) {
+        if (actor && !actor.isSuperAdmin) {
             const [userCart] = await db.execute(
-                "SELECT customer_user_id FROM cst_cart WHERE id = ? LIMIT 1",
+                "SELECT customer_user_id, public_user_id FROM cst_cart WHERE id = ? LIMIT 1",
                 [cart_id]
             );
-            if (userCart.length === 0 || userCart[0].customer_user_id !== authUser.id) {
+            const owns =
+                userCart.length > 0 &&
+                (actor.isPublic
+                    ? Number(userCart[0].public_user_id) === Number(actor.userId)
+                    : Number(userCart[0].customer_user_id) === Number(actor.userId));
+            if (!owns) {
                 return NextResponse.json(
                     { success: false, message: "Forbidden: You cannot modify another user's cart." },
                     { status: 403 }
@@ -208,63 +228,75 @@ export async function POST(request) {
         }
 
         const [existingItems] = await db.execute(
-            `SELECT id
+            `SELECT id, quantity
              FROM cst_cart_items
-             WHERE cart_id = ? AND product_id = ?
-    LIMIT 1`,
-            [cart_id, product_id]
+             WHERE cart_id = ?
+               AND product_id = ?
+               AND COALESCE(selected_size, '') = ?
+               AND COALESCE(selected_variant, '') = ?
+             LIMIT 1`,
+            [cart_id, product_id, selected_size || "", selected_variant || ""]
         );
+
+        let targetItemId = null;
 
         if (existingItems.length > 0) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    message: "Product already exists in this cart. Update its quantity instead.",
-                    data: existingItems[0],
-                },
-                { status: 409 }
+            if (body.mode === "strict") {
+                return NextResponse.json(
+                    {
+                        success: false,
+                        message: "Product already exists in this cart. Update its quantity instead.",
+                        data: existingItems[0],
+                    },
+                    { status: 409 }
+                );
+            }
+            const nextQty = Number(existingItems[0].quantity) + quantity;
+            await db.execute(
+                "UPDATE cst_cart_items SET quantity = ? WHERE id = ?",
+                [nextQty, existingItems[0].id]
             );
+            targetItemId = existingItems[0].id;
+        } else {
+            const [result] = await db.execute(
+                `INSERT INTO cst_cart_items
+                    (cart_id, product_id, selected_size, selected_variant, quantity)
+                 VALUES (?, ?, ?, ?, ?)`,
+                [cart_id, product_id, selected_size, selected_variant, quantity]
+            );
+            targetItemId = result.insertId;
         }
-
-        const [result] = await db.execute(
-            `INSERT INTO cst_cart_items
-    (cart_id, product_id, quantity)
-VALUES(?, ?, ?)`,
-            [cart_id, product_id, quantity]
-        );
 
         const [rows] = await db.execute(
             `SELECT
-ci.*,
-    p.product_name,
-    p.product_code,
-    p.slug AS product_slug
+                ci.*,
+                p.product_name,
+                p.product_code,
+                p.slug AS product_slug,
+                p.price,
+                p.sale_price,
+                p.tax_percent,
+                p.available_sizes,
+                p.available_colors,
+                (SELECT pi.image_path FROM cst_product_images pi WHERE pi.product_id = p.id AND pi.status = 1 AND pi.is_primary = 1 LIMIT 1) AS image_path
              FROM cst_cart_items ci
              LEFT JOIN cst_products p ON p.id = ci.product_id
-             WHERE ci.id = ? `,
-            [result.insertId]
+             WHERE ci.id = ?`,
+            [targetItemId]
         );
 
         return NextResponse.json(
             {
                 success: true,
-                message: "Product added to cart successfully",
+                message: existingItems.length > 0
+                    ? "Cart item quantity updated successfully"
+                    : "Product added to cart successfully",
                 data: rows[0],
             },
-            { status: 201 }
+            { status: existingItems.length > 0 ? 200 : 201 }
         );
     } catch (error) {
         console.error("Add cart item error:", error);
-
-        if (error.code === "ER_DUP_ENTRY") {
-            return NextResponse.json(
-                {
-                    success: false,
-                    message: "This product already exists in the cart.",
-                },
-                { status: 409 }
-            );
-        }
 
         if (error.code === "ER_NO_REFERENCED_ROW_2") {
             return NextResponse.json(
@@ -286,19 +318,158 @@ ci.*,
     }
 }
 
-// DELETE: Remove item(s) from cart by cart_id, product_id, or user
+// PUT: Update cart item quantity or variant by id or (product_id + cart)
+export async function PUT(request) {
+    try {
+        await ensureEcommerceTables();
+        const actor = await getShopActor(request);
+        const body = await request.json();
+
+        const itemId = body.id ? Number(body.id) : null;
+        const product_id = body.product_id ? Number(body.product_id) : null;
+        let cart_id = body.cart_id ? Number(body.cart_id) : null;
+        if (!cart_id && actor) {
+            cart_id = await resolveActorCartId(actor);
+        }
+
+        let targetRow = null;
+        if (itemId) {
+            const [rows] = await db.execute(
+                `SELECT ci.*, c.customer_user_id, c.public_user_id
+                 FROM cst_cart_items ci
+                 JOIN cst_cart c ON c.id = ci.cart_id
+                 WHERE ci.id = ? LIMIT 1`,
+                [itemId]
+            );
+            targetRow = rows[0] || null;
+        } else if (cart_id && product_id) {
+            const [rows] = await db.execute(
+                `SELECT ci.*, c.customer_user_id, c.public_user_id
+                 FROM cst_cart_items ci
+                 JOIN cst_cart c ON c.id = ci.cart_id
+                 WHERE ci.cart_id = ? AND ci.product_id = ?
+                 LIMIT 1`,
+                [cart_id, product_id]
+            );
+            targetRow = rows[0] || null;
+        }
+
+        if (!targetRow) {
+            return NextResponse.json(
+                { success: false, message: "Cart item not found." },
+                { status: 404 }
+            );
+        }
+
+        if (actor && !actor.isSuperAdmin) {
+            const owns = actor.isPublic
+                ? Number(targetRow.public_user_id) === Number(actor.userId)
+                : Number(targetRow.customer_user_id) === Number(actor.userId);
+            if (!owns) {
+                return NextResponse.json(
+                    { success: false, message: "Forbidden: You cannot modify another user's cart." },
+                    { status: 403 }
+                );
+            }
+        }
+
+        const quantity = body.quantity === undefined ? targetRow.quantity : Number(body.quantity);
+        if (!Number.isInteger(quantity) || quantity <= 0) {
+            return NextResponse.json(
+                { success: false, message: "Quantity must be a positive integer." },
+                { status: 400 }
+            );
+        }
+
+        const selected_size =
+            body.selected_size !== undefined
+                ? (body.selected_size ? String(body.selected_size).trim() : null)
+                : targetRow.selected_size;
+        const selected_variant =
+            body.selected_variant !== undefined
+                ? (body.selected_variant ? String(body.selected_variant).trim() : null)
+                : targetRow.selected_variant;
+
+        await db.execute(
+            `UPDATE cst_cart_items
+             SET quantity = ?, selected_size = ?, selected_variant = ?
+             WHERE id = ?`,
+            [quantity, selected_size, selected_variant, targetRow.id]
+        );
+
+        const [updated] = await db.execute(
+            `SELECT
+                ci.*,
+                p.product_name,
+                p.product_code,
+                p.slug AS product_slug,
+                p.price,
+                p.sale_price,
+                p.tax_percent,
+                p.available_sizes,
+                p.available_colors,
+                (SELECT pi.image_path FROM cst_product_images pi WHERE pi.product_id = p.id AND pi.status = 1 AND pi.is_primary = 1 LIMIT 1) AS image_path
+             FROM cst_cart_items ci
+             LEFT JOIN cst_products p ON p.id = ci.product_id
+             WHERE ci.id = ?`,
+            [targetRow.id]
+        );
+
+        return NextResponse.json({
+            success: true,
+            message: "Cart item updated successfully",
+            data: updated[0],
+        });
+    } catch (error) {
+        console.error("PUT cart item error:", error);
+        return NextResponse.json(
+            { success: false, message: "Failed to update cart item" },
+            { status: 500 }
+        );
+    }
+}
+
+// DELETE: Remove item(s) from cart by id, cart_id, product_id, or user
 export async function DELETE(request) {
     try {
+        await ensureEcommerceTables();
+        const actor = await getShopActor(request);
         const { searchParams } = new URL(request.url);
+        const item_id = searchParams.get("id");
         const cart_id = searchParams.get("cart_id");
         const product_id = searchParams.get("product_id");
         const customer_user_id = searchParams.get("customer_user_id");
         const public_user_id = searchParams.get("public_user_id");
         const clear_all = searchParams.get("clear_all") === "true";
 
+        if (item_id) {
+            const [itemRows] = await db.execute(
+                `SELECT ci.id, c.customer_user_id, c.public_user_id
+                 FROM cst_cart_items ci
+                 JOIN cst_cart c ON c.id = ci.cart_id
+                 WHERE ci.id = ? LIMIT 1`,
+                [Number(item_id)]
+            );
+            if (itemRows.length === 0) {
+                return NextResponse.json({ success: true, message: "Cart item already removed." });
+            }
+            if (actor && !actor.isSuperAdmin) {
+                const owns = actor.isPublic
+                    ? Number(itemRows[0].public_user_id) === Number(actor.userId)
+                    : Number(itemRows[0].customer_user_id) === Number(actor.userId);
+                if (!owns) {
+                    return NextResponse.json({ success: false, message: "Forbidden" }, { status: 403 });
+                }
+            }
+            await db.execute("DELETE FROM cst_cart_items WHERE id = ?", [Number(item_id)]);
+            return NextResponse.json({ success: true, message: "Cart item removed successfully." });
+        }
+
         let targetCartId = cart_id ? Number(cart_id) : null;
 
-        if (!targetCartId && (customer_user_id || public_user_id)) {
+        if (!targetCartId && actor) {
+            targetCartId = await resolveActorCartId(actor);
+        } else if (!targetCartId && (customer_user_id || public_user_id)) {
             let sql = "SELECT id FROM cst_cart WHERE ";
             const vals = [];
             if (customer_user_id) {

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import db from "@/app/components/lib/db";
 import { getAuthenticatedUser } from "@/app/components/lib/tenant-isolation";
+import { ensureEcommerceTables } from "@/app/components/lib/ecommerce-init";
 
 export const runtime = "nodejs";
 
@@ -32,6 +33,7 @@ function isDuplicateError(error) {
 // GET: Single product (supports numeric ID or slug)
 export async function GET(request, context) {
     try {
+        await ensureEcommerceTables();
         const params = await context.params;
         const identifier = String(params.id || "").trim();
 
@@ -57,6 +59,8 @@ export async function GET(request, context) {
                 p.price,
                 p.sale_price,
                 p.tax_percent,
+                p.available_sizes,
+                p.available_colors,
                 p.status,
                 p.is_deleted,
                 p.created_at,
@@ -166,6 +170,7 @@ export async function GET(request, context) {
 // PUT: Update product
 export async function PUT(request, context) {
     try {
+        await ensureEcommerceTables();
         const authResult = await getAuthenticatedUser(request);
         const authUser = authResult?.user?.id ? authResult.user : (authResult?.id ? authResult : null);
         if (!authUser) {
@@ -228,6 +233,8 @@ export async function PUT(request, context) {
             price,
             sale_price,
             tax_percent,
+            available_sizes,
+            available_colors,
             status,
         } = body;
 
@@ -357,6 +364,13 @@ export async function PUT(request, context) {
                 ? description.trim()
                 : null;
 
+        const availableSizes = available_sizes === undefined
+            ? null
+            : (typeof available_sizes === "string" ? (available_sizes.trim() || null) : (Array.isArray(available_sizes) ? available_sizes.join(",") : null));
+        const availableColors = available_colors === undefined
+            ? null
+            : (typeof available_colors === "string" ? (available_colors.trim() || null) : (Array.isArray(available_colors) ? available_colors.join(",") : null));
+
         await db.execute(
             `UPDATE cst_products
 SET
@@ -369,6 +383,8 @@ academy_id = ?,
     price = ?,
     sale_price = ?,
     tax_percent = ?,
+    available_sizes = COALESCE(?, available_sizes),
+    available_colors = COALESCE(?, available_colors),
     status = ?
         WHERE id = ? AND is_deleted = 0`,
             [
@@ -381,6 +397,8 @@ academy_id = ?,
                 productPrice,
                 salePrice,
                 taxPercent,
+                availableSizes,
+                availableColors,
                 productStatus,
                 id,
             ]

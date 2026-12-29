@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import db from "@/app/components/lib/db";
-import { getAuthenticatedUser } from "@/app/components/lib/tenant-isolation";
+import { ensureEcommerceTables } from "@/app/components/lib/ecommerce-init";
+import { getShopActor } from "@/app/components/lib/shop-auth";
 
 async function getItemId(context) {
     const params = await context.params;
@@ -12,7 +13,8 @@ async function getItemId(context) {
 // GET: Single cart item
 export async function GET(request, context) {
     try {
-        const authUser = await getAuthenticatedUser(request);
+        await ensureEcommerceTables();
+        const actor = await getShopActor(request);
         const id = await getItemId(context);
 
         if (!id) {
@@ -26,6 +28,7 @@ export async function GET(request, context) {
             `SELECT
                 ci.*,
                 c.customer_user_id,
+                c.public_user_id,
                 p.product_name,
                 p.product_code,
                 p.slug AS product_slug
@@ -44,11 +47,16 @@ export async function GET(request, context) {
             );
         }
 
-        if (authUser && authUser.isPlayer && rows[0].customer_user_id !== authUser.id) {
-            return NextResponse.json(
-                { success: false, message: "Forbidden: You can only access your own cart items." },
-                { status: 403 }
-            );
+        if (actor && !actor.isSuperAdmin) {
+            const owns = actor.isPublic
+                ? Number(rows[0].public_user_id) === Number(actor.userId)
+                : Number(rows[0].customer_user_id) === Number(actor.userId);
+            if (!owns) {
+                return NextResponse.json(
+                    { success: false, message: "Forbidden: You can only access your own cart items." },
+                    { status: 403 }
+                );
+            }
         }
 
         return NextResponse.json({
@@ -68,7 +76,8 @@ export async function GET(request, context) {
 // PUT: Update cart item quantity or product
 export async function PUT(request, context) {
     try {
-        const authUser = await getAuthenticatedUser(request);
+        await ensureEcommerceTables();
+        const actor = await getShopActor(request);
         const id = await getItemId(context);
 
         if (!id) {
@@ -81,7 +90,7 @@ export async function PUT(request, context) {
         const body = await request.json();
 
         const [existingRows] = await db.execute(
-            `SELECT ci.*, c.customer_user_id 
+            `SELECT ci.*, c.customer_user_id, c.public_user_id
              FROM cst_cart_items ci
              JOIN cst_cart c ON c.id = ci.cart_id
              WHERE ci.id = ? LIMIT 1`,
@@ -97,11 +106,16 @@ export async function PUT(request, context) {
 
         const existing = existingRows[0];
 
-        if (authUser && authUser.isPlayer && existing.customer_user_id !== authUser.id) {
-            return NextResponse.json(
-                { success: false, message: "Forbidden: You can only update items in your own cart." },
-                { status: 403 }
-            );
+        if (actor && !actor.isSuperAdmin) {
+            const owns = actor.isPublic
+                ? Number(existing.public_user_id) === Number(actor.userId)
+                : Number(existing.customer_user_id) === Number(actor.userId);
+            if (!owns) {
+                return NextResponse.json(
+                    { success: false, message: "Forbidden: You can only update items in your own cart." },
+                    { status: 403 }
+                );
+            }
         }
 
         const quantity = body.quantity === undefined
@@ -111,6 +125,14 @@ export async function PUT(request, context) {
         const product_id = body.product_id === undefined
             ? existing.product_id
             : Number(body.product_id);
+
+        const selected_size = body.selected_size === undefined
+            ? existing.selected_size
+            : (body.selected_size ? String(body.selected_size).trim() : null);
+
+        const selected_variant = body.selected_variant === undefined
+            ? existing.selected_variant
+            : (body.selected_variant ? String(body.selected_variant).trim() : null);
 
         if (!Number.isInteger(quantity) || quantity <= 0) {
             return NextResponse.json(
@@ -129,22 +151,24 @@ export async function PUT(request, context) {
             );
         }
 
-        // Check whether this product already exists in the same cart.
+        // Check whether this product+variant already exists in the same cart.
         const [duplicateRows] = await db.execute(
             `SELECT id
              FROM cst_cart_items
              WHERE cart_id = ?
                 AND product_id = ?
+                AND COALESCE(selected_size, '') = ?
+                AND COALESCE(selected_variant, '') = ?
                 AND id <> ?
              LIMIT 1`,
-            [existing.cart_id, product_id, id]
+            [existing.cart_id, product_id, selected_size || "", selected_variant || "", id]
         );
 
         if (duplicateRows.length > 0) {
             return NextResponse.json(
                 {
                     success: false,
-                    message: "This product already exists in the cart.",
+                    message: "This product variant already exists in the cart.",
                 },
                 { status: 409 }
             );
@@ -152,9 +176,9 @@ export async function PUT(request, context) {
 
         await db.execute(
             `UPDATE cst_cart_items
-             SET product_id = ?, quantity = ?
+             SET product_id = ?, quantity = ?, selected_size = ?, selected_variant = ?
              WHERE id = ?`,
-            [product_id, quantity, id]
+            [product_id, quantity, selected_size, selected_variant, id]
         );
 
         const [updatedRows] = await db.execute(
@@ -204,7 +228,8 @@ export async function PUT(request, context) {
 // DELETE: Remove product from cart
 export async function DELETE(request, context) {
     try {
-        const authUser = await getAuthenticatedUser(request);
+        await ensureEcommerceTables();
+        const actor = await getShopActor(request);
         const id = await getItemId(context);
 
         if (!id) {
@@ -215,7 +240,7 @@ export async function DELETE(request, context) {
         }
 
         const [existingRows] = await db.execute(
-            `SELECT ci.id, c.customer_user_id 
+            `SELECT ci.id, c.customer_user_id, c.public_user_id
              FROM cst_cart_items ci
              JOIN cst_cart c ON c.id = ci.cart_id
              WHERE ci.id = ? LIMIT 1`,
@@ -229,11 +254,16 @@ export async function DELETE(request, context) {
             );
         }
 
-        if (authUser && authUser.isPlayer && existingRows[0].customer_user_id !== authUser.id) {
-            return NextResponse.json(
-                { success: false, message: "Forbidden: You can only remove items from your own cart." },
-                { status: 403 }
-            );
+        if (actor && !actor.isSuperAdmin) {
+            const owns = actor.isPublic
+                ? Number(existingRows[0].public_user_id) === Number(actor.userId)
+                : Number(existingRows[0].customer_user_id) === Number(actor.userId);
+            if (!owns) {
+                return NextResponse.json(
+                    { success: false, message: "Forbidden: You can only remove items from your own cart." },
+                    { status: 403 }
+                );
+            }
         }
 
         const [result] = await db.execute(

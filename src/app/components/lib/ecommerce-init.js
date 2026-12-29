@@ -1,8 +1,24 @@
 import pool from "./db";
 
+async function safeAddColumn(connection, tableName, columnName, columnDefSql) {
+    try {
+        const [cols] = await connection.query(
+            `SHOW COLUMNS FROM \`${tableName}\` LIKE ?`,
+            [columnName]
+        );
+        if (!Array.isArray(cols) || cols.length === 0) {
+            await connection.query(
+                `ALTER TABLE \`${tableName}\` ADD COLUMN ${columnDefSql}`
+            );
+        }
+    } catch (err) {
+        console.warn(`safeAddColumn ${tableName}.${columnName}:`, err?.message);
+    }
+}
+
 export async function ensureEcommerceTables() {
-    if (globalThis._ecommerceInitialized) return;
-    globalThis._ecommerceInitialized = true;
+    if (globalThis._ecommerceInitializedV2) return;
+    globalThis._ecommerceInitializedV2 = true;
 
     let connection;
     try {
@@ -40,6 +56,8 @@ export async function ensureEcommerceTables() {
               \`price\` DECIMAL(10,2) NOT NULL DEFAULT 0.00,
               \`sale_price\` DECIMAL(10,2) DEFAULT NULL,
               \`tax_percent\` DECIMAL(5,2) NOT NULL DEFAULT 0.00,
+              \`available_sizes\` VARCHAR(255) DEFAULT NULL,
+              \`available_colors\` VARCHAR(255) DEFAULT NULL,
               \`status\` TINYINT NOT NULL DEFAULT 1,
               \`is_deleted\` TINYINT NOT NULL DEFAULT 0,
               \`created_at\` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -91,7 +109,7 @@ export async function ensureEcommerceTables() {
               \`customer_user_id\` INT DEFAULT NULL,
               \`public_user_id\` INT DEFAULT NULL,
               \`fulfillment_branch_id\` INT NOT NULL,
-              \`fulfillment_type\` ENUM('Delivery','Pickup') NOT NULL DEFAULT 'Delivery',
+              \`fulfillment_type\` ENUM('Delivery','Pickup') NOT NULL DEFAULT 'Pickup',
               \`customer_name\` VARCHAR(150) NOT NULL,
               \`customer_phone\` VARCHAR(25) NOT NULL,
               \`customer_email\` VARCHAR(150) DEFAULT NULL,
@@ -104,16 +122,50 @@ export async function ensureEcommerceTables() {
               \`delivery_charge\` DECIMAL(10,2) NOT NULL DEFAULT 0.00,
               \`discount_amount\` DECIMAL(10,2) NOT NULL DEFAULT 0.00,
               \`grand_total\` DECIMAL(10,2) NOT NULL DEFAULT 0.00,
-              \`payment_method\` ENUM('Cash','UPI','Card','Bank Transfer','COD') NOT NULL DEFAULT 'COD',
-              \`payment_status\` ENUM('Pending','Partial','Paid','Failed','Refunded') NOT NULL DEFAULT 'Pending',
+              \`payment_method\` VARCHAR(40) NOT NULL DEFAULT 'PAY_AT_BRANCH',
+              \`payment_status\` VARCHAR(40) NOT NULL DEFAULT 'PENDING',
+              \`transaction_reference\` VARCHAR(120) DEFAULT NULL,
+              \`qr_code_id\` INT DEFAULT NULL,
+              \`payment_verified_by\` INT DEFAULT NULL,
+              \`payment_verified_at\` DATETIME DEFAULT NULL,
+              \`rejection_reason\` TEXT DEFAULT NULL,
               \`order_status\` ENUM('Pending','Confirmed','Processing','Ready','Dispatched','Delivered','Cancelled','Returned') NOT NULL DEFAULT 'Pending',
               \`notes\` TEXT DEFAULT NULL,
+              \`estimated_delivery_date\` DATE DEFAULT NULL,
+              \`estimated_delivery_min_date\` DATE DEFAULT NULL,
+              \`estimated_delivery_max_date\` DATE DEFAULT NULL,
+              \`estimated_delivery_label\` VARCHAR(150) DEFAULT NULL,
+              \`cancelled_at\` DATETIME DEFAULT NULL,
+              \`delivered_at\` DATETIME DEFAULT NULL,
               \`created_at\` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
               \`updated_at\` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
               PRIMARY KEY (\`id\`),
               UNIQUE KEY \`uniq_order_no\` (\`order_no\`)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
         `);
+
+        // Safe column expansions & additions on existing cst_orders
+        try {
+            await connection.query(`
+                ALTER TABLE \`cst_orders\`
+                MODIFY COLUMN \`payment_method\` VARCHAR(40) NOT NULL DEFAULT 'PAY_AT_BRANCH',
+                MODIFY COLUMN \`payment_status\` VARCHAR(40) NOT NULL DEFAULT 'PENDING'
+            `);
+        } catch (err) {
+            console.warn("cst_orders modify payment columns warning:", err?.message);
+        }
+
+        await safeAddColumn(connection, "cst_orders", "transaction_reference", "`transaction_reference` VARCHAR(120) DEFAULT NULL AFTER `payment_status`");
+        await safeAddColumn(connection, "cst_orders", "qr_code_id", "`qr_code_id` INT DEFAULT NULL AFTER `transaction_reference`");
+        await safeAddColumn(connection, "cst_orders", "payment_verified_by", "`payment_verified_by` INT DEFAULT NULL AFTER `qr_code_id`");
+        await safeAddColumn(connection, "cst_orders", "payment_verified_at", "`payment_verified_at` DATETIME DEFAULT NULL AFTER `payment_verified_by`");
+        await safeAddColumn(connection, "cst_orders", "rejection_reason", "`rejection_reason` TEXT DEFAULT NULL AFTER `payment_verified_at`");
+        await safeAddColumn(connection, "cst_orders", "estimated_delivery_date", "`estimated_delivery_date` DATE DEFAULT NULL AFTER `notes`");
+        await safeAddColumn(connection, "cst_orders", "estimated_delivery_min_date", "`estimated_delivery_min_date` DATE DEFAULT NULL AFTER `estimated_delivery_date`");
+        await safeAddColumn(connection, "cst_orders", "estimated_delivery_max_date", "`estimated_delivery_max_date` DATE DEFAULT NULL AFTER `estimated_delivery_min_date`");
+        await safeAddColumn(connection, "cst_orders", "estimated_delivery_label", "`estimated_delivery_label` VARCHAR(150) DEFAULT NULL AFTER `estimated_delivery_max_date`");
+        await safeAddColumn(connection, "cst_orders", "cancelled_at", "`cancelled_at` DATETIME DEFAULT NULL AFTER `estimated_delivery_label`");
+        await safeAddColumn(connection, "cst_orders", "delivered_at", "`delivered_at` DATETIME DEFAULT NULL AFTER `cancelled_at`");
 
         // 6. Order Items
         await connection.query(`
@@ -123,6 +175,8 @@ export async function ensureEcommerceTables() {
               \`product_id\` INT DEFAULT NULL,
               \`product_name\` VARCHAR(200) NOT NULL,
               \`product_code\` VARCHAR(50) DEFAULT NULL,
+              \`selected_size\` VARCHAR(50) DEFAULT NULL,
+              \`selected_variant\` VARCHAR(100) DEFAULT NULL,
               \`unit_price\` DECIMAL(10,2) NOT NULL DEFAULT 0.00,
               \`quantity\` INT NOT NULL DEFAULT 1,
               \`tax_percent\` DECIMAL(5,2) NOT NULL DEFAULT 0.00,
@@ -135,16 +189,23 @@ export async function ensureEcommerceTables() {
               KEY \`idx_order_items_oid\` (\`order_id\`)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
         `);
+        await safeAddColumn(connection, "cst_order_items", "selected_size", "`selected_size` VARCHAR(50) DEFAULT NULL AFTER `product_code`");
+        await safeAddColumn(connection, "cst_order_items", "selected_variant", "`selected_variant` VARCHAR(100) DEFAULT NULL AFTER `selected_size`");
 
         // 7. Order Payments
         await connection.query(`
             CREATE TABLE IF NOT EXISTS \`cst_order_payments\` (
               \`id\` INT NOT NULL AUTO_INCREMENT,
               \`order_id\` INT NOT NULL,
-              \`payment_method\` ENUM('Cash','UPI','Card','Bank Transfer','COD') NOT NULL,
-              \`payment_status\` ENUM('Pending','Success','Failed','Refunded') NOT NULL DEFAULT 'Pending',
+              \`payment_method\` VARCHAR(40) NOT NULL,
+              \`payment_status\` VARCHAR(40) NOT NULL DEFAULT 'PENDING',
               \`payment_provider\` VARCHAR(50) DEFAULT NULL,
               \`transaction_no\` VARCHAR(100) DEFAULT NULL,
+              \`utr_number\` VARCHAR(120) DEFAULT NULL,
+              \`qr_code_id\` INT DEFAULT NULL,
+              \`payment_verified_by\` INT DEFAULT NULL,
+              \`payment_verified_at\` DATETIME DEFAULT NULL,
+              \`rejection_reason\` TEXT DEFAULT NULL,
               \`gateway_order_id\` VARCHAR(100) DEFAULT NULL,
               \`gateway_transaction_id\` VARCHAR(100) DEFAULT NULL,
               \`amount\` DECIMAL(10,2) NOT NULL DEFAULT 0.00,
@@ -157,6 +218,22 @@ export async function ensureEcommerceTables() {
               KEY \`idx_order_payments_oid\` (\`order_id\`)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
         `);
+
+        try {
+            await connection.query(`
+                ALTER TABLE \`cst_order_payments\`
+                MODIFY COLUMN \`payment_method\` VARCHAR(40) NOT NULL,
+                MODIFY COLUMN \`payment_status\` VARCHAR(40) NOT NULL DEFAULT 'PENDING'
+            `);
+        } catch (err) {
+            console.warn("cst_order_payments modify payment columns warning:", err?.message);
+        }
+
+        await safeAddColumn(connection, "cst_order_payments", "utr_number", "`utr_number` VARCHAR(120) DEFAULT NULL AFTER `transaction_no`");
+        await safeAddColumn(connection, "cst_order_payments", "qr_code_id", "`qr_code_id` INT DEFAULT NULL AFTER `utr_number`");
+        await safeAddColumn(connection, "cst_order_payments", "payment_verified_by", "`payment_verified_by` INT DEFAULT NULL AFTER `qr_code_id`");
+        await safeAddColumn(connection, "cst_order_payments", "payment_verified_at", "`payment_verified_at` DATETIME DEFAULT NULL AFTER `payment_verified_by`");
+        await safeAddColumn(connection, "cst_order_payments", "rejection_reason", "`rejection_reason` TEXT DEFAULT NULL AFTER `payment_verified_at`");
 
         // 8. Order Status History
         await connection.query(`
@@ -173,6 +250,7 @@ export async function ensureEcommerceTables() {
               KEY \`idx_status_history_oid\` (\`order_id\`)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
         `);
+        await safeAddColumn(connection, "cst_order_status_history", "remarks", "`remarks` TEXT DEFAULT NULL AFTER `actor_id`");
 
         // 9. Cart
         await connection.query(`
@@ -195,16 +273,47 @@ export async function ensureEcommerceTables() {
               \`cart_id\` INT NOT NULL,
               \`product_id\` INT NOT NULL,
               \`quantity\` INT NOT NULL DEFAULT 1,
+              \`selected_size\` VARCHAR(50) DEFAULT NULL,
+              \`selected_variant\` VARCHAR(100) DEFAULT NULL,
               \`created_at\` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
               \`updated_at\` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
               PRIMARY KEY (\`id\`),
               UNIQUE KEY \`uniq_cart_product\` (\`cart_id\`, \`product_id\`)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
         `);
+        await safeAddColumn(connection, "cst_cart_items", "selected_size", "`selected_size` VARCHAR(50) DEFAULT NULL AFTER `quantity`");
+        await safeAddColumn(connection, "cst_cart_items", "selected_variant", "`selected_variant` VARCHAR(100) DEFAULT NULL AFTER `selected_size`");
 
-        // 11. Ensure Menus in cst_menu
+        await safeAddColumn(connection, "cst_products", "available_sizes", "`available_sizes` VARCHAR(255) DEFAULT NULL AFTER `tax_percent`");
+        await safeAddColumn(connection, "cst_products", "available_colors", "`available_colors` VARCHAR(255) DEFAULT NULL AFTER `available_sizes`");
+
+        // Optional address column on public users if table exists
         try {
-            // Check Parent: Prefer existing Product_Master, fallback to store-management
+            const [puTables] = await connection.query("SHOW TABLES LIKE 'cst_public_users'");
+            if (Array.isArray(puTables) && puTables.length > 0) {
+                await safeAddColumn(connection, "cst_public_users", "address", "`address` TEXT DEFAULT NULL AFTER `phone`");
+            }
+        } catch (_) {}
+
+        // 11. Academy Holidays table for working-day delivery calculation
+        await connection.query(`
+            CREATE TABLE IF NOT EXISTS \`cst_academy_holidays\` (
+              \`id\` INT NOT NULL AUTO_INCREMENT,
+              \`academy_id\` INT DEFAULT NULL,
+              \`holiday_date\` DATE NOT NULL,
+              \`title\` VARCHAR(150) NOT NULL,
+              \`status\` TINYINT NOT NULL DEFAULT 1,
+              \`is_deleted\` TINYINT NOT NULL DEFAULT 0,
+              \`created_at\` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              \`updated_at\` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+              PRIMARY KEY (\`id\`),
+              UNIQUE KEY \`uniq_academy_holiday\` (\`academy_id\`, \`holiday_date\`),
+              KEY \`idx_holiday_date\` (\`holiday_date\`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+        `);
+
+        // 12. Ensure Menus in cst_menu
+        try {
             const [existingProductMaster] = await connection.query(
                 "SELECT id FROM cst_menu WHERE menu_key = 'Product_Master' LIMIT 1"
             );
@@ -263,10 +372,7 @@ export async function ensureEcommerceTables() {
         }
 
     } catch (err) {
-        // Allow a later request to retry if initialization failed before
-        // all ecommerce tables were created. The old code referenced an
-        // undeclared `initialized` variable here and crashed every request.
-        globalThis._ecommerceInitialized = false;
+        globalThis._ecommerceInitializedV2 = false;
         console.error("ensureEcommerceTables error:", err);
     } finally {
         if (connection) connection.release();
