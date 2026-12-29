@@ -5,9 +5,9 @@ import AppDownloadButtons from "../app-download/AppDownloadButtons";
 import { COMPANY_CONTACT } from "../../data/platformData";
 
 const SOCIAL_LINKS = [
-  { href: "https://www.facebook.com", label: "CST Sports on Facebook", icon: "bi-facebook" },
+  { href: "https://www.facebook.com/profile.php?id=61598244566933", label: "CST Sports on Facebook", icon: "bi-facebook" },
   { href: "https://www.instagram.com", label: "CST Sports on Instagram", icon: "bi-instagram" },
-  { href: "https://www.youtube.com", label: "CST Sports on YouTube", icon: "bi-youtube" },
+  { href: "https://www.youtube.com/@CSTSports-1124", label: "CST Sports on YouTube", icon: "bi-youtube" },
   { href: "https://www.linkedin.com", label: "CST Sports on LinkedIn", icon: "bi-linkedin" },
 ];
 
