@@ -17,8 +17,8 @@ async function safeAddColumn(connection, tableName, columnName, columnDefSql) {
 }
 
 export async function ensureEcommerceTables() {
-    if (globalThis._ecommerceInitializedV4) return;
-    globalThis._ecommerceInitializedV4 = true;
+    if (globalThis._ecommerceInitializedV5) return;
+    globalThis._ecommerceInitializedV5 = true;
 
     let connection;
     try {
@@ -466,12 +466,33 @@ export async function ensureEcommerceTables() {
                     }
                 }
             }
+
+            // Ensure top-level Super Admin menu: QR Receive Amount
+            const [qrMenuExists] = await connection.query(
+                "SELECT id FROM cst_menu WHERE menu_key = 'qr-receive-amount' OR menu_url = '/next_panel/qr-receive-amount' LIMIT 1"
+            );
+            let qrMenuId = qrMenuExists?.[0]?.id;
+            if (!qrMenuId) {
+                const [insQr] = await connection.query(`
+                    INSERT INTO cst_menu (
+                      parent_id, menu_key, menu_name, menu_title, menu_icon, menu_url,
+                      menu_type, menu_order, is_sidebar, is_active, status, is_deleted
+                    ) VALUES (NULL, 'qr-receive-amount', 'QR Receive Amount', 'QR Receive Amount', 'qr-code', '/next_panel/qr-receive-amount', 'link', 10, 1, 1, 1, 0)
+                `);
+                qrMenuId = insQr.insertId;
+            }
+            if (qrMenuId) {
+                await connection.query(`
+                    INSERT IGNORE INTO cst_menu_permissions (menu_id, permission_id)
+                    SELECT ?, id FROM cst_permissions WHERE status = 1
+                `, [qrMenuId]);
+            }
         } catch (menuErr) {
             console.warn("ensureEcommerceTables menu warning:", menuErr?.message);
         }
 
     } catch (err) {
-        globalThis._ecommerceInitializedV4 = false;
+        globalThis._ecommerceInitializedV5 = false;
         console.error("ensureEcommerceTables error:", err);
     } finally {
         if (connection) connection.release();

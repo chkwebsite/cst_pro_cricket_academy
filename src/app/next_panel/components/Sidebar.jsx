@@ -134,6 +134,7 @@ const iconMap = {
     "subscription-reports": DollarSign,
     "qr-code": QrCode,
     "saas-qr-management": QrCode,
+    "qr-receive-amount": QrCode,
     "message-center": MessageSquare,
     "demo-leads": Mail,
     "login-logs": ShieldCheck,
@@ -1275,6 +1276,7 @@ export default function Sidebar({ children }) {
                                 key !== "product-categories" &&
                                 key !== "product-stock" &&
                                 key !== "product-stock-ledger" &&
+                                key !== "qr-receive-amount" &&
                                 key !== "inventory" &&
                                 key !== "order-payments" &&
                                 key !== "orders" &&
@@ -1283,6 +1285,7 @@ export default function Sidebar({ children }) {
                                 !url.endsWith("/product-categories") &&
                                 !url.endsWith("/product-stock") &&
                                 !url.endsWith("/product-stock-ledger") &&
+                                !url.endsWith("/qr-receive-amount") &&
                                 !url.endsWith("/inventory") &&
                                 !url.endsWith("/order-payments") &&
                                 !url.endsWith("/orders")
@@ -1312,6 +1315,22 @@ export default function Sidebar({ children }) {
                                 menu_order: 4.5,
                             });
                         }
+                    }
+
+                    const hasQrReceiveAmount = filtered.some(
+                        (m) => normalizeMenuPath(m.menu_url) === "/next_panel/qr-receive-amount"
+                    );
+                    if (!hasQrReceiveAmount) {
+                        filtered.push({
+                            id: 99979,
+                            parent_id: null,
+                            menu_key: "qr-receive-amount",
+                            menu_name: "QR Receive Amount",
+                            menu_title: "QR Receive Amount",
+                            menu_url: "/next_panel/qr-receive-amount",
+                            menu_icon: "qr-code",
+                            menu_order: 9.5,
+                        });
                     }
                 }
 
