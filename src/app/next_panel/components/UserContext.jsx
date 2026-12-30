@@ -88,7 +88,7 @@ export function UserProvider({ children, initialSession = null }) {
         let isMounted = true;
         async function verifySession() {
             try {
-                const res = await fetch("/api/auth/me");
+                const res = await fetch("/api/auth/me?optional=1");
                 if (!isMounted) return;
                 const json = await res.json();
 
@@ -102,7 +102,7 @@ export function UserProvider({ children, initialSession = null }) {
                         window.sessionStorage.setItem("auth_user", uStr);
                         window.localStorage.setItem("auth_user", uStr);
                     }
-                } else if (res.status === 401) {
+                } else if (res.status === 401 || json?.authenticated === false) {
                     setSession(null);
                     if (typeof window !== "undefined") {
                         window.sessionStorage.removeItem("auth_session");

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import pool from "@/app/components/lib/db";
+import { getAuthenticatedUser } from "@/app/components/lib/tenant-isolation";
 
 const MAX_PHOTO_SIZE = 2 * 1024 * 1024;
 
@@ -7,6 +8,9 @@ export async function GET(request, { params }) {
     let connection;
 
     try {
+        const { user: authUser, errorResponse } = await getAuthenticatedUser(request);
+        if (errorResponse) return errorResponse;
+
         const { id } = await params;
         const playerId = typeof id === "string" ? id.trim() : "";
         if (!/^\d+$/.test(playerId) || /^0+$/.test(playerId)) {
@@ -43,6 +47,13 @@ export async function GET(request, { params }) {
             );
         }
 
+        if (!authUser.isSuperAdmin && Number(rows[0].academy_id) !== Number(authUser.academy_id)) {
+            return NextResponse.json(
+                { success: false, message: "Forbidden. Access denied for this academy player." },
+                { status: 403 }
+            );
+        }
+
         return NextResponse.json({
             success: true,
             message: "External team player fetched successfully",
@@ -51,7 +62,7 @@ export async function GET(request, { params }) {
     } catch (error) {
         console.error("GET External Team Player Error:", error);
         return NextResponse.json(
-            { success: false, message: "Failed to fetch external team player", error: error.message },
+            { success: false, message: "Failed to fetch external team player" },
             { status: 500 }
         );
     } finally {
@@ -59,15 +70,25 @@ export async function GET(request, { params }) {
     }
 }
 
-export async function PUT(request) {
+export async function PUT(request, context) {
     let connection;
 
     try {
+        const { user: authUser, errorResponse } = await getAuthenticatedUser(request);
+        if (errorResponse) return errorResponse;
+        if (authUser.isPlayer || authUser.isUmpire) {
+            return NextResponse.json(
+                { success: false, message: "Forbidden. Only authorized academy staff can update external team players." },
+                { status: 403 }
+            );
+        }
+
         connection = await pool.getConnection();
 
+        const routeParams = await context?.params;
         const formData = await request.formData();
 
-        const id = formData.get("id");
+        const id = formData.get("id") || routeParams?.id;
 
         if (!id || !Number.isInteger(Number(id)) || Number(id) <= 0) {
             return NextResponse.json({
@@ -90,9 +111,16 @@ export async function PUT(request) {
         }
 
         const oldPlayer = existing[0];
+        if (!authUser.isSuperAdmin && Number(oldPlayer.academy_id) !== Number(authUser.academy_id)) {
+            return NextResponse.json(
+                { success: false, message: "Forbidden. Cross-academy update is not permitted." },
+                { status: 403 }
+            );
+        }
 
         // Form Fields
-        const academy_id = formData.get("academy_id");
+        const reqAcademyId = formData.get("academy_id");
+        const academy_id = authUser.isSuperAdmin ? reqAcademyId : String(oldPlayer.academy_id);
         const branch_id = formData.get("branch_id");
         const tournament_id = formData.get("tournament_id") || null;
         const match_id = formData.get("match_id") || null;
@@ -249,8 +277,7 @@ export async function PUT(request) {
 
         return NextResponse.json({
             success: false,
-            message: "Failed to update external team player",
-            error: error.message
+            message: "Failed to update external team player"
         }, { status: 500 });
 
     } finally {
@@ -258,17 +285,26 @@ export async function PUT(request) {
     }
 }
 
-export async function DELETE(request) {
+export async function DELETE(request, context) {
 
     let connection;
 
     try {
+        const { user: authUser, errorResponse } = await getAuthenticatedUser(request);
+        if (errorResponse) return errorResponse;
+        if (authUser.isPlayer || authUser.isUmpire) {
+            return NextResponse.json(
+                { success: false, message: "Forbidden. Only authorized academy staff can delete external team players." },
+                { status: 403 }
+            );
+        }
 
         connection = await pool.getConnection();
 
+        const routeParams = await context?.params;
         const { searchParams } = new URL(request.url);
 
-        const id = searchParams.get("id");
+        const id = routeParams?.id || searchParams.get("id");
 
         if (!id || !Number.isInteger(Number(id)) || Number(id) <= 0) {
             return NextResponse.json({
@@ -279,7 +315,7 @@ export async function DELETE(request) {
 
         // Get Player Details
         const [existing] = await connection.execute(
-            `SELECT id, photo
+            `SELECT id, academy_id, photo
              FROM cst_external_team_players
              WHERE id = ?`,
             [id]
@@ -290,6 +326,13 @@ export async function DELETE(request) {
                 success: false,
                 message: "External team player not found"
             }, { status: 404 });
+        }
+
+        if (!authUser.isSuperAdmin && Number(existing[0].academy_id) !== Number(authUser.academy_id)) {
+            return NextResponse.json(
+                { success: false, message: "Forbidden. Cross-academy deletion is not permitted." },
+                { status: 403 }
+            );
         }
 
         const player = existing[0];
@@ -332,8 +375,7 @@ export async function DELETE(request) {
 
         return NextResponse.json({
             success: false,
-            message: "Failed to delete external team player",
-            error: error.message
+            message: "Failed to delete external team player"
         }, { status: 500 });
 
     } finally {

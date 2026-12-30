@@ -51,15 +51,23 @@ export default function ScrollRevealInit() {
       });
     };
 
-    // Initial check
-    observeElements();
-    const t1 = setTimeout(observeElements, 100);
-    const t2 = setTimeout(observeElements, 400);
-    const t3 = setTimeout(observeElements, 900);
+    // Defer initial DOM class mutation past React hydration/Suspense commit
+    let rafId = null;
+    const scheduleObserve = () => {
+      if (rafId !== null) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => {
+        rafId = requestAnimationFrame(observeElements);
+      });
+    };
 
-    // Watch for dynamically loaded content
+    const t0 = setTimeout(scheduleObserve, 120);
+    const t1 = setTimeout(observeElements, 300);
+    const t2 = setTimeout(observeElements, 600);
+    const t3 = setTimeout(observeElements, 1100);
+
+    // Watch for dynamically loaded content without mutating mid-hydration
     const mutationObserver = new MutationObserver(() => {
-      observeElements();
+      scheduleObserve();
     });
 
     if (document.body) {
@@ -70,9 +78,11 @@ export default function ScrollRevealInit() {
     }
 
     return () => {
+      clearTimeout(t0);
       clearTimeout(t1);
       clearTimeout(t2);
       clearTimeout(t3);
+      if (rafId !== null) cancelAnimationFrame(rafId);
       if (observer) observer.disconnect();
       mutationObserver.disconnect();
     };

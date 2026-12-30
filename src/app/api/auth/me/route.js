@@ -17,14 +17,18 @@ export async function GET(request) {
             });
         }
 
+        const { searchParams } = new URL(request.url);
+        const isOptional = searchParams.get("optional") === "1";
+
         return NextResponse.json(
             {
                 success: false,
+                authenticated: false,
                 message: "Not authenticated",
                 user: null,
                 session: null,
             },
-            { status: 401 }
+            { status: isOptional ? 200 : 401 }
         );
     } catch (error) {
         console.error("GET /api/auth/me error:", error);

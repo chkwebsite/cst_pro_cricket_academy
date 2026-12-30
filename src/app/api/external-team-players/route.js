@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import pool from "@/app/components/lib/db";
+import { getAuthenticatedUser } from "@/app/components/lib/tenant-isolation";
 
 const MAX_PHOTO_SIZE = 2 * 1024 * 1024;
 
@@ -7,12 +8,21 @@ export async function GET(request) {
     let connection;
 
     try {
+        const { user: authUser, errorResponse } = await getAuthenticatedUser(request);
+        if (errorResponse) return errorResponse;
+
         connection = await pool.getConnection();
 
         const { searchParams } = new URL(request.url);
 
-        const academy_id = searchParams.get("academy_id");
-        const branch_id = searchParams.get("branch_id");
+        const requestedAcademyId = searchParams.get("academy_id");
+        const requestedBranchId = searchParams.get("branch_id");
+        const academy_id = authUser.isSuperAdmin
+            ? requestedAcademyId
+            : String(authUser.academy_id || "");
+        const branch_id = authUser.isBranchAdmin && authUser.branch_id
+            ? String(authUser.branch_id)
+            : requestedBranchId;
         const tournament_id = searchParams.get("tournament_id");
         const match_id = searchParams.get("match_id");
         const team_id = searchParams.get("team_id");
@@ -137,8 +147,7 @@ export async function GET(request) {
 
         return NextResponse.json({
             success: false,
-            message: "Failed to fetch external team players",
-            error: error.message
+            message: "Failed to fetch external team players"
         }, { status: 500 });
 
     } finally {
@@ -150,12 +159,30 @@ export async function POST(request) {
     let connection;
 
     try {
+        const { user: authUser, errorResponse } = await getAuthenticatedUser(request);
+        if (errorResponse) return errorResponse;
+        if (authUser.isPlayer || authUser.isUmpire) {
+            return NextResponse.json(
+                { success: false, message: "Forbidden. Only authorized academy staff can manage external team players." },
+                { status: 403 }
+            );
+        }
+
         connection = await pool.getConnection();
 
         const formData = await request.formData();
 
-        const academy_id = formData.get("academy_id");
-        const branch_id = formData.get("branch_id");
+        const reqAcademyId = formData.get("academy_id");
+        if (!authUser.isSuperAdmin && reqAcademyId && Number(reqAcademyId) !== Number(authUser.academy_id)) {
+            return NextResponse.json(
+                { success: false, message: "Forbidden. Cross-academy modification is not permitted." },
+                { status: 403 }
+            );
+        }
+        const academy_id = authUser.isSuperAdmin ? reqAcademyId : String(authUser.academy_id || reqAcademyId || "");
+        const branch_id = authUser.isBranchAdmin && authUser.branch_id
+            ? String(authUser.branch_id)
+            : formData.get("branch_id");
         const tournament_id = formData.get("tournament_id") || null;
         const match_id = formData.get("match_id") || null;
         const team_id = formData.get("team_id");
@@ -175,7 +202,7 @@ export async function POST(request) {
 
         const jersey_number = formData.get("jersey_number") || null;
         const status = formData.get("status") ?? 1;
-        const created_by = formData.get("created_by") || null;
+        const created_by = authUser.id;
 
         const photo = formData.get("photo");
 
@@ -298,7 +325,7 @@ export async function POST(request) {
 
         return NextResponse.json({
             success: false,
-            message: error.message
+            message: "Failed to add external team player"
         }, { status: 500 });
 
     } finally {
