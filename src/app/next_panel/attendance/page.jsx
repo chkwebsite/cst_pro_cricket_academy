@@ -885,7 +885,7 @@ export default function AttendanceMatrixPage() {
             <div className={styles.filterCard}>
                 {isMasterAdmin ? (
                     <>
-                        <div className="row g-3 align-items-center">
+                        <div className="row g-3 align-items-end">
                             {/* 1. Super Admin Academy Selector */}
                             {isSuperAdmin && (
                                 <div className="col-md-3 col-sm-6">

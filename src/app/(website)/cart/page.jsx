@@ -31,11 +31,14 @@ export default function CartPage() {
         updateVariant,
         removeFromCart,
         clearCart,
+        stockError,
+        clearStockError,
     } = useCart();
 
     const [draftQtys, setDraftQtys] = useState({});
     const [saving, setSaving] = useState(false);
     const [savedNotice, setSavedNotice] = useState(false);
+    const [limitNotice, setLimitNotice] = useState(null);
 
     const effectiveItems = useMemo(
         () =>
@@ -82,22 +85,46 @@ export default function CartPage() {
         };
     }, [effectiveItems]);
 
-    const adjustDraftQty = (key, currentQty, delta) => {
+    const getMaxQtyForEntry = (entryKey, targetItem) => {
+        const rawStock = targetItem?.total_stock;
+        const totalStock =
+            rawStock !== undefined && rawStock !== null && rawStock !== ""
+                ? Math.max(0, Number(rawStock))
+                : null;
+        if (totalStock === null) return { totalStock: null, maxQty: null };
+        const otherQty = effectiveItems
+            .filter((e) => e.key !== entryKey && Number(e.item.product_id) === Number(targetItem.product_id))
+            .reduce((sum, e) => sum + Math.max(0, Number(e.qty || 0)), 0);
+        return { totalStock, maxQty: Math.max(0, totalStock - otherQty) };
+    };
+
+    const adjustDraftQty = (key, currentQty, delta, targetItem) => {
         setSavedNotice(false);
-        const nextQty = Math.max(0, currentQty + delta);
+        clearStockError?.();
+        const { totalStock, maxQty } = getMaxQtyForEntry(key, targetItem);
+        if (delta > 0 && maxQty !== null && currentQty >= maxQty) {
+            setLimitNotice(`Only ${totalStock} unit(s) available in stock for "${targetItem.product_name}".`);
+            return;
+        }
+        setLimitNotice(null);
+        let nextQty = Math.max(0, currentQty + delta);
+        if (maxQty !== null && nextQty > maxQty) nextQty = maxQty;
         setDraftQtys((prev) => ({ ...prev, [key]: nextQty }));
     };
 
     const handleSaveSingle = async (key, qty) => {
         setSaving(true);
         try {
-            await saveQuantities({ [key]: qty });
-            setDraftQtys((prev) => {
-                const next = { ...prev };
-                delete next[key];
-                return next;
-            });
-            setSavedNotice(true);
+            const ok = await saveQuantities({ [key]: qty });
+            if (ok) {
+                setDraftQtys((prev) => {
+                    const next = { ...prev };
+                    delete next[key];
+                    return next;
+                });
+                setSavedNotice(true);
+                setLimitNotice(null);
+            }
         } finally {
             setSaving(false);
         }
@@ -107,9 +134,12 @@ export default function CartPage() {
         if (!hasUnsavedChanges) return;
         setSaving(true);
         try {
-            await saveQuantities(pendingUpdates);
-            setDraftQtys({});
-            setSavedNotice(true);
+            const ok = await saveQuantities(pendingUpdates);
+            if (ok) {
+                setDraftQtys({});
+                setSavedNotice(true);
+                setLimitNotice(null);
+            }
         } finally {
             setSaving(false);
         }
@@ -191,6 +221,12 @@ export default function CartPage() {
                     )}
                 </div>
 
+                {(limitNotice || stockError) && (
+                    <div className="alert alert-warning rounded-4 d-flex align-items-center gap-2 mb-3">
+                        <span>{limitNotice || stockError}</span>
+                    </div>
+                )}
+
                 {savedNotice && !hasUnsavedChanges && (
                     <div className="alert alert-success rounded-4 d-flex align-items-center gap-2 mb-3">
                         <Check size={16} />
@@ -242,6 +278,8 @@ export default function CartPage() {
                                         const itemTotal = unitPrice * qty;
                                         const sizeList = String(item.available_sizes || "").split(",").map((s) => s.trim()).filter(Boolean);
                                         const variantList = String(item.available_colors || "").split(",").map((s) => s.trim()).filter(Boolean);
+                                        const { totalStock, maxQty } = getMaxQtyForEntry(itemKey, item);
+                                        const atStockCap = maxQty !== null && qty >= maxQty;
 
                                         return (
                                             <div
@@ -331,33 +369,40 @@ export default function CartPage() {
 
                                                 {/* Right: Quantity Stepper & Subtotal */}
                                                 <div className="d-flex align-items-center flex-wrap justify-content-between justify-content-sm-end gap-3 mt-2 mt-sm-0">
-                                                    <div className="d-flex align-items-center border rounded-pill bg-light p-1">
-                                                        <button
-                                                            type="button"
-                                                            disabled={saving}
-                                                            onClick={() => adjustDraftQty(itemKey, qty, -1)}
-                                                            className="btn btn-sm btn-light rounded-circle p-1 d-flex align-items-center justify-content-center"
-                                                            style={{ width: "28px", height: "28px" }}
-                                                            aria-label="Decrease quantity"
-                                                        >
-                                                            <Minus size={14} />
-                                                        </button>
-                                                        <span
-                                                            className="px-3 fw-bold small text-navy text-center"
-                                                            style={{ minWidth: "36px" }}
-                                                        >
-                                                            {qty}
-                                                        </span>
-                                                        <button
-                                                            type="button"
-                                                            disabled={saving}
-                                                            onClick={() => adjustDraftQty(itemKey, qty, 1)}
-                                                            className="btn btn-sm btn-light rounded-circle p-1 d-flex align-items-center justify-content-center"
-                                                            style={{ width: "28px", height: "28px" }}
-                                                            aria-label="Increase quantity"
-                                                        >
-                                                            <Plus size={14} />
-                                                        </button>
+                                                    <div className="d-flex flex-column align-items-center gap-1">
+                                                        <div className="d-flex align-items-center border rounded-pill bg-light p-1">
+                                                            <button
+                                                                type="button"
+                                                                disabled={saving || qty <= 0}
+                                                                onClick={() => adjustDraftQty(itemKey, qty, -1, item)}
+                                                                className="btn btn-sm btn-light rounded-circle p-1 d-flex align-items-center justify-content-center"
+                                                                style={{ width: "28px", height: "28px" }}
+                                                                aria-label="Decrease quantity"
+                                                            >
+                                                                <Minus size={14} />
+                                                            </button>
+                                                            <span
+                                                                className="px-3 fw-bold small text-navy text-center"
+                                                                style={{ minWidth: "36px" }}
+                                                            >
+                                                                {qty}
+                                                            </span>
+                                                            <button
+                                                                type="button"
+                                                                disabled={saving || atStockCap}
+                                                                onClick={() => adjustDraftQty(itemKey, qty, 1, item)}
+                                                                className="btn btn-sm btn-light rounded-circle p-1 d-flex align-items-center justify-content-center"
+                                                                style={{ width: "28px", height: "28px" }}
+                                                                aria-label="Increase quantity"
+                                                            >
+                                                                <Plus size={14} />
+                                                            </button>
+                                                        </div>
+                                                        {totalStock !== null && (
+                                                            <span className="text-muted" style={{ fontSize: "0.72rem" }}>
+                                                                {atStockCap ? `Max ${totalStock} stock` : `Stock: ${totalStock}`}
+                                                            </span>
+                                                        )}
                                                     </div>
 
                                                     {isModified && (

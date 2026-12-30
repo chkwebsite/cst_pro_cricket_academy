@@ -26,9 +26,10 @@ export function CartProvider({ children }) {
     const [cartId, setCartId] = useState(null);
     const [loadedOwnerKey, setLoadedOwnerKey] = useState(null);
 
-    // Modal state for guest login prompt
+    // Modal & stock notice state
     const [loginModalOpen, setLoginModalOpen] = useState(false);
     const [attemptedProduct, setAttemptedProduct] = useState(null);
+    const [stockError, setStockError] = useState(null);
 
     const userStorageKey = useMemo(
         () => (isLoggedIn && user?.id ? getUserStorageKey(user) : null),
@@ -103,6 +104,10 @@ export function CartProvider({ children }) {
                         selected_variant: bi.selected_variant || null,
                         available_sizes: bi.available_sizes || null,
                         available_colors: bi.available_colors || null,
+                        total_stock:
+                            bi.total_stock !== undefined && bi.total_stock !== null
+                                ? Math.max(0, Number(bi.total_stock))
+                                : null,
                         quantity: Number(bi.quantity || 1),
                     });
                 }
@@ -172,7 +177,7 @@ export function CartProvider({ children }) {
         }
     }, [items, userStorageKey, loadedOwnerKey]);
 
-    // Add to cart (requires login)
+    // Add to cart (requires login & stock check)
     const addToCart = (product, quantity = 1, variantOptions = {}) => {
         if (!product || !product.id) return false;
 
@@ -181,6 +186,33 @@ export function CartProvider({ children }) {
             setLoginModalOpen(true);
             return false;
         }
+
+        const requestedQty = Math.max(1, Number(quantity || 1));
+        const rawStock = product.total_stock;
+        const availableStock =
+            rawStock !== undefined && rawStock !== null && rawStock !== ""
+                ? Math.max(0, Number(rawStock))
+                : null;
+        const currentProductQtyInCart = items
+            .filter((i) => Number(i.product_id) === Number(product.id))
+            .reduce((sum, i) => sum + Math.max(0, Number(i.quantity || 0)), 0);
+
+        if (availableStock !== null) {
+            if (availableStock <= 0) {
+                setStockError(`"${product.product_name || "This product"}" is currently out of stock.`);
+                return false;
+            }
+            if (currentProductQtyInCart + requestedQty > availableStock) {
+                const remaining = Math.max(0, availableStock - currentProductQtyInCart);
+                setStockError(
+                    remaining > 0
+                        ? `Only ${availableStock} unit(s) in stock (${currentProductQtyInCart} already in cart). You can add up to ${remaining} more.`
+                        : `Maximum available stock (${availableStock} unit(s)) is already in your cart.`
+                );
+                return false;
+            }
+        }
+        setStockError(null);
 
         const effectivePrice = Number(product.sale_price ?? product.price ?? 0);
         const effectiveTax = Number(product.tax_percent ?? 0);
@@ -194,7 +226,8 @@ export function CartProvider({ children }) {
                 const next = [...prev];
                 next[existingIndex] = {
                     ...next[existingIndex],
-                    quantity: next[existingIndex].quantity + quantity,
+                    total_stock: availableStock !== null ? availableStock : next[existingIndex].total_stock ?? null,
+                    quantity: next[existingIndex].quantity + requestedQty,
                 };
                 return next;
             }
@@ -213,7 +246,8 @@ export function CartProvider({ children }) {
                     selected_variant: selectedVariant,
                     available_sizes: product.available_sizes || null,
                     available_colors: product.available_colors || null,
-                    quantity,
+                    total_stock: availableStock,
+                    quantity: requestedQty,
                 },
             ];
         });
@@ -224,18 +258,30 @@ export function CartProvider({ children }) {
             body: JSON.stringify({
                 ...(cartId ? { cart_id: cartId } : {}),
                 product_id: product.id,
-                quantity,
+                quantity: requestedQty,
                 selected_size: selectedSize,
                 selected_variant: selectedVariant,
             }),
         })
-            .then((r) => r.json())
-            .then((res) => {
-                if (res?.success && res?.data?.id) {
+            .then(async (r) => ({ ok: r.ok, data: await r.json() }))
+            .then(({ ok, data: res }) => {
+                if (!ok || !res?.success) {
+                    setStockError(res?.message || "Unable to add item due to stock limit.");
+                    refreshBackendCart();
+                    return;
+                }
+                if (res?.data?.id) {
                     setItems((prev) =>
                         prev.map((it) =>
                             makeCartItemKey(it) === targetKey
-                                ? { ...it, cart_item_id: res.data.id }
+                                ? {
+                                      ...it,
+                                      cart_item_id: res.data.id,
+                                      total_stock:
+                                          res.data.total_stock !== undefined && res.data.total_stock !== null
+                                              ? Math.max(0, Number(res.data.total_stock))
+                                              : it.total_stock,
+                                  }
                                 : it
                         )
                     );
@@ -288,6 +334,29 @@ export function CartProvider({ children }) {
         if (entries.length === 0) return true;
 
         const targetItems = [...items];
+
+        // Client-side aggregate stock guard before committing
+        const prospectiveTotals = new Map();
+        const stockLimits = new Map();
+        for (const item of targetItems) {
+            const k = makeCartItemKey(item);
+            const nextQty = Object.prototype.hasOwnProperty.call(updatesByKey, k)
+                ? Math.max(0, Number(updatesByKey[k] || 0))
+                : Math.max(0, Number(item.quantity || 0));
+            const pid = Number(item.product_id);
+            prospectiveTotals.set(pid, (prospectiveTotals.get(pid) || 0) + nextQty);
+            if (item.total_stock !== undefined && item.total_stock !== null) {
+                stockLimits.set(pid, Math.max(0, Number(item.total_stock)));
+            }
+        }
+        for (const [pid, totQty] of prospectiveTotals.entries()) {
+            if (stockLimits.has(pid) && totQty > stockLimits.get(pid)) {
+                setStockError(`Only ${stockLimits.get(pid)} unit(s) available in stock.`);
+                return false;
+            }
+        }
+        setStockError(null);
+
         const requests = [];
 
         setItems((prev) =>
@@ -302,6 +371,8 @@ export function CartProvider({ children }) {
             })
         );
 
+        let allOk = true;
+        let firstError = null;
         if (isLoggedIn && user?.id) {
             for (const [key, rawQty] of entries) {
                 const matchedItem = targetItems.find((it) => makeCartItemKey(it) === key);
@@ -312,7 +383,9 @@ export function CartProvider({ children }) {
                         requests.push(
                             fetch(`/api/cart-items?id=${matchedItem.cart_item_id}`, {
                                 method: "DELETE",
-                            }).catch(() => {})
+                            })
+                                .then(async (r) => ({ ok: r.ok, data: await r.json().catch(() => ({})) }))
+                                .catch(() => ({ ok: false, data: {} }))
                         );
                     } else {
                         const ownerParam = user.is_public
@@ -321,7 +394,9 @@ export function CartProvider({ children }) {
                         requests.push(
                             fetch(`/api/cart-items?${ownerParam}&product_id=${matchedItem.product_id}`, {
                                 method: "DELETE",
-                            }).catch(() => {})
+                            })
+                                .then(async (r) => ({ ok: r.ok, data: await r.json().catch(() => ({})) }))
+                                .catch(() => ({ ok: false, data: {} }))
                         );
                     }
                 } else {
@@ -335,15 +410,27 @@ export function CartProvider({ children }) {
                                     : { product_id: matchedItem.product_id, cart_id: cartId }),
                                 quantity: nextQty,
                             }),
-                        }).catch(() => {})
+                        })
+                            .then(async (r) => ({ ok: r.ok, data: await r.json().catch(() => ({})) }))
+                            .catch(() => ({ ok: false, data: {} }))
                     );
                 }
             }
             if (requests.length > 0) {
-                await Promise.all(requests);
+                const results = await Promise.all(requests);
+                for (const res of results) {
+                    if (!res?.ok || res?.data?.success === false) {
+                        allOk = false;
+                        if (!firstError && res?.data?.message) firstError = res.data.message;
+                    }
+                }
+                if (!allOk) {
+                    setStockError(firstError || "Requested quantity exceeds available stock.");
+                    await refreshBackendCart();
+                }
             }
         }
-        return true;
+        return allOk;
     };
 
     const updateVariant = (targetKeyOrProductId, { selected_size, selected_variant }) => {
@@ -486,6 +573,8 @@ export function CartProvider({ children }) {
                 removeFromCart,
                 clearCart,
                 refreshBackendCart,
+                stockError,
+                clearStockError: () => setStockError(null),
                 loginModalOpen,
                 setLoginModalOpen,
                 openLoginModal: (prod) => {
@@ -522,6 +611,8 @@ export function useCart() {
             removeFromCart: () => {},
             clearCart: () => {},
             refreshBackendCart: () => {},
+            stockError: null,
+            clearStockError: () => {},
         };
     }
     return context;

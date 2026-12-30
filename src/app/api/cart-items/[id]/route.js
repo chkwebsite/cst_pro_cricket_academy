@@ -31,7 +31,8 @@ export async function GET(request, context) {
                 c.public_user_id,
                 p.product_name,
                 p.product_code,
-                p.slug AS product_slug
+                p.slug AS product_slug,
+                GREATEST(0, COALESCE(p.stock_quantity, 0) - COALESCE(p.reserved_quantity, 0)) AS total_stock
              FROM cst_cart_items ci
              JOIN cst_cart c ON c.id = ci.cart_id
              LEFT JOIN cst_products p ON p.id = ci.product_id
@@ -151,6 +152,45 @@ export async function PUT(request, context) {
             );
         }
 
+        const [prodRows] = await db.execute(
+            `SELECT
+                id,
+                product_name,
+                GREATEST(0, COALESCE(stock_quantity, 0) - COALESCE(reserved_quantity, 0)) AS available_stock
+             FROM cst_products
+             WHERE id = ? AND is_deleted = 0
+             LIMIT 1`,
+            [product_id]
+        );
+        if (prodRows.length === 0) {
+            return NextResponse.json(
+                { success: false, message: "Product does not exist" },
+                { status: 404 }
+            );
+        }
+        const availableStock = Math.max(0, Number(prodRows[0].available_stock || 0));
+        const [otherSumRows] = await db.execute(
+            `SELECT COALESCE(SUM(quantity), 0) AS other_qty
+             FROM cst_cart_items
+             WHERE cart_id = ? AND product_id = ? AND id <> ?`,
+            [existing.cart_id, product_id, id]
+        );
+        const otherQty = Number(otherSumRows[0]?.other_qty || 0);
+        if (otherQty + quantity > availableStock) {
+            const maxForRow = Math.max(0, availableStock - otherQty);
+            return NextResponse.json(
+                {
+                    success: false,
+                    available_stock: availableStock,
+                    message:
+                        availableStock <= 0
+                            ? `"${prodRows[0].product_name}" is currently out of stock.`
+                            : `Only ${availableStock} unit(s) available in stock for "${prodRows[0].product_name}". Maximum allowed quantity is ${maxForRow}.`,
+                },
+                { status: 400 }
+            );
+        }
+
         // Check whether this product+variant already exists in the same cart.
         const [duplicateRows] = await db.execute(
             `SELECT id
@@ -186,7 +226,8 @@ export async function PUT(request, context) {
                 ci.*,
                 p.product_name,
                 p.product_code,
-                p.slug AS product_slug
+                p.slug AS product_slug,
+                GREATEST(0, COALESCE(p.stock_quantity, 0) - COALESCE(p.reserved_quantity, 0)) AS total_stock
              FROM cst_cart_items ci
              LEFT JOIN cst_products p ON p.id = ci.product_id
              WHERE ci.id = ?`,

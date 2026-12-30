@@ -37,7 +37,7 @@ export default function OrganizationScopeFilters({
     );
 
     const wrapperClass = colClass || "flex-grow-1";
-    const wrapperStyle = colClass ? undefined : { minWidth: "200px", maxWidth: "300px" };
+    const wrapperStyle = colClass ? undefined : { flex: "1 1 180px", minWidth: "180px", maxWidth: "250px" };
     const selectClass = compact ? "form-select form-select-sm" : "form-select";
     const inputGroupClass = compact ? "input-group input-group-sm" : "input-group";
 

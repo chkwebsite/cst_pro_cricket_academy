@@ -183,7 +183,7 @@ export default function StaffSalaryTransactionsPage() {
 
             {/* Filters */}
             <div className={styles.filterCard}>
-                <div className="row g-3 align-items-center">
+                <div className="row g-3 align-items-end">
                     {/* Academy Selector (Super Admin) */}
                     {isSuperAdmin && (
                         <div className="col-12 col-md-3">

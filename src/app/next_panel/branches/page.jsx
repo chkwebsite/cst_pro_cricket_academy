@@ -155,9 +155,9 @@ export default function BranchesPage() {
 
                 <div className="col-12">
                     <div className="bg-white rounded-4 shadow-sm p-3">
-                        <div className="d-flex flex-column flex-md-row gap-2 mb-3">
-                            <form className="flex-grow-1" onSubmit={handleSearch}>
-                                <div className="input-group" style={{ maxWidth: 560 }}>
+                        <div className="d-flex flex-wrap align-items-center gap-2 mb-3">
+                            <form style={{ flex: "1 1 280px", minWidth: "240px", maxWidth: 480 }} onSubmit={handleSearch}>
+                                <div className="input-group">
                                     <span className="input-group-text bg-white">
                                         <Search size={16} className="text-muted" />
                                     </span>

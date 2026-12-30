@@ -414,8 +414,9 @@ export default function OrderPaymentsPage() {
 
             {/* Filters Bar */}
             <div className="card border-0 shadow-sm rounded-4 p-3 bg-white mb-4">
-                <div className="row g-2">
-                    <div className={isSuperAdmin ? "col-12 col-md-3" : "col-12 col-md-4"}>
+                <div className="row g-2 align-items-end">
+                    <div className={isSuperAdmin ? "col-12 col-md-6 col-xl-4" : "col-12 col-md-6 col-xl-3"}>
+                        <label className="form-label small fw-semibold text-muted mb-1">Search</label>
                         <div className="input-group">
                             <span className="input-group-text bg-light border-end-0">
                                 <Search size={16} className="text-muted" />
@@ -423,7 +424,7 @@ export default function OrderPaymentsPage() {
                             <input
                                 type="text"
                                 className="form-control border-start-0 bg-light"
-                                placeholder="Search by Order #, Customer, Phone, Txn ID..."
+                                placeholder="Order #, Customer, Phone, Txn ID..."
                                 value={search}
                                 onChange={(e) => setSearch(e.target.value)}
                             />
@@ -436,8 +437,7 @@ export default function OrderPaymentsPage() {
                         branches={branches}
                         academyId={academyFilter}
                         branchId={branchFilter}
-                        hideLabels
-                        colClass="col-6 col-md-2"
+                        colClass="col-6 col-md-3 col-xl-2"
                         idPrefix="order-payments"
                         onAcademyChange={(val) => {
                             setAcademyFilter(val);
@@ -446,7 +446,8 @@ export default function OrderPaymentsPage() {
                         onBranchChange={(val) => setBranchFilter(val)}
                     />
 
-                    <div className="col-6 col-md-2">
+                    <div className="col-6 col-md-4 col-xl-2">
+                        <label className="form-label small fw-semibold text-muted mb-1">Method</label>
                         <select
                             className="form-select bg-light"
                             value={methodFilter}
@@ -461,7 +462,8 @@ export default function OrderPaymentsPage() {
                         </select>
                     </div>
 
-                    <div className="col-6 col-md-2">
+                    <div className="col-6 col-md-4 col-xl-2">
+                        <label className="form-label small fw-semibold text-muted mb-1">Status</label>
                         <select
                             className="form-select bg-light"
                             value={statusFilter}
@@ -476,7 +478,8 @@ export default function OrderPaymentsPage() {
                         </select>
                     </div>
 
-                    <div className={isSuperAdmin ? "col-6 col-md-1.5" : "col-6 col-md-2"}>
+                    <div className="col-6 col-sm-4 col-md-4 col-xl-2">
+                        <label className="form-label small fw-semibold text-muted mb-1">From Date</label>
                         <input
                             type="date"
                             className="form-control bg-light"
@@ -486,7 +489,8 @@ export default function OrderPaymentsPage() {
                         />
                     </div>
 
-                    <div className={isSuperAdmin ? "col-6 col-md-1.5" : "col-6 col-md-2"}>
+                    <div className="col-6 col-sm-4 col-md-4 col-xl-2">
+                        <label className="form-label small fw-semibold text-muted mb-1">To Date</label>
                         <input
                             type="date"
                             className="form-control bg-light"
@@ -495,6 +499,26 @@ export default function OrderPaymentsPage() {
                             title="End Date"
                         />
                     </div>
+
+                    {(search || academyFilter || branchFilter || methodFilter || statusFilter || startDate || endDate) && (
+                        <div className="col-12 col-sm-4 col-md-auto">
+                            <button
+                                type="button"
+                                className="btn btn-outline-secondary w-100"
+                                onClick={() => {
+                                    setSearch("");
+                                    setAcademyFilter("");
+                                    setBranchFilter("");
+                                    setMethodFilter("");
+                                    setStatusFilter("");
+                                    setStartDate("");
+                                    setEndDate("");
+                                }}
+                            >
+                                Reset
+                            </button>
+                        </div>
+                    )}
                 </div>
             </div>
 

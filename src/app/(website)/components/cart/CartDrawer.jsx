@@ -16,11 +16,14 @@ export default function CartDrawer() {
         setDrawerOpen,
         saveQuantities,
         removeFromCart,
+        stockError,
+        clearStockError,
     } = useCart();
 
     const [draftQtys, setDraftQtys] = useState({});
     const [saving, setSaving] = useState(false);
     const [savedNotice, setSavedNotice] = useState(false);
+    const [limitNotice, setLimitNotice] = useState(null);
 
     const effectiveItems = useMemo(
         () =>
@@ -72,25 +75,51 @@ export default function CartDrawer() {
     const closeDrawer = () => {
         setDraftQtys({});
         setSavedNotice(false);
+        setLimitNotice(null);
+        clearStockError?.();
         setDrawerOpen(false);
     };
 
-    const adjustDraftQty = (key, currentQty, delta) => {
+    const getMaxQtyForEntry = (entryKey, targetItem) => {
+        const rawStock = targetItem?.total_stock;
+        const totalStock =
+            rawStock !== undefined && rawStock !== null && rawStock !== ""
+                ? Math.max(0, Number(rawStock))
+                : null;
+        if (totalStock === null) return { totalStock: null, maxQty: null };
+        const otherQty = effectiveItems
+            .filter((e) => e.key !== entryKey && Number(e.item.product_id) === Number(targetItem.product_id))
+            .reduce((sum, e) => sum + Math.max(0, Number(e.qty || 0)), 0);
+        return { totalStock, maxQty: Math.max(0, totalStock - otherQty) };
+    };
+
+    const adjustDraftQty = (key, currentQty, delta, targetItem) => {
         setSavedNotice(false);
-        const nextQty = Math.max(0, currentQty + delta);
+        clearStockError?.();
+        const { totalStock, maxQty } = getMaxQtyForEntry(key, targetItem);
+        if (delta > 0 && maxQty !== null && currentQty >= maxQty) {
+            setLimitNotice(`Only ${totalStock} unit(s) available in stock for "${targetItem.product_name}".`);
+            return;
+        }
+        setLimitNotice(null);
+        let nextQty = Math.max(0, currentQty + delta);
+        if (maxQty !== null && nextQty > maxQty) nextQty = maxQty;
         setDraftQtys((prev) => ({ ...prev, [key]: nextQty }));
     };
 
     const handleSaveSingle = async (key, qty) => {
         setSaving(true);
         try {
-            await saveQuantities({ [key]: qty });
-            setDraftQtys((prev) => {
-                const next = { ...prev };
-                delete next[key];
-                return next;
-            });
-            setSavedNotice(true);
+            const ok = await saveQuantities({ [key]: qty });
+            if (ok) {
+                setDraftQtys((prev) => {
+                    const next = { ...prev };
+                    delete next[key];
+                    return next;
+                });
+                setSavedNotice(true);
+                setLimitNotice(null);
+            }
         } finally {
             setSaving(false);
         }
@@ -100,9 +129,12 @@ export default function CartDrawer() {
         if (!hasUnsavedChanges) return;
         setSaving(true);
         try {
-            await saveQuantities(pendingUpdates);
-            setDraftQtys({});
-            setSavedNotice(true);
+            const ok = await saveQuantities(pendingUpdates);
+            if (ok) {
+                setDraftQtys({});
+                setSavedNotice(true);
+                setLimitNotice(null);
+            }
         } finally {
             setSaving(false);
         }
@@ -178,10 +210,17 @@ export default function CartDrawer() {
                         </div>
                     ) : (
                         <div className="d-flex flex-column gap-3">
+                            {(limitNotice || stockError) && (
+                                <div className="alert alert-warning py-2 px-2.5 small mb-0">
+                                    {limitNotice || stockError}
+                                </div>
+                            )}
                             {effectiveItems.map(({ item, key, qty, isModified }) => {
                                 const rawUnit = Number(item.sale_price ?? item.price ?? 0);
                                 const unitPrice = !isNaN(rawUnit) ? Math.max(0, rawUnit) : 0;
                                 const lineTotal = unitPrice * qty;
+                                const { totalStock, maxQty } = getMaxQtyForEntry(key, item);
+                                const atStockCap = maxQty !== null && qty >= maxQty;
 
                                 return (
                                     <div
@@ -234,8 +273,8 @@ export default function CartDrawer() {
                                                     <button
                                                         type="button"
                                                         className="btn btn-sm btn-light border-0 py-0 px-2"
-                                                        disabled={saving}
-                                                        onClick={() => adjustDraftQty(key, qty, -1)}
+                                                        disabled={saving || qty <= 0}
+                                                        onClick={() => adjustDraftQty(key, qty, -1, item)}
                                                         aria-label="Decrease quantity"
                                                     >
                                                         <Minus size={12} />
@@ -246,13 +285,19 @@ export default function CartDrawer() {
                                                     <button
                                                         type="button"
                                                         className="btn btn-sm btn-light border-0 py-0 px-2"
-                                                        disabled={saving}
-                                                        onClick={() => adjustDraftQty(key, qty, 1)}
+                                                        disabled={saving || atStockCap}
+                                                        onClick={() => adjustDraftQty(key, qty, 1, item)}
                                                         aria-label="Increase quantity"
                                                     >
                                                         <Plus size={12} />
                                                     </button>
                                                 </div>
+
+                                                {totalStock !== null && (
+                                                    <span className="text-muted" style={{ fontSize: "0.7rem" }}>
+                                                        {atStockCap ? `Max ${totalStock} stock` : `Stock: ${totalStock}`}
+                                                    </span>
+                                                )}
 
                                                 {isModified && (
                                                     <button

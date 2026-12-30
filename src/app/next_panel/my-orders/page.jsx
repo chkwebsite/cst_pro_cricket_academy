@@ -238,7 +238,7 @@ export default function MyOrdersPage() {
             <div className="card border-0 shadow-sm rounded-4 mb-4 bg-white">
                 <div className="card-body p-3">
                     <div className="row g-2 align-items-center">
-                        <div className="col-12 col-md-5">
+                        <div className="col-12 col-md">
                             <div className="input-group input-group-sm">
                                 <span className="input-group-text bg-light border-end-0">
                                     <Search size={14} className="text-muted" />
@@ -277,7 +277,7 @@ export default function MyOrdersPage() {
                             </select>
                         </div>
                         {(search || statusFilter || paymentFilter) && (
-                            <div className="col-12 col-md-1 text-end">
+                            <div className="col-12 col-md-auto text-end">
                                 <button
                                     type="button"
                                     className="btn btn-sm btn-outline-danger w-100"

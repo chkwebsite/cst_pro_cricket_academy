@@ -28,7 +28,7 @@ import { useCart } from "../../components/cart/CartContext";
 export default function ProductDetailPage() {
     const params = useParams();
     const router = useRouter();
-    const { addToCart } = useCart();
+    const { items: cartItems, addToCart, stockError, clearStockError } = useCart();
 
     const slug = params?.slug;
     const [product, setProduct] = useState(null);
@@ -40,6 +40,7 @@ export default function ProductDetailPage() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
     const [addedNotice, setAddedNotice] = useState(false);
+    const [stockLimitMsg, setStockLimitMsg] = useState(null);
 
     useEffect(() => {
         if (!slug) return;
@@ -127,20 +128,41 @@ export default function ProductDetailPage() {
         return () => { cancelled = true; };
     }, [slug]);
 
+    const availableStock =
+        product?.total_stock !== undefined && product?.total_stock !== null
+            ? Math.max(0, Number(product.total_stock))
+            : null;
+    const inCartQty = product
+        ? cartItems
+              .filter((c) => Number(c.product_id) === Number(product.id))
+              .reduce((sum, c) => sum + Math.max(0, Number(c.quantity || 0)), 0)
+        : 0;
+    const remainingStock =
+        availableStock !== null ? Math.max(0, availableStock - inCartQty) : null;
+    const maxSelectable = remainingStock !== null ? Math.max(1, remainingStock) : null;
+    const safeQuantity = maxSelectable !== null ? Math.min(Math.max(1, quantity), maxSelectable) : Math.max(1, quantity);
+
     const handleAddToCart = () => {
         if (!product) return;
+        if (availableStock !== null && remainingStock <= 0) {
+            setStockLimitMsg(`Maximum available stock (${availableStock} unit(s)) is already in your cart.`);
+            return;
+        }
+        setStockLimitMsg(null);
+        clearStockError?.();
         const success = addToCart(
             {
                 ...product,
                 image: selectedImage || images[0]?.image_path || null,
             },
-            quantity,
+            safeQuantity,
             {
                 selected_size: selectedSize,
                 selected_variant: selectedVariant,
             }
         );
         if (success) {
+            setQuantity(1);
             setAddedNotice(true);
             setTimeout(() => setAddedNotice(false), 2500);
         }
@@ -148,12 +170,22 @@ export default function ProductDetailPage() {
 
     const handleBuyNow = () => {
         if (!product) return;
+        if (availableStock !== null && remainingStock <= 0) {
+            if (inCartQty > 0) {
+                router.push("/checkout");
+                return;
+            }
+            setStockLimitMsg("This product is currently out of stock.");
+            return;
+        }
+        setStockLimitMsg(null);
+        clearStockError?.();
         const success = addToCart(
             {
                 ...product,
                 image: selectedImage || images[0]?.image_path || null,
             },
-            quantity,
+            safeQuantity,
             {
                 selected_size: selectedSize,
                 selected_variant: selectedVariant,
@@ -450,24 +482,53 @@ export default function ProductDetailPage() {
 
                             {/* Quantity and Actions */}
                             <div className="mt-auto pt-4 border-top">
+                                {(stockLimitMsg || stockError) && (
+                                    <div className="alert alert-warning py-2 px-3 small mb-3">
+                                        {stockLimitMsg || stockError}
+                                    </div>
+                                )}
+                                {inCartQty > 0 && availableStock !== null && (
+                                    <div className="small fw-semibold mb-2" style={{ color: remainingStock === 0 ? "#dc2626" : "#065f46" }}>
+                                        {remainingStock === 0
+                                            ? `All ${availableStock} available unit(s) are already in your cart.`
+                                            : `${inCartQty} already in cart • You can add up to ${remainingStock} more.`}
+                                    </div>
+                                )}
                                 <div className="shop-detail-actions">
                                     {/* Quantity Stepper */}
                                     <div className="shop-qty-stepper" aria-label="Product quantity">
                                         <button
                                             type="button"
                                             className="shop-qty-btn"
-                                            onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                                            disabled={isOutOfStock || safeQuantity <= 1}
+                                            onClick={() => {
+                                                setStockLimitMsg(null);
+                                                setQuantity((q) => Math.max(1, (maxSelectable !== null ? Math.min(q, maxSelectable) : q) - 1));
+                                            }}
                                             aria-label="Decrease"
                                         >
                                             <Minus size={15} />
                                         </button>
                                         <span className="px-2 fw-bold fs-6 text-navy text-center" style={{ minWidth: "32px" }}>
-                                            {quantity}
+                                            {safeQuantity}
                                         </span>
                                         <button
                                             type="button"
                                             className="shop-qty-btn"
-                                            onClick={() => setQuantity((q) => q + 1)}
+                                            disabled={
+                                                isOutOfStock ||
+                                                (remainingStock !== null && (remainingStock <= 0 || safeQuantity >= remainingStock))
+                                            }
+                                            onClick={() => {
+                                                if (remainingStock !== null && safeQuantity >= remainingStock) {
+                                                    setStockLimitMsg(`Only ${availableStock} unit(s) available in stock.`);
+                                                    return;
+                                                }
+                                                setStockLimitMsg(null);
+                                                setQuantity((q) =>
+                                                    remainingStock !== null ? Math.min(remainingStock, q + 1) : q + 1
+                                                );
+                                            }}
                                             aria-label="Increase"
                                         >
                                             <Plus size={15} />
@@ -485,7 +546,7 @@ export default function ProductDetailPage() {
                                                 : "btn-outline-navy"
                                         }`}
                                         onClick={handleAddToCart}
-                                        disabled={isOutOfStock}
+                                        disabled={isOutOfStock || (availableStock !== null && remainingStock <= 0)}
                                     >
                                         {isOutOfStock ? (
                                             <span>Out of Stock</span>

@@ -227,6 +227,34 @@ export async function POST(request) {
             );
         }
 
+        const [prodRows] = await db.execute(
+            `SELECT
+                id,
+                product_name,
+                GREATEST(0, COALESCE(stock_quantity, 0) - COALESCE(reserved_quantity, 0)) AS available_stock
+             FROM cst_products
+             WHERE id = ? AND is_deleted = 0
+             LIMIT 1`,
+            [product_id]
+        );
+        if (prodRows.length === 0) {
+            return NextResponse.json(
+                { success: false, message: "Product not found." },
+                { status: 404 }
+            );
+        }
+        const availableStock = Math.max(0, Number(prodRows[0].available_stock || 0));
+        if (availableStock <= 0) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    available_stock: 0,
+                    message: `"${prodRows[0].product_name}" is currently out of stock.`,
+                },
+                { status: 400 }
+            );
+        }
+
         const [existingItems] = await db.execute(
             `SELECT id, quantity
              FROM cst_cart_items
@@ -237,6 +265,14 @@ export async function POST(request) {
              LIMIT 1`,
             [cart_id, product_id, selected_size || "", selected_variant || ""]
         );
+
+        const [cartSumRows] = await db.execute(
+            `SELECT COALESCE(SUM(quantity), 0) AS total_in_cart
+             FROM cst_cart_items
+             WHERE cart_id = ? AND product_id = ?`,
+            [cart_id, product_id]
+        );
+        const currentTotalInCart = Number(cartSumRows[0]?.total_in_cart || 0);
 
         let targetItemId = null;
 
@@ -251,6 +287,21 @@ export async function POST(request) {
                     { status: 409 }
                 );
             }
+            if (currentTotalInCart + quantity > availableStock) {
+                const remaining = Math.max(0, availableStock - currentTotalInCart);
+                return NextResponse.json(
+                    {
+                        success: false,
+                        available_stock: availableStock,
+                        in_cart_quantity: currentTotalInCart,
+                        message:
+                            remaining > 0
+                                ? `Only ${availableStock} unit(s) available in stock for "${prodRows[0].product_name}" (${currentTotalInCart} already in cart). You can add up to ${remaining} more.`
+                                : `Maximum available stock (${availableStock} unit(s)) for "${prodRows[0].product_name}" is already in your cart.`,
+                    },
+                    { status: 400 }
+                );
+            }
             const nextQty = Number(existingItems[0].quantity) + quantity;
             await db.execute(
                 "UPDATE cst_cart_items SET quantity = ? WHERE id = ?",
@@ -258,6 +309,21 @@ export async function POST(request) {
             );
             targetItemId = existingItems[0].id;
         } else {
+            if (currentTotalInCart + quantity > availableStock) {
+                const remaining = Math.max(0, availableStock - currentTotalInCart);
+                return NextResponse.json(
+                    {
+                        success: false,
+                        available_stock: availableStock,
+                        in_cart_quantity: currentTotalInCart,
+                        message:
+                            remaining > 0
+                                ? `Only ${availableStock} unit(s) available in stock for "${prodRows[0].product_name}" (${currentTotalInCart} already in cart). You can add up to ${remaining} more.`
+                                : `Only ${availableStock} unit(s) available in stock for "${prodRows[0].product_name}".`,
+                    },
+                    { status: 400 }
+                );
+            }
             const [result] = await db.execute(
                 `INSERT INTO cst_cart_items
                     (cart_id, product_id, selected_size, selected_variant, quantity)
@@ -278,6 +344,7 @@ export async function POST(request) {
                 p.tax_percent,
                 p.available_sizes,
                 p.available_colors,
+                GREATEST(0, COALESCE(p.stock_quantity, 0) - COALESCE(p.reserved_quantity, 0)) AS total_stock,
                 (SELECT pi.image_path FROM cst_product_images pi WHERE pi.product_id = p.id AND pi.status = 1 AND pi.is_primary = 1 LIMIT 1) AS image_path
              FROM cst_cart_items ci
              LEFT JOIN cst_products p ON p.id = ci.product_id
@@ -381,6 +448,45 @@ export async function PUT(request) {
             );
         }
 
+        const [prodRows] = await db.execute(
+            `SELECT
+                id,
+                product_name,
+                GREATEST(0, COALESCE(stock_quantity, 0) - COALESCE(reserved_quantity, 0)) AS available_stock
+             FROM cst_products
+             WHERE id = ? AND is_deleted = 0
+             LIMIT 1`,
+            [targetRow.product_id]
+        );
+        if (prodRows.length === 0) {
+            return NextResponse.json(
+                { success: false, message: "Product not found." },
+                { status: 404 }
+            );
+        }
+        const availableStock = Math.max(0, Number(prodRows[0].available_stock || 0));
+        const [otherSumRows] = await db.execute(
+            `SELECT COALESCE(SUM(quantity), 0) AS other_qty
+             FROM cst_cart_items
+             WHERE cart_id = ? AND product_id = ? AND id <> ?`,
+            [targetRow.cart_id, targetRow.product_id, targetRow.id]
+        );
+        const otherQty = Number(otherSumRows[0]?.other_qty || 0);
+        if (otherQty + quantity > availableStock) {
+            const maxForRow = Math.max(0, availableStock - otherQty);
+            return NextResponse.json(
+                {
+                    success: false,
+                    available_stock: availableStock,
+                    message:
+                        availableStock <= 0
+                            ? `"${prodRows[0].product_name}" is currently out of stock.`
+                            : `Only ${availableStock} unit(s) available in stock for "${prodRows[0].product_name}"${otherQty > 0 ? ` (${otherQty} in other cart variant)` : ""}. Maximum allowed quantity is ${maxForRow}.`,
+                },
+                { status: 400 }
+            );
+        }
+
         const selected_size =
             body.selected_size !== undefined
                 ? (body.selected_size ? String(body.selected_size).trim() : null)
@@ -408,6 +514,7 @@ export async function PUT(request) {
                 p.tax_percent,
                 p.available_sizes,
                 p.available_colors,
+                GREATEST(0, COALESCE(p.stock_quantity, 0) - COALESCE(p.reserved_quantity, 0)) AS total_stock,
                 (SELECT pi.image_path FROM cst_product_images pi WHERE pi.product_id = p.id AND pi.status = 1 AND pi.is_primary = 1 LIMIT 1) AS image_path
              FROM cst_cart_items ci
              LEFT JOIN cst_products p ON p.id = ci.product_id

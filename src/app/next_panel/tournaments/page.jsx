@@ -214,8 +214,8 @@ export default function TournamentsPage({
 
                 <div className="col-12">
                     <div className="bg-white rounded-4 shadow-sm p-3">
-                        <div className="row g-3 align-items-end">
-                            <div className="col-12 col-md-3">
+                        <div className="row g-2 align-items-end">
+                            <div className="col-12 col-sm-6 col-lg-3 col-xl-2">
                                 <label htmlFor="f-name" className="form-label small text-muted mb-1">Name</label>
                                 <div className="input-group">
                                     <span className="input-group-text"><Search size={14} /></span>
@@ -228,7 +228,7 @@ export default function TournamentsPage({
                                     />
                                 </div>
                             </div>
-                            <div className="col-6 col-md-2">
+                            <div className="col-6 col-sm-6 col-lg-2 col-xl-1">
                                 <label htmlFor="f-code" className="form-label small text-muted mb-1">Code</label>
                                 <input
                                     id="f-code"
@@ -238,7 +238,7 @@ export default function TournamentsPage({
                                     placeholder="Code"
                                 />
                             </div>
-                            <div className="col-6 col-md-2">
+                            <div className="col-6 col-sm-6 col-lg-2 col-xl-2">
                                 <label htmlFor="f-type" className="form-label small text-muted mb-1">Format</label>
                                 <select
                                     id="f-type"
@@ -258,7 +258,7 @@ export default function TournamentsPage({
                                 branches={branches}
                                 academyId={academyId}
                                 branchId={branchId}
-                                colClass="col-12 col-md-2"
+                                colClass="col-6 col-sm-6 col-lg-2 col-xl-2"
                                 idPrefix="tournaments"
                                 onAcademyChange={(val) => {
                                     setAcademyId(val);
@@ -270,7 +270,7 @@ export default function TournamentsPage({
                                     setPage(1);
                                 }}
                             />
-                            <div className="col-6 col-md-2">
+                            <div className="col-6 col-sm-6 col-lg-2 col-xl-2">
                                 <label htmlFor="f-status" className="form-label small text-muted mb-1">Status</label>
                                 <select
                                     id="f-status"
@@ -282,14 +282,14 @@ export default function TournamentsPage({
                                     {STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
                                 </select>
                             </div>
-                            <div className="col-6 col-md-2">
+                            <div className="col-6 col-sm-auto col-xl-1 ms-xl-auto">
                                 <button
                                     type="button"
                                     className="btn btn-outline-secondary w-100"
                                     disabled={!hasFilters}
                                     onClick={() => setFilters(EMPTY_FILTERS)}
                                 >
-                                    Clear filters
+                                    Clear
                                 </button>
                             </div>
                         </div>

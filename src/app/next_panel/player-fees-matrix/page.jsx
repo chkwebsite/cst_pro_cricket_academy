@@ -406,7 +406,7 @@ export default function PlayerFeesMatrixPage() {
                             branchId={branchId}
                             compact
                             hideLabels
-                            colClass="col-12 col-sm-6 col-md-2"
+                            colClass="col-12 col-sm-6 col-lg-4 col-xl-2"
                             idPrefix="player-fees-matrix"
                             onAcademyChange={(val) => {
                                 setAcademyId(val);
@@ -420,7 +420,7 @@ export default function PlayerFeesMatrixPage() {
                         />
 
                         {/* Search Input */}
-                        <div className="col-12 col-sm-6 col-md-2">
+                        <div className="col-12 col-sm-6 col-lg-4 col-xl-2">
                             <form onSubmit={handleSearchSubmit} className="input-group input-group-sm">
                                 <input
                                     type="text"
@@ -436,7 +436,7 @@ export default function PlayerFeesMatrixPage() {
                         </div>
 
                         {/* Program Dropdown */}
-                        <div className="col-12 col-sm-6 col-md-3">
+                        <div className="col-6 col-sm-6 col-lg-4 col-xl-2">
                             <select
                                 className="form-select form-select-sm"
                                 value={programId}
@@ -452,7 +452,7 @@ export default function PlayerFeesMatrixPage() {
                         </div>
 
                         {/* Status Filter */}
-                        <div className="col-12 col-sm-6 col-md-2">
+                        <div className="col-6 col-sm-6 col-lg-4 col-xl-2">
                             <select
                                 className="form-select form-select-sm"
                                 value={paymentStatus}
@@ -466,7 +466,7 @@ export default function PlayerFeesMatrixPage() {
                         </div>
 
                         {/* Actions */}
-                        <div className="col-12 col-sm-auto ms-sm-auto d-flex gap-2">
+                        <div className="col-12 col-sm-auto ms-xl-auto d-flex gap-2">
                             <button
                                 type="button"
                                 onClick={handleReset}

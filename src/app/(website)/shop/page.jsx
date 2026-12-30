@@ -21,7 +21,7 @@ import styles from "./Shop.module.css";
 
 export default function ShopPage() {
     const router = useRouter();
-    const { addToCart } = useCart();
+    const { items: cartItems, addToCart, stockError, clearStockError } = useCart();
     const [products, setProducts] = useState([]);
     const [categories, setCategories] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -123,6 +123,7 @@ export default function ShopPage() {
     const handleQuickAdd = (p, e) => {
         e.preventDefault();
         e.stopPropagation();
+        clearStockError?.();
         const success = addToCart(p, 1);
         if (success) {
             setAddedId(p.id);
@@ -133,6 +134,15 @@ export default function ShopPage() {
     const handleQuickBuy = (p, e) => {
         e.preventDefault();
         e.stopPropagation();
+        clearStockError?.();
+        const avail = p.total_stock !== undefined && p.total_stock !== null ? Math.max(0, Number(p.total_stock)) : null;
+        const inCart = cartItems
+            .filter((c) => Number(c.product_id) === Number(p.id))
+            .reduce((s, c) => s + Math.max(0, Number(c.quantity || 0)), 0);
+        if (avail !== null && avail > 0 && inCart >= avail) {
+            router.push("/checkout");
+            return;
+        }
         const success = addToCart(p, 1);
         if (success) {
             router.push("/checkout");
@@ -282,6 +292,18 @@ export default function ShopPage() {
                         </div>
                     </div>
                 </section>
+
+                {stockError && (
+                    <div className="alert alert-warning rounded-4 d-flex align-items-center justify-content-between gap-2 mb-3">
+                        <span>{stockError}</span>
+                        <button
+                            type="button"
+                            className="btn-close btn-sm"
+                            aria-label="Close"
+                            onClick={() => clearStockError?.()}
+                        />
+                    </div>
+                )}
 
                 {/* Mobile Horizontal Category Strip */}
                 <div className={styles.mobileCategoryBar}>

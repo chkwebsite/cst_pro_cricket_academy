@@ -100,8 +100,8 @@ export default function AcademiesPage() {
 
                 <div className="col-12">
                     <div className="bg-white rounded-4 shadow-sm p-3">
-                        <div className="d-flex flex-column flex-md-row align-items-stretch align-items-md-center justify-content-between gap-2 mb-3">
-                            <form className="flex-grow-1" style={{ maxWidth: 520 }} onSubmit={handleSearch}>
+                        <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                            <form style={{ flex: "1 1 280px", minWidth: "240px", maxWidth: 480 }} onSubmit={handleSearch}>
                                 <div className="input-group">
                                     <span className="input-group-text bg-white">
                                         <Search size={16} className="text-muted" />

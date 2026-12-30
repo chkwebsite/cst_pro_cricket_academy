@@ -200,18 +200,17 @@ export default function UserRolesPage() {
                             FILTERS
                         ================================================= */}
 
-                        <div className="d-flex flex-column flex-md-row gap-2 mb-3">
+                        <div className="d-flex flex-wrap align-items-center gap-2 mb-3">
 
                             <form
-                                className="flex-grow-1"
+                                style={{
+                                    flex: "1 1 280px",
+                                    minWidth: "240px",
+                                    maxWidth: 520,
+                                }}
                                 onSubmit={submit}
                             >
-                                <div
-                                    className="input-group"
-                                    style={{
-                                        maxWidth: 560,
-                                    }}
-                                >
+                                <div className="input-group">
                                     <span className="input-group-text bg-white">
                                         <Search size={16} />
                                     </span>

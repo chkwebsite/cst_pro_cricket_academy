@@ -273,7 +273,7 @@ export default function BatchCoachesPage() {
             <div className="card shadow-sm border-0 mb-4">
                 <div className="card-body p-3">
                     <div className="row g-2 align-items-center">
-                        <div className="col-md-3">
+                        <div className="col-12 col-sm-6 col-lg-4 col-xl-3">
                             <form onSubmit={handleSearchSubmit} className="input-group input-group-sm">
                                 <input
                                     type="text"
@@ -296,7 +296,7 @@ export default function BatchCoachesPage() {
                             branchId={branchId}
                             compact
                             hideLabels
-                            colClass="col-md-2"
+                            colClass="col-6 col-sm-6 col-lg-4 col-xl-2"
                             idPrefix="batch-coaches"
                             onAcademyChange={(val) => {
                                 setAcademyId(val);
@@ -309,7 +309,7 @@ export default function BatchCoachesPage() {
                             }}
                         />
 
-                        <div className="col-md-2">
+                        <div className="col-6 col-sm-6 col-lg-4 col-xl-2">
                             <select
                                 className="form-select form-select-sm"
                                 value={batchId}
@@ -324,7 +324,7 @@ export default function BatchCoachesPage() {
                             </select>
                         </div>
 
-                        <div className="col-md-2">
+                        <div className="col-6 col-sm-6 col-lg-4 col-xl-1">
                             <select
                                 className="form-select form-select-sm"
                                 value={coachRole}
@@ -338,23 +338,23 @@ export default function BatchCoachesPage() {
                             </select>
                         </div>
 
-                        <div className="col-md-2">
+                        <div className="col-6 col-sm-6 col-lg-4 col-xl-1">
                             <select
                                 className="form-select form-select-sm"
                                 value={status}
                                 onChange={(e) => setStatus(e.target.value)}
                             >
-                                <option value="">All Statuses</option>
+                                <option value="">Status</option>
                                 <option value="1">Active</option>
                                 <option value="0">Inactive</option>
                             </select>
                         </div>
 
-                        <div className="col-auto ms-auto">
+                        <div className="col-12 col-sm-auto ms-xl-auto">
                             <button
                                 type="button"
                                 onClick={handleReset}
-                                className="btn btn-sm btn-outline-secondary d-flex align-items-center gap-1"
+                                className="btn btn-sm btn-outline-secondary d-flex align-items-center justify-content-center gap-1 w-100"
                                 title="Reset filters"
                             >
                                 <RefreshCw size={13} /> Reset

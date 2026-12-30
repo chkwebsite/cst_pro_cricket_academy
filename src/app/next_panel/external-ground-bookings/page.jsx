@@ -211,7 +211,7 @@ export default function ExternalGroundBookingsPage() {
             <div className="card border-0 shadow-sm mb-3">
                 <div className="card-body">
                     <div className="row g-2 align-items-end">
-                        <div className="col-md-2">
+                        <div className="col-12 col-sm-6 col-md-4 col-xl-2">
                             <label className="form-label small fw-semibold mb-1">Search Ref / Ground / Match</label>
                             <div className="input-group input-group-sm">
                                 <span className="input-group-text bg-white"><Search size={14} /></span>
@@ -224,7 +224,7 @@ export default function ExternalGroundBookingsPage() {
                                 />
                             </div>
                         </div>
-                        <div className="col-md-2">
+                        <div className="col-6 col-sm-6 col-md-4 col-xl-2">
                             <label className="form-label small fw-semibold mb-1">Academy</label>
                             <select
                                 className="form-select form-select-sm"
@@ -240,7 +240,7 @@ export default function ExternalGroundBookingsPage() {
                                 ))}
                             </select>
                         </div>
-                        <div className="col-md-2">
+                        <div className="col-6 col-sm-6 col-md-4 col-xl-2">
                             <label className="form-label small fw-semibold mb-1">Branch</label>
                             <select className="form-select form-select-sm" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
                                 <option value="">All Branches</option>
@@ -249,7 +249,7 @@ export default function ExternalGroundBookingsPage() {
                                 ))}
                             </select>
                         </div>
-                        <div className="col-md-2">
+                        <div className="col-6 col-sm-6 col-md-4 col-xl-2">
                             <label className="form-label small fw-semibold mb-1">External Ground</label>
                             <select className="form-select form-select-sm" value={groundId} onChange={(e) => setGroundId(e.target.value)}>
                                 <option value="">All Grounds</option>
@@ -258,7 +258,7 @@ export default function ExternalGroundBookingsPage() {
                                 ))}
                             </select>
                         </div>
-                        <div className="col-md-2">
+                        <div className="col-6 col-sm-6 col-md-4 col-xl-2">
                             <label className="form-label small fw-semibold mb-1">Status</label>
                             <select className="form-select form-select-sm" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
                                 <option value="all">All Statuses</option>
@@ -267,7 +267,7 @@ export default function ExternalGroundBookingsPage() {
                                 ))}
                             </select>
                         </div>
-                        <div className="col-md-2">
+                        <div className="col-6 col-sm-6 col-md-4 col-xl-2">
                             <label className="form-label small fw-semibold mb-1">Booking Date</label>
                             <input type="date" className="form-control form-control-sm" value={bookingDate} onChange={(e) => setBookingDate(e.target.value)} />
                         </div>

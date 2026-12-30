@@ -380,9 +380,9 @@ export default function CoachesPage() {
 
             {/* Filter Section */}
             <div className="card border-0 shadow-sm rounded-4 mb-4">
-                <div className="card-body p-3 p-md-4">
-                    <div className="row g-2 g-md-3">
-                        <div className="col-md-3">
+                <div className="card-body p-3">
+                    <div className="row g-2 align-items-center">
+                        <div className="col-12 col-md-6 col-xl-3">
                             <div className="input-group">
                                 <span className="input-group-text bg-light border-end-0">
                                     <Search size={16} className="text-muted" />
@@ -397,7 +397,7 @@ export default function CoachesPage() {
                             </div>
                         </div>
                         {!hasAssignedAcademy && (
-                            <div className="col-md-2">
+                            <div className="col-6 col-md-3 col-xl-2">
                                 <select
                                     className="form-select bg-light"
                                     value={academyFilter}
@@ -415,7 +415,7 @@ export default function CoachesPage() {
                                 </select>
                             </div>
                         )}
-                        <div className="col-md-2">
+                        <div className="col-6 col-md-3 col-xl-2">
                             <select
                                 className="form-select bg-light"
                                 value={branchFilter}
@@ -436,7 +436,7 @@ export default function CoachesPage() {
                                     ))}
                             </select>
                         </div>
-                        <div className="col-md-2">
+                        <div className="col-6 col-md-4 col-xl-2">
                             <select
                                 className="form-select bg-light"
                                 value={specializationFilter}
@@ -451,20 +451,20 @@ export default function CoachesPage() {
                                 <option value="All Rounder">All Rounder</option>
                             </select>
                         </div>
-                        <div className="col-md-2">
+                        <div className="col-6 col-md-4 col-xl-2">
                             <select
                                 className="form-select bg-light"
                                 value={employmentTypeFilter}
                                 onChange={(e) => setEmploymentTypeFilter(e.target.value)}
                             >
-                                <option value="">All Employment Types</option>
+                                <option value="">All Employment</option>
                                 <option value="Full Time">Full Time</option>
                                 <option value="Part Time">Part Time</option>
                                 <option value="Visiting">Visiting</option>
                                 <option value="Contract">Contract</option>
                             </select>
                         </div>
-                        <div className="col-md-1">
+                        <div className="col-6 col-md-4 col-xl-1">
                             <select
                                 className="form-select bg-light"
                                 value={statusFilter}
@@ -485,7 +485,7 @@ export default function CoachesPage() {
                         <div className="d-flex justify-content-end mt-2">
                             <button
                                 type="button"
-                                className="btn btn-link btn-sm text-decoration-none text-muted"
+                                className="btn btn-outline-secondary btn-sm"
                                 onClick={resetFilters}
                             >
                                 Reset Filters

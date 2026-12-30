@@ -346,7 +346,7 @@ export default function UserWeeklyOffPage() {
 
             {/* Filter Card */}
             <div className={styles.filterCard}>
-                <div className="row g-3 align-items-center">
+                <div className="row g-3 align-items-end">
                     {/* Super Admin: Academy Selector */}
                     {isSuperAdmin && (
                         <div className="col-md-3 col-sm-6">
