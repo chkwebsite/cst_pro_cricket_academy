@@ -139,7 +139,7 @@ export async function GET(request) {
                 p.tax_percent,
                 p.available_sizes,
                 p.available_colors,
-                COALESCE((SELECT SUM(GREATEST(0, s.quantity - s.reserved_quantity)) FROM cst_product_stock s WHERE s.product_id = p.id), 0) AS total_stock,
+                GREATEST(0, COALESCE(p.stock_quantity, 0) - COALESCE(p.reserved_quantity, 0)) AS total_stock,
                 (SELECT pi.image_path FROM cst_product_images pi WHERE pi.product_id = p.id AND pi.status = 1 AND pi.is_primary = 1 LIMIT 1) AS image_path
              FROM cst_cart_items ci
              JOIN cst_cart c ON c.id = ci.cart_id

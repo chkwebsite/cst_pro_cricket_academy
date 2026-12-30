@@ -73,7 +73,8 @@ export async function GET(request) {
             searchParams.get("scope") === "all" ||
             searchParams.get("scope") === "public" ||
             searchParams.get("public") === "true";
-        const authUser = isPublicScope ? null : await getAuthenticatedUser(request);
+        const authResult = isPublicScope ? null : await getAuthenticatedUser(request);
+        const authUser = isPublicScope ? null : (authResult?.errorResponse ? null : authResult?.user);
 
         const productId = searchParams.get("product_id");
         const isPrimary = searchParams.get("is_primary");
@@ -102,13 +103,8 @@ pi.id,
 
         const params = [];
 
-        if (isPublicScope) {
+        if (!authUser || !authUser.isSuperAdmin) {
             sql += " AND pi.status = 1 AND p.status = 1";
-        } else if (authUser) {
-            if (!authUser.isSuperAdmin && authUser.academy_id) {
-                sql += " AND p.academy_id = ?";
-                params.push(authUser.academy_id);
-            }
         }
 
         if (productId !== null && productId !== "") {
@@ -204,23 +200,18 @@ AND(
     }
 }
 
-// POST: Upload a product image
+// POST: Upload a product image (Super Admin Only)
 export async function POST(request) {
     let imagePath = null;
     let connection;
 
     try {
-        const authUser = await getAuthenticatedUser(request);
-        if (!authUser) {
-            return NextResponse.json(
-                { success: false, message: "Unauthorized. Authentication required." },
-                { status: 401 }
-            );
-        }
+        const { user: authUser, errorResponse } = await getAuthenticatedUser(request);
+        if (errorResponse) return errorResponse;
 
-        if (!authUser.isSuperAdmin && !authUser.isAcademyAdmin && !authUser.isBranchAdmin) {
+        if (!authUser?.isSuperAdmin) {
             return NextResponse.json(
-                { success: false, message: "Forbidden. Only administrators can upload product images." },
+                { success: false, message: "Forbidden. Only Super Admin can upload product images." },
                 { status: 403 }
             );
         }
@@ -286,14 +277,6 @@ export async function POST(request) {
             return NextResponse.json(
                 { success: false, message: "Product not found." },
                 { status: 404 }
-            );
-        }
-
-        if (!authUser.isSuperAdmin && products[0].academy_id && Number(products[0].academy_id) !== Number(authUser.academy_id)) {
-            await connection.rollback();
-            return NextResponse.json(
-                { success: false, message: "Forbidden. You can only upload images for your academy's products." },
-                { status: 403 }
             );
         }
 

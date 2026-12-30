@@ -22,23 +22,23 @@ import {
     XCircle,
 } from "lucide-react";
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useUser } from "../components/UserContext";
 import Pagination from "../components/Pagination";
 
 export default function ProductsPage() {
     const { user } = useUser();
     const isSuperAdmin = Boolean(
+        user?.isSuperAdmin ||
         Number(user?.role_id) === 1 ||
         String(user?.user_type || "").toLowerCase().includes("super")
     );
-    const userAcademyId = user?.academy_id;
 
     const [products, setProducts] = useState([]);
     const [page, setPage] = useState(1);
     const PAGE_SIZE = 10;
     const [categories, setCategories] = useState([]);
     const [branches, setBranches] = useState([]);
-    const [academies, setAcademies] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
     const [notice, setNotice] = useState(null);
@@ -46,7 +46,6 @@ export default function ProductsPage() {
     // Filters
     const [search, setSearch] = useState("");
     const [categoryFilter, setCategoryFilter] = useState("");
-    const [academyFilter, setAcademyFilter] = useState("");
     const [statusFilter, setStatusFilter] = useState("");
     const [reloadCount, setReloadCount] = useState(0);
 
@@ -62,7 +61,6 @@ export default function ProductsPage() {
 
     // Product Form
     const [formData, setFormData] = useState({
-        academy_id: "",
         category_id: "",
         product_name: "",
         slug: "",
@@ -76,45 +74,32 @@ export default function ProductsPage() {
     const [saving, setSaving] = useState(false);
     const [formError, setFormError] = useState("");
 
-    // Load filter options (categories, branches & academies)
+    // Load global categories and branches (Super Admin only)
     useEffect(() => {
+        if (!isSuperAdmin) return;
         (async () => {
             try {
-                const branchUrl = (!isSuperAdmin && userAcademyId)
-                    ? `/api/branch?academy_id=${userAcademyId}`
-                    : "/api/branch";
-                const catUrl = (!isSuperAdmin && userAcademyId)
-                    ? `/api/product-categories?academy_id=${userAcademyId}`
-                    : "/api/product-categories";
-
-                const requests = [
-                    fetch(catUrl),
-                    fetch(branchUrl),
-                ];
-
-                if (isSuperAdmin) {
-                    requests.push(fetch("/api/academies"));
-                }
-
-                const responses = await Promise.all(requests);
+                const responses = await Promise.all([
+                    fetch("/api/product-categories"),
+                    fetch("/api/branch"),
+                ]);
                 const catJson = await responses[0].json();
                 const brJson = await responses[1].json();
 
                 if (responses[0].ok && catJson.success) setCategories(catJson.data || []);
                 if (responses[1].ok && brJson.success) setBranches(brJson.data || []);
-
-                if (isSuperAdmin && responses[2]) {
-                    const acJson = await responses[2].json();
-                    if (responses[2].ok && acJson.success) setAcademies(acJson.data || []);
-                }
             } catch {
                 /* non-fatal */
             }
         })();
-    }, [isSuperAdmin, userAcademyId]);
+    }, [isSuperAdmin]);
 
-    // Load products
+    // Load global products
     useEffect(() => {
+        if (!isSuperAdmin) {
+            setLoading(false);
+            return;
+        }
         let cancelled = false;
 
         async function fetchProducts() {
@@ -125,7 +110,6 @@ export default function ProductsPage() {
                 if (search.trim()) params.set("search", search.trim());
                 if (categoryFilter) params.set("category_id", categoryFilter);
                 if (statusFilter !== "") params.set("status", statusFilter);
-                if (isSuperAdmin && academyFilter) params.set("academy_id", academyFilter);
 
                 const res = await fetch(`/api/products?${params.toString()}`);
                 const json = await res.json();
@@ -142,11 +126,11 @@ export default function ProductsPage() {
 
         fetchProducts();
         return () => { cancelled = true; };
-    }, [search, categoryFilter, academyFilter, statusFilter, reloadCount, isSuperAdmin]);
+    }, [search, categoryFilter, statusFilter, reloadCount, isSuperAdmin]);
 
     useEffect(() => {
         setPage(1);
-    }, [search, categoryFilter, academyFilter, statusFilter]);
+    }, [search, categoryFilter, statusFilter]);
 
     const totalPages = Math.ceil(products.length / PAGE_SIZE) || 1;
     const pagedProducts = products.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
@@ -165,7 +149,6 @@ export default function ProductsPage() {
     const handleOpenCreate = () => {
         setEditingProduct(null);
         setFormData({
-            academy_id: isSuperAdmin ? (academies[0]?.id ? String(academies[0].id) : "") : (userAcademyId ? String(userAcademyId) : ""),
             category_id: categories[0]?.id ? String(categories[0].id) : "",
             product_name: "",
             slug: "",
@@ -184,7 +167,6 @@ export default function ProductsPage() {
     const handleOpenEdit = (p) => {
         setEditingProduct(p);
         setFormData({
-            academy_id: p.academy_id ? String(p.academy_id) : (userAcademyId ? String(userAcademyId) : ""),
             category_id: p.category_id ? String(p.category_id) : "",
             product_name: p.product_name || "",
             slug: p.slug || "",
@@ -252,12 +234,7 @@ export default function ProductsPage() {
             const url = isEdit ? `/api/products/${editingProduct.id}` : "/api/products";
             const method = isEdit ? "PUT" : "POST";
 
-            const targetAcademyId = isSuperAdmin
-                ? (formData.academy_id ? Number(formData.academy_id) : null)
-                : (userAcademyId ? Number(userAcademyId) : null);
-
             const payload = {
-                academy_id: targetAcademyId,
                 category_id: formData.category_id ? Number(formData.category_id) : null,
                 product_name: formData.product_name.trim(),
                 slug: formData.slug.trim().toLowerCase(),
@@ -381,28 +358,48 @@ export default function ProductsPage() {
         }
     };
 
-    // Save Stock item
-    const handleUpdateStock = async (branchId, quantity, lowStockAlert) => {
-        if (!stockModalProduct) return;
+    // Save Shared Global Stock (Add Batch or Set Exact) + Sync Stock Ledger
+    const handleUpdateStock = async (quantity, lowStockAlert, mode = "set", notes = "") => {
+        if (!stockModalProduct) return false;
         try {
             const res = await fetch("/api/product-stock", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                     product_id: stockModalProduct.id,
-                    branch_id: branchId,
                     quantity: Number(quantity),
-                    low_stock_alert: Number(lowStockAlert || 5),
+                    low_stock_alert: Number(lowStockAlert ?? 5),
+                    mode,
+                    notes: notes?.trim() || undefined,
                 }),
             });
             const json = await res.json();
             if (!res.ok || !json.success) throw new Error(json.message || "Failed to update stock.");
 
-            handleOpenStock(stockModalProduct);
+            setNotice(json.message || `Stock synced across all academies & branches for "${stockModalProduct.product_name}".`);
+            setTimeout(() => setNotice(null), 3500);
+            await handleOpenStock(stockModalProduct);
+            setReloadCount((c) => c + 1);
+            return true;
         } catch (err) {
             alert(err.message);
+            return false;
         }
     };
+
+    if (user && !isSuperAdmin) {
+        return (
+            <div className="container-fluid py-4">
+                <div className="bg-white rounded-4 shadow-sm border p-5 text-center">
+                    <Package size={44} className="text-danger mb-3" />
+                    <h4 className="fw-bold text-dark">Super Admin Access Only</h4>
+                    <p className="text-muted small mb-0">
+                        Store Products are managed centrally by Super Admin and shown globally across the Web Portal and Flutter App.
+                    </p>
+                </div>
+            </div>
+        );
+    }
 
     return (
         <div className="container-fluid">
@@ -478,20 +475,6 @@ export default function ProductsPage() {
                             />
                         </div>
 
-                        {isSuperAdmin && (
-                            <select
-                                className="form-select"
-                                value={academyFilter}
-                                onChange={(e) => setAcademyFilter(e.target.value)}
-                                style={{ maxWidth: "200px" }}
-                            >
-                                <option value="">All Academies</option>
-                                {academies.map((ac) => (
-                                    <option key={ac.id} value={ac.id}>{ac.academy_name}</option>
-                                ))}
-                            </select>
-                        )}
-
                         <select
                             className="form-select"
                             value={categoryFilter}
@@ -515,11 +498,11 @@ export default function ProductsPage() {
                             <option value="0">Inactive</option>
                         </select>
 
-                        {(search || categoryFilter || academyFilter || statusFilter !== "") && (
+                        {(search || categoryFilter || statusFilter !== "") && (
                             <button
                                 type="button"
                                 className="btn btn-outline-secondary d-flex align-items-center gap-1"
-                                onClick={() => { setSearch(""); setCategoryFilter(""); setAcademyFilter(""); setStatusFilter(""); }}
+                                onClick={() => { setSearch(""); setCategoryFilter(""); setStatusFilter(""); }}
                             >
                                 <SearchSlash size={16} />
                                 <span>Reset</span>
@@ -557,7 +540,7 @@ export default function ProductsPage() {
                                     <th style={{ width: "50px" }} className="text-center">#</th>
                                     <th style={{ width: "190px" }} className="text-end pe-3">Actions</th>
                                     <th>Product Details</th>
-                                    <th>Academy</th>
+                                    <th>Catalog Scope</th>
                                     <th>Category</th>
                                     <th>Pricing</th>
                                     <th>Tax Rate</th>
@@ -623,7 +606,11 @@ export default function ProductsPage() {
                                                 </div>
                                                 <div>
                                                     <div className="fw-bold text-dark">{item.product_name}</div>
-                                                    <div className="small text-muted d-flex align-items-center gap-2">
+                                                    <div className="small text-muted d-flex flex-wrap align-items-center gap-2 mt-0.5">
+                                                        <span className="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-0.5 d-inline-flex align-items-center gap-1">
+                                                            <FolderTree size={11} />
+                                                            <span>{item.category_name || "Uncategorized"}</span>
+                                                        </span>
                                                         <span>Code: <code className="text-secondary">{item.product_code || "—"}</code></span>
                                                         <span>•</span>
                                                         <span className="text-truncate" style={{ maxWidth: "160px" }}>{item.slug}</span>
@@ -632,9 +619,9 @@ export default function ProductsPage() {
                                             </div>
                                         </td>
                                         <td>
-                                            <span className="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1 d-inline-flex align-items-center gap-1">
+                                            <span className="badge bg-success-subtle text-success border border-success-subtle px-2 py-1 d-inline-flex align-items-center gap-1">
                                                 <Building2 size={12} />
-                                                <span>{item.academy_name || "Unassigned"}</span>
+                                                <span>Global Catalog</span>
                                             </span>
                                         </td>
                                         <td>
@@ -736,30 +723,12 @@ export default function ProductsPage() {
                                     )}
 
                                     <div className="row g-3">
-                                        {isSuperAdmin ? (
-                                            <div className="col-12">
-                                                <label className="form-label small fw-semibold text-secondary">Academy <span className="text-danger ms-1">*</span></label>
-                                                <select
-                                                    className="form-select"
-                                                    required
-                                                    value={formData.academy_id}
-                                                    onChange={(e) => setFormData({ ...formData, academy_id: e.target.value })}
-                                                >
-                                                    <option value="">Select Academy</option>
-                                                    {academies.map((ac) => (
-                                                        <option key={ac.id} value={ac.id}>{ac.academy_name}</option>
-                                                    ))}
-                                                </select>
-                                                <div className="form-text small">This product will be strictly scoped to the selected academy.</div>
+                                        <div className="col-12">
+                                            <div className="p-2 px-3 rounded-3 bg-success-subtle border border-success-subtle d-flex align-items-center gap-2 small text-success fw-semibold">
+                                                <Building2 size={16} />
+                                                <span>Global Super Admin Catalog — Visible across all academies, Web Portal &amp; Flutter App</span>
                                             </div>
-                                        ) : (
-                                            <div className="col-12">
-                                                <div className="p-2 px-3 rounded-3 bg-light border d-flex align-items-center gap-2 small text-muted">
-                                                    <Building2 size={16} className="text-success" />
-                                                    <span>Academy: <strong>{user?.academy_name || "Current Academy"}</strong> (Scoped to your academy)</span>
-                                                </div>
-                                            </div>
-                                        )}
+                                        </div>
 
                                         <div className="col-md-8">
                                             <label className="form-label small fw-semibold text-secondary">Product Name <span className="text-danger ms-1">*</span></label>
@@ -998,7 +967,7 @@ export default function ProductsPage() {
                 </div>
             )}
 
-            {/* MODAL 3: MANAGE BRANCH STOCK */}
+            {/* MODAL 3: SHARED GLOBAL PRODUCT INVENTORY */}
             {stockModalProduct && (
                 <div
                     className="modal fade show d-block"
@@ -1011,64 +980,41 @@ export default function ProductsPage() {
                             <div className="modal-header bg-light border-bottom">
                                 <h5 className="modal-title fw-bold text-dark d-flex align-items-center gap-2">
                                     <Layers size={20} className="text-primary" />
-                                    <span>Branch Inventory: {stockModalProduct.product_name}</span>
+                                    <span>Inventory Management: {stockModalProduct.product_name}</span>
                                 </h5>
                                 <button type="button" className="btn-close" onClick={() => setStockModalProduct(null)} />
                             </div>
 
                             <div className="modal-body p-4">
-                                <p className="text-muted small mb-3">
-                                    Set the stock quantity available at each academy branch for in-person pickup or branch fulfillment.
-                                </p>
+                                <div className="p-2 px-3 mb-3 rounded-3 bg-success-subtle border border-success-subtle d-flex align-items-center gap-2 small text-success fw-semibold">
+                                    <Building2 size={16} className="flex-shrink-0" />
+                                    <span>
+                                        Shared Global Stock Pool — One combined quantity available across all academies &amp; branches ({branches.length} branches).
+                                    </span>
+                                </div>
 
-                                {(() => {
-                                    const modalBranches = branches.filter((b) => {
-                                        if (stockModalProduct?.academy_id) {
-                                            return Number(b.academy_id) === Number(stockModalProduct.academy_id);
-                                        }
-                                        return true;
-                                    });
-
-                                    if (modalBranches.length === 0) {
-                                        return (
-                                            <div className="alert alert-warning small">
-                                                No branches registered for this academy yet.
-                                            </div>
-                                        );
-                                    }
-
-                                    return (
-                                        <div className="table-responsive">
-                                            <table className="table table-bordered align-middle">
-                                                <thead className="table-light small text-uppercase">
-                                                    <tr>
-                                                        <th>Branch</th>
-                                                        <th style={{ width: "130px" }}>Quantity</th>
-                                                        <th style={{ width: "130px" }}>Low Stock Alert</th>
-                                                        <th style={{ width: "120px" }}>Status</th>
-                                                        <th style={{ width: "100px" }} className="text-end">Save</th>
-                                                    </tr>
-                                                </thead>
-                                                <tbody>
-                                                    {modalBranches.map((b) => {
-                                                        const stockRow = productStockList.find((s) => Number(s.branch_id) === Number(b.id));
-                                                        return (
-                                                            <BranchStockRow
-                                                                key={b.id}
-                                                                branch={b}
-                                                                currentStock={stockRow}
-                                                                onSave={handleUpdateStock}
-                                                            />
-                                                        );
-                                                    })}
-                                                </tbody>
-                                            </table>
-                                        </div>
-                                    );
-                                })()}
+                                {loadingStock ? (
+                                    <div className="text-center py-4">
+                                        <div className="spinner-border text-primary spinner-border-sm me-2" />
+                                        <span className="text-muted small">Loading current inventory...</span>
+                                    </div>
+                                ) : (
+                                    <GlobalProductStockRow
+                                        product={stockModalProduct}
+                                        stockList={productStockList}
+                                        branchCount={branches.length}
+                                        onSave={handleUpdateStock}
+                                    />
+                                )}
                             </div>
 
-                            <div className="modal-footer bg-light border-top">
+                            <div className="modal-footer bg-light border-top d-flex justify-content-between align-items-center">
+                                <Link
+                                    href={`/next_panel/product-stock-ledger?product_id=${stockModalProduct.id}`}
+                                    className="btn btn-outline-primary btn-sm"
+                                >
+                                    View Monthly Stock &amp; Sales Ledger
+                                </Link>
                                 <button
                                     type="button"
                                     className="btn btn-secondary px-4"
@@ -1085,73 +1031,152 @@ export default function ProductsPage() {
     );
 }
 
-// Sub-component for inline branch stock row
-function BranchStockRow({ branch, currentStock, onSave }) {
-    const [qty, setQty] = useState(currentStock?.quantity ?? 0);
-    const [alertThreshold, setAlertThreshold] = useState(currentStock?.low_stock_alert ?? 5);
+// Unified shared global inventory editor (supports Add Batch +Qty and Set Exact =Qty)
+function GlobalProductStockRow({ product, stockList, branchCount, onSave }) {
+    const currentQty =
+        stockList.length > 0
+            ? Number(stockList[0]?.quantity ?? 0)
+            : Number(product?.stock_quantity ?? product?.total_stock ?? 0);
+    const currentAlert =
+        stockList.length > 0
+            ? Number(stockList[0]?.low_stock_alert ?? 5)
+            : Number(product?.low_stock_alert ?? 5);
+
+    const [mode, setMode] = useState(currentQty === 0 ? "set" : "add");
+    const [qtyInput, setQtyInput] = useState(currentQty === 0 ? 0 : 10);
+    const [alertThreshold, setAlertThreshold] = useState(currentAlert);
+    const [notes, setNotes] = useState("");
+    const [saving, setSaving] = useState(false);
     const [saved, setSaved] = useState(false);
 
     useEffect(() => {
-        setQty(currentStock?.quantity ?? 0);
-        setAlertThreshold(currentStock?.low_stock_alert ?? 5);
-    }, [currentStock]);
+        setMode(currentQty === 0 ? "set" : "add");
+        setQtyInput(currentQty === 0 ? 0 : 10);
+        setAlertThreshold(currentAlert);
+        setNotes("");
+    }, [currentQty, currentAlert, product?.id]);
+
+    const parsedInput = Math.max(0, Number(qtyInput) || 0);
+    const resultingQty = mode === "add" ? currentQty + parsedInput : parsedInput;
 
     const handleRowSave = async () => {
-        await onSave(branch.id, qty, alertThreshold);
-        setSaved(true);
-        setTimeout(() => setSaved(false), 2000);
+        if (mode === "add" && parsedInput <= 0) {
+            alert("Enter a positive quantity to add.");
+            return;
+        }
+        setSaving(true);
+        const ok = await onSave(parsedInput, alertThreshold, mode, notes);
+        setSaving(false);
+        if (ok) {
+            setSaved(true);
+            setNotes("");
+            setTimeout(() => setSaved(false), 2500);
+        }
     };
 
     const statusBadge =
-        Number(qty) <= 0
+        resultingQty <= 0
             ? "bg-danger"
-            : Number(qty) <= Number(alertThreshold)
+            : resultingQty <= Number(alertThreshold)
             ? "bg-warning text-dark"
             : "bg-success";
 
     const statusText =
-        Number(qty) <= 0
+        resultingQty <= 0
             ? "Out of Stock"
-            : Number(qty) <= Number(alertThreshold)
+            : resultingQty <= Number(alertThreshold)
             ? "Low Stock"
             : "In Stock";
 
     return (
-        <tr>
-            <td>
-                <div className="fw-semibold text-dark">{branch.branch_name}</div>
-                <div className="small text-muted">{branch.city || "Branch"}</div>
-            </td>
-            <td>
-                <input
-                    type="number"
-                    min="0"
-                    className="form-control form-control-sm"
-                    value={qty}
-                    onChange={(e) => setQty(e.target.value)}
-                />
-            </td>
-            <td>
-                <input
-                    type="number"
-                    min="0"
-                    className="form-control form-control-sm"
-                    value={alertThreshold}
-                    onChange={(e) => setAlertThreshold(e.target.value)}
-                />
-            </td>
-            <td>
-                <span className={`badge ${statusBadge} small`}>{statusText}</span>
-            </td>
-            <td className="text-end">
-                <button
-                    type="button"
-                    className={`btn btn-sm ${saved ? "btn-success" : "btn-primary"} px-3`}
-                    onClick={handleRowSave}
-                >
-                    {saved ? "Saved" : "Update"}
-                </button>
-            </td>
-        </tr>
+        <div className="border rounded-4 p-3 bg-light-subtle">
+            <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 pb-3 border-bottom">
+                <div>
+                    <div className="fw-bold text-dark fs-6">{product?.product_name}</div>
+                    <div className="small text-muted">
+                        {product?.category_name ? `${product.category_name} • ` : ""}
+                        {product?.product_code ? `SKU: ${product.product_code} • ` : ""}
+                        Shared Across {branchCount} Branches
+                    </div>
+                </div>
+                <div className="d-flex align-items-center gap-2">
+                    <span className="badge bg-white text-dark border px-3 py-2 small">
+                        Current Stock: <strong>{currentQty}</strong>
+                    </span>
+                    <span className={`badge ${statusBadge} px-3 py-2`}>{statusText}</span>
+                </div>
+            </div>
+
+            <div className="row g-3 align-items-end">
+                <div className="col-12 col-sm-4">
+                    <label className="form-label small fw-semibold text-secondary mb-1">Update Mode</label>
+                    <select
+                        className="form-select form-select-sm"
+                        value={mode}
+                        onChange={(e) => {
+                            const nextMode = e.target.value;
+                            setMode(nextMode);
+                            setQtyInput(nextMode === "add" ? 10 : currentQty);
+                        }}
+                        disabled={saving}
+                    >
+                        <option value="add">Add Stock (+Qty)</option>
+                        <option value="set">Set Total Stock (=Qty)</option>
+                    </select>
+                </div>
+
+                <div className="col-6 col-sm-4">
+                    <label className="form-label small fw-semibold text-secondary mb-1">
+                        {mode === "add" ? "Add Quantity (+)" : "Total Quantity"}
+                    </label>
+                    <input
+                        type="number"
+                        min={mode === "add" ? "1" : "0"}
+                        className="form-control form-control-sm"
+                        value={qtyInput}
+                        onChange={(e) => setQtyInput(e.target.value)}
+                        disabled={saving}
+                    />
+                </div>
+
+                <div className="col-6 col-sm-4">
+                    <label className="form-label small fw-semibold text-secondary mb-1">Low Stock Alert</label>
+                    <input
+                        type="number"
+                        min="0"
+                        className="form-control form-control-sm"
+                        value={alertThreshold}
+                        onChange={(e) => setAlertThreshold(e.target.value)}
+                        disabled={saving}
+                    />
+                </div>
+
+                <div className="col-12 col-sm-8">
+                    <label className="form-label small fw-semibold text-secondary mb-1">Batch Note (for Monthly Ledger)</label>
+                    <input
+                        type="text"
+                        className="form-control form-control-sm"
+                        placeholder="e.g. Fresh Dec restock +20 units"
+                        value={notes}
+                        onChange={(e) => setNotes(e.target.value)}
+                        disabled={saving}
+                    />
+                </div>
+
+                <div className="col-12 col-sm-4 d-flex align-items-center justify-content-between gap-2">
+                    <div className="small text-muted">
+                        New Total: <strong className="text-dark">{resultingQty}</strong>
+                    </div>
+                    <button
+                        type="button"
+                        className={`btn btn-sm ${saved ? "btn-success" : "btn-primary"} px-3 fw-semibold`}
+                        onClick={handleRowSave}
+                        disabled={saving}
+                    >
+                        {saving ? "Saving..." : saved ? "Saved!" : mode === "add" ? `Add +${parsedInput}` : "Save Stock"}
+                    </button>
+                </div>
+            </div>
+        </div>
     );
 }

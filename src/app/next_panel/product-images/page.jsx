@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useUser } from "../components/UserContext";
 import Pagination from "../components/Pagination";
 import {
     Check,
@@ -27,6 +28,12 @@ import {
 } from "lucide-react";
 
 export default function ProductImagesPage() {
+    const { user } = useUser();
+    const isSuperAdmin = Boolean(
+        user?.isSuperAdmin ||
+        Number(user?.role_id) === 1 ||
+        String(user?.user_type || "").toLowerCase().includes("super")
+    );
     const [images, setImages] = useState([]);
     const [page, setPage] = useState(1);
     const PAGE_SIZE = 12;
@@ -61,12 +68,13 @@ export default function ProductImagesPage() {
     // Lightbox preview modal
     const [lightboxImage, setLightboxImage] = useState(null);
 
-    // Load products list for dropdown filters
+    // Load products list for dropdown filters (Super Admin only)
     useEffect(() => {
+        if (!isSuperAdmin) return;
         let isMounted = true;
         async function fetchProducts() {
             try {
-                const res = await fetch("/api/products?status=1");
+                const res = await fetch("/api/products");
                 const json = await res.json();
                 if (isMounted && res.ok && json.success) {
                     setProducts(json.data || []);
@@ -79,10 +87,14 @@ export default function ProductImagesPage() {
         return () => {
             isMounted = false;
         };
-    }, []);
+    }, [isSuperAdmin]);
 
     // Load Images
     useEffect(() => {
+        if (!isSuperAdmin) {
+            setLoading(false);
+            return;
+        }
         let cancelled = false;
 
         async function loadImages() {
@@ -114,7 +126,7 @@ export default function ProductImagesPage() {
         return () => {
             cancelled = true;
         };
-    }, [search, selectedProductId, primaryFilter, statusFilter, reloadCount]);
+    }, [search, selectedProductId, primaryFilter, statusFilter, reloadCount, isSuperAdmin]);
 
     useEffect(() => {
         setPage(1);
@@ -297,6 +309,20 @@ export default function ProductImagesPage() {
         const uniqueProducts = new Set(images.map((i) => i.product_id)).size;
         return { total, primary, active, uniqueProducts };
     }, [images]);
+
+    if (user && !isSuperAdmin) {
+        return (
+            <div className="container-fluid py-4">
+                <div className="bg-white rounded-4 shadow-sm border p-5 text-center">
+                    <ImageIcon size={44} className="text-danger mb-3" />
+                    <h4 className="fw-bold text-dark">Super Admin Access Only</h4>
+                    <p className="text-muted small mb-0">
+                        Product Images are managed centrally by Super Admin as part of the Global Product Master.
+                    </p>
+                </div>
+            </div>
+        );
+    }
 
     return (
         <div className="container-fluid">
@@ -877,7 +903,7 @@ export default function ProductImagesPage() {
                 <div
                     className="modal show d-block"
                     tabIndex="-1"
-                    style={{ backgroundColor: "rgba(0,0,0,0.8)", zIndex: 1060 }}
+                    style={{ backgroundColor: "rgba(0,0,0,0.8)", zIndex: 2060 }}
                     onClick={() => setLightboxImage(null)}
                 >
                     <div

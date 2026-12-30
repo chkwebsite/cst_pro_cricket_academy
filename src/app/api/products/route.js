@@ -18,9 +18,8 @@ export async function GET(request) {
         const authResult = isPublicScope ? null : await getAuthenticatedUser(request);
         const authUser = isPublicScope
             ? null
-            : (authResult?.user?.id ? authResult.user : (authResult?.id ? authResult : null));
+            : (authResult?.errorResponse ? null : (authResult?.user?.id ? authResult.user : (authResult?.id ? authResult : null)));
 
-        const academyId = searchParams.get("academy_id");
         const categoryId = searchParams.get("category_id");
         const slug = searchParams.get("slug")?.trim();
         const search = searchParams.get("search")?.trim();
@@ -34,7 +33,8 @@ export async function GET(request) {
 SELECT
     p.id,
     p.academy_id,
-    COALESCE(ac.academy_name, 'CST Pro Cricket Academy') AS academy_name,
+    p.is_global,
+    'Global Catalog (Super Admin)' AS academy_name,
     p.category_id,
     p.product_name,
     p.slug,
@@ -56,16 +56,16 @@ SELECT
         (SELECT pi.image_path FROM cst_product_images pi WHERE pi.product_id = p.id AND pi.status = 1 ORDER BY pi.sort_order ASC, pi.id ASC LIMIT 1),
         c.category_image
     ) AS primary_image,
-    COALESCE((SELECT SUM(GREATEST(0, s.quantity - s.reserved_quantity)) FROM cst_product_stock s WHERE s.product_id = p.id), 0) AS total_stock,
-    (
-        SELECT GROUP_CONCAT(DISTINCT CONCAT(b.branch_name, IF(b.city IS NOT NULL AND b.city != '', CONCAT(' (', b.city, ')'), '')) SEPARATOR ', ')
-        FROM cst_product_stock s
-        JOIN cst_branch b ON b.id = s.branch_id
-        WHERE s.product_id = p.id AND (s.quantity - s.reserved_quantity) > 0 AND b.status = 1 AND b.is_deleted = 0
-    ) AS available_branches
+    COALESCE(p.stock_quantity, 0) AS stock_quantity,
+    COALESCE(p.reserved_quantity, 0) AS reserved_quantity,
+    COALESCE(p.low_stock_alert, 5) AS low_stock_alert,
+    GREATEST(0, COALESCE(p.stock_quantity, 0) - COALESCE(p.reserved_quantity, 0)) AS total_stock,
+    CASE
+        WHEN GREATEST(0, COALESCE(p.stock_quantity, 0) - COALESCE(p.reserved_quantity, 0)) > 0 THEN
+            CONCAT('Shared Global Pool (', (SELECT COUNT(*) FROM cst_branch b WHERE b.status = 1 AND b.is_deleted = 0), ' branches)')
+        ELSE NULL
+    END AS available_branches
 FROM cst_products p
-LEFT JOIN cst_academy ac
-    ON ac.id = p.academy_id
 LEFT JOIN cst_product_categories c
     ON c.id = p.category_id
 WHERE p.is_deleted = 0
@@ -73,47 +73,10 @@ WHERE p.is_deleted = 0
 
         const params = [];
 
-        // Tenant scope check: strict academy-wise isolation
-        if (authUser) {
-            if (authUser.isSuperAdmin) {
-                // Super Admin can filter by academy if requested, otherwise sees all
-                if (academyId !== null && academyId !== "" && academyId !== undefined) {
-                    if (academyId === "null") {
-                        sql += " AND p.academy_id IS NULL";
-                    } else {
-                        const value = Number(academyId);
-                        if (!Number.isInteger(value) || value <= 0) {
-                            return NextResponse.json(
-                                { success: false, message: "Invalid academy_id." },
-                                { status: 400 }
-                            );
-                        }
-                        sql += " AND p.academy_id = ?";
-                        params.push(value);
-                    }
-                }
-            } else if (authUser.academy_id) {
-                // Non-super admins strictly see ONLY their own academy's products!
-                sql += " AND p.academy_id = ?";
-                params.push(authUser.academy_id);
-            }
-        } else {
-            // Public viewing - only show active products
+        // All products belong to the global Super Admin catalog:
+        // Public storefronts, Flutter app & non-super-admins receive all active products globally.
+        if (!authUser || !authUser.isSuperAdmin) {
             sql += " AND p.status = 1";
-            if (academyId !== null && academyId !== "" && academyId !== undefined) {
-                if (academyId === "null") {
-                    sql += " AND p.academy_id IS NULL";
-                } else {
-                    const value = Number(academyId);
-                    if (Number.isInteger(value) && value > 0) {
-                        sql += " AND p.academy_id = ?";
-                        params.push(value);
-                    }
-                }
-            } else {
-                // Default public storefront to main academy or unassigned
-                sql += " AND (p.academy_id = 1 OR p.academy_id IS NULL)";
-            }
         }
 
         // Exact slug filter
@@ -246,22 +209,16 @@ AND (
     }
 }
 
-// POST: Create product
+// POST: Create product (Super Admin Only - Global Catalog)
 export async function POST(request) {
     try {
         await ensureEcommerceTables();
-        const authResult = await getAuthenticatedUser(request);
-        const authUser = authResult?.user?.id ? authResult.user : (authResult?.id ? authResult : null);
-        if (!authUser) {
-            return NextResponse.json(
-                { success: false, message: "Unauthorized. Authentication required." },
-                { status: 401 }
-            );
-        }
+        const { user: authUser, errorResponse } = await getAuthenticatedUser(request);
+        if (errorResponse) return errorResponse;
 
-        if (!authUser.isSuperAdmin && !authUser.isAcademyAdmin && !authUser.isBranchAdmin) {
+        if (!authUser?.isSuperAdmin) {
             return NextResponse.json(
-                { success: false, message: "Forbidden. Only administrators can create products." },
+                { success: false, message: "Forbidden. Only Super Admin can create products." },
                 { status: 403 }
             );
         }
@@ -269,7 +226,6 @@ export async function POST(request) {
         const body = await request.json();
 
         const {
-            academy_id,
             category_id,
             product_name,
             slug,
@@ -335,22 +291,10 @@ export async function POST(request) {
             return parsed;
         };
 
-        let academyId;
+        const academyId = null;
         let categoryId;
 
         try {
-            if (!authUser.isSuperAdmin) {
-                // Strictly enforce the user's own academy
-                academyId = authUser.academy_id;
-                if (!academyId) {
-                    return NextResponse.json(
-                        { success: false, message: "User is not assigned to an academy." },
-                        { status: 400 }
-                    );
-                }
-            } else {
-                academyId = parseNullableId(academy_id, "academy_id") || authUser.academy_id || 1;
-            }
             categoryId = parseNullableId(category_id, "category_id");
         } catch (error) {
             return NextResponse.json(
@@ -441,6 +385,7 @@ export async function POST(request) {
             `INSERT INTO cst_products
     (
         academy_id,
+        is_global,
         category_id,
         product_name,
         slug,
@@ -451,9 +396,11 @@ export async function POST(request) {
         tax_percent,
         available_sizes,
         available_colors,
-        status
+        status,
+        created_by,
+        updated_by
     )
-VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+VALUES(?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             [
                 academyId,
                 categoryId,
@@ -467,6 +414,8 @@ VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
                 availableSizes,
                 availableColors,
                 productStatus,
+                authUser.id,
+                authUser.id,
             ]
         );
 

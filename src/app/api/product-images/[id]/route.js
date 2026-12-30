@@ -106,14 +106,13 @@ export async function GET(request, context) {
         }
 
         const imageRecord = rows[0];
-        const authUser = await getAuthenticatedUser(request);
-        if (authUser && !authUser.isSuperAdmin) {
-            if (imageRecord.academy_id && authUser.academy_id && Number(imageRecord.academy_id) !== Number(authUser.academy_id)) {
-                return NextResponse.json(
-                    { success: false, message: "Forbidden. Image belongs to another academy's product." },
-                    { status: 403 }
-                );
-            }
+        const authResult = await getAuthenticatedUser(request);
+        const authUser = authResult?.errorResponse ? null : authResult?.user;
+        if ((!authUser || !authUser.isSuperAdmin) && Number(imageRecord.status) !== 1) {
+            return NextResponse.json(
+                { success: false, message: "Product image not found." },
+                { status: 404 }
+            );
         }
 
         return NextResponse.json({
@@ -130,23 +129,18 @@ export async function GET(request, context) {
     }
 }
 
-// PUT: Update image details or replace image
+// PUT: Update image details or replace image (Super Admin Only)
 export async function PUT(request, context) {
     let newImagePath = null;
     let connection;
 
     try {
-        const authUser = await getAuthenticatedUser(request);
-        if (!authUser) {
-            return NextResponse.json(
-                { success: false, message: "Unauthorized. Authentication required." },
-                { status: 401 }
-            );
-        }
+        const { user: authUser, errorResponse } = await getAuthenticatedUser(request);
+        if (errorResponse) return errorResponse;
 
-        if (!authUser.isSuperAdmin && !authUser.isAcademyAdmin && !authUser.isBranchAdmin) {
+        if (!authUser?.isSuperAdmin) {
             return NextResponse.json(
-                { success: false, message: "Forbidden. Only administrators can update product images." },
+                { success: false, message: "Forbidden. Only Super Admin can update product images." },
                 { status: 403 }
             );
         }
@@ -237,14 +231,6 @@ export async function PUT(request, context) {
         }
 
         const existing = rows[0];
-
-        if (!authUser.isSuperAdmin && Number(existing.academy_id) !== Number(authUser.academy_id)) {
-            await connection.rollback();
-            return NextResponse.json(
-                { success: false, message: "Forbidden. You can only update images for your academy's products." },
-                { status: 403 }
-            );
-        }
 
         let imagePath = existing.image_path;
 
@@ -343,22 +329,17 @@ export async function PUT(request, context) {
     }
 }
 
-// DELETE: Delete image record and its local file
+// DELETE: Delete image record and its local file (Super Admin Only)
 export async function DELETE(request, context) {
     let connection;
 
     try {
-        const authUser = await getAuthenticatedUser(request);
-        if (!authUser) {
-            return NextResponse.json(
-                { success: false, message: "Unauthorized. Authentication required." },
-                { status: 401 }
-            );
-        }
+        const { user: authUser, errorResponse } = await getAuthenticatedUser(request);
+        if (errorResponse) return errorResponse;
 
-        if (!authUser.isSuperAdmin && !authUser.isAcademyAdmin && !authUser.isBranchAdmin) {
+        if (!authUser?.isSuperAdmin) {
             return NextResponse.json(
-                { success: false, message: "Forbidden. Only administrators can delete product images." },
+                { success: false, message: "Forbidden. Only Super Admin can delete product images." },
                 { status: 403 }
             );
         }
@@ -391,14 +372,6 @@ export async function DELETE(request, context) {
             return NextResponse.json(
                 { success: false, message: "Product image not found." },
                 { status: 404 }
-            );
-        }
-
-        if (!authUser.isSuperAdmin && Number(rows[0].academy_id) !== Number(authUser.academy_id)) {
-            await connection.rollback();
-            return NextResponse.json(
-                { success: false, message: "Forbidden. You can only delete images for your academy's products." },
-                { status: 403 }
             );
         }
 

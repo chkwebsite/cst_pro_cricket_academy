@@ -600,7 +600,7 @@ export async function GET(request) {
             };
         });
 
-        // 6. Fetch Enrolled Teams
+        // 6. Fetch Enrolled Teams (Academy/Club Squads + Tournament Squads + Match Squad Fallback)
         let allEnrolledTeams = [];
         try {
             const [regularTeams] = await connection.query(
@@ -609,16 +609,24 @@ export async function GET(request) {
                     tp.team_id,
                     tp.jersey_no,
                     tp.player_role,
+                    tp.joined_date,
+                    tp.status,
                     t.team_name,
                     t.team_code,
-                    t.team_logo,
+                    t.team_type,
+                    t.category AS team_category,
+                    t.age_group,
+                    a.academy_name,
                     b.branch_name,
                     'Club / Academy Team' AS category
                  FROM cst_team_players tp
                  INNER JOIN cst_teams t ON t.id = tp.team_id
+                 LEFT JOIN cst_academy a ON a.id = t.academy_id
                  LEFT JOIN cst_branch b ON b.id = t.branch_id
                  WHERE tp.user_id = ?
-                   AND tp.is_deleted = 0 AND t.is_deleted = 0`,
+                   AND tp.is_deleted = 0
+                   AND COALESCE(tp.status, 1) = 1
+                   AND t.is_deleted = 0`,
                 [user.id]
             );
 
@@ -630,7 +638,11 @@ export async function GET(request) {
                     ttp.player_role,
                     tm.team_name,
                     tm.team_code,
-                    tm.team_logo,
+                    tm.team_type,
+                    tm.category AS team_category,
+                    tm.age_group,
+                    a.academy_name,
+                    b.branch_name,
                     t.tournament_name,
                     t.id AS tournament_id,
                     'Tournament Squad' AS category
@@ -638,16 +650,70 @@ export async function GET(request) {
                  INNER JOIN cst_tournament_teams tt ON tt.id = ttp.tournament_team_id
                  INNER JOIN cst_teams tm ON tm.id = tt.team_id
                  INNER JOIN cst_tournaments t ON t.id = tt.tournament_id
+                 LEFT JOIN cst_academy a ON a.id = tm.academy_id
+                 LEFT JOIN cst_branch b ON b.id = tm.branch_id
                  WHERE ttp.user_id = ?
-                   AND ttp.is_deleted = 0 AND tt.is_deleted = 0`,
+                   AND ttp.is_deleted = 0
+                   AND COALESCE(ttp.status, 1) = 1
+                   AND tt.is_deleted = 0
+                   AND tm.is_deleted = 0
+                   AND t.is_deleted = 0`,
                 [user.id]
             );
 
-            const combinedTeams = [...regularTeams, ...tournamentTeams];
+            const [matchSquadTeams] = await connection.query(
+                `SELECT 
+                    mp.id AS membership_id,
+                    mp.team_id,
+                    NULL AS jersey_no,
+                    CASE 
+                        WHEN mp.captain = 1 THEN 'Captain'
+                        WHEN mp.vice_captain = 1 THEN 'Vice Captain'
+                        WHEN mp.wicket_keeper = 1 THEN 'Wicket Keeper'
+                        WHEN mp.substitute = 1 THEN 'Substitute'
+                        WHEN mp.playing_11 = 1 THEN 'Playing XI'
+                        ELSE 'Squad Member'
+                    END AS player_role,
+                    t.team_name,
+                    t.team_code,
+                    t.team_type,
+                    t.category AS team_category,
+                    t.age_group,
+                    a.academy_name,
+                    b.branch_name,
+                    'Match Squad' AS category
+                 FROM cst_match_players mp
+                 INNER JOIN cst_teams t ON t.id = mp.team_id
+                 LEFT JOIN cst_academy a ON a.id = t.academy_id
+                 LEFT JOIN cst_branch b ON b.id = t.branch_id
+                 WHERE mp.user_id = ?
+                   AND mp.team_id IS NOT NULL
+                   AND t.is_deleted = 0
+                 ORDER BY mp.id DESC`,
+                [user.id]
+            );
+
+            const combinedTeams = [...regularTeams, ...tournamentTeams, ...matchSquadTeams];
             const teamMap = new Map();
             for (const item of combinedTeams) {
-                if (!teamMap.has(item.team_id)) {
-                    teamMap.set(item.team_id, item);
+                const tid = Number(item.team_id);
+                if (!teamMap.has(tid)) {
+                    teamMap.set(tid, {
+                        ...item,
+                        categories: item.category ? [item.category] : [],
+                    });
+                } else {
+                    const existing = teamMap.get(tid);
+                    if (item.category && !existing.categories.includes(item.category)) {
+                        existing.categories.push(item.category);
+                    }
+                    if (!existing.jersey_no && item.jersey_no) existing.jersey_no = item.jersey_no;
+                    if ((!existing.player_role || existing.player_role === "Player" || existing.player_role === "Squad Member") && item.player_role) {
+                        existing.player_role = item.player_role;
+                    }
+                    if (!existing.tournament_name && item.tournament_name) {
+                        existing.tournament_name = item.tournament_name;
+                    }
                 }
             }
             allEnrolledTeams = Array.from(teamMap.values());

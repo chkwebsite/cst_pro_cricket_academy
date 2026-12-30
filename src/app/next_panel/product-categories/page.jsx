@@ -22,14 +22,12 @@ import Pagination from "../components/Pagination";
 export default function ProductCategoriesPage() {
     const { user } = useUser();
     const isSuperAdmin = Boolean(
+        user?.isSuperAdmin ||
         Number(user?.role_id) === 1 ||
         String(user?.user_type || "").toLowerCase().includes("super")
     );
-    const userAcademyId = user?.academy_id;
 
     const [categories, setCategories] = useState([]);
-    const [academies, setAcademies] = useState([]);
-    const [academyFilter, setAcademyFilter] = useState("");
     const [page, setPage] = useState(1);
     const PAGE_SIZE = 10;
     const [loading, setLoading] = useState(true);
@@ -45,7 +43,6 @@ export default function ProductCategoriesPage() {
     const [modalOpen, setModalOpen] = useState(false);
     const [editingCategory, setEditingCategory] = useState(null);
     const [formData, setFormData] = useState({
-        academy_id: "",
         category_name: "",
         slug: "",
         description: "",
@@ -57,22 +54,12 @@ export default function ProductCategoriesPage() {
     const [saving, setSaving] = useState(false);
     const [formError, setFormError] = useState("");
 
-    // Load Academies for Super Admin
+    // Load global categories (Super Admin only)
     useEffect(() => {
-        if (!isSuperAdmin) return;
-        (async () => {
-            try {
-                const res = await fetch("/api/academies");
-                const json = await res.json();
-                if (res.ok && json.success) setAcademies(json.data || []);
-            } catch {
-                /* non-fatal */
-            }
-        })();
-    }, [isSuperAdmin]);
-
-    // Load categories
-    useEffect(() => {
+        if (!isSuperAdmin) {
+            setLoading(false);
+            return;
+        }
         let cancelled = false;
 
         async function loadData() {
@@ -82,7 +69,6 @@ export default function ProductCategoriesPage() {
                 const params = new URLSearchParams();
                 if (search.trim()) params.set("search", search.trim());
                 if (statusFilter !== "") params.set("status", statusFilter);
-                if (isSuperAdmin && academyFilter) params.set("academy_id", academyFilter);
 
                 const res = await fetch(`/api/product-categories?${params.toString()}`);
                 const json = await res.json();
@@ -101,11 +87,11 @@ export default function ProductCategoriesPage() {
 
         loadData();
         return () => { cancelled = true; };
-    }, [search, statusFilter, academyFilter, reloadCount, isSuperAdmin]);
+    }, [search, statusFilter, reloadCount, isSuperAdmin]);
 
     useEffect(() => {
         setPage(1);
-    }, [search, statusFilter, academyFilter]);
+    }, [search, statusFilter]);
 
     const totalPages = Math.ceil(categories.length / PAGE_SIZE) || 1;
     const pagedCategories = categories.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
@@ -124,7 +110,6 @@ export default function ProductCategoriesPage() {
     const handleOpenCreate = () => {
         setEditingCategory(null);
         setFormData({
-            academy_id: isSuperAdmin ? (academies[0]?.id ? String(academies[0].id) : "") : (userAcademyId ? String(userAcademyId) : ""),
             category_name: "",
             slug: "",
             description: "",
@@ -141,7 +126,6 @@ export default function ProductCategoriesPage() {
     const handleOpenEdit = (item) => {
         setEditingCategory(item);
         setFormData({
-            academy_id: item.academy_id ? String(item.academy_id) : (userAcademyId ? String(userAcademyId) : ""),
             category_name: item.category_name || "",
             slug: item.slug || "",
             description: item.description || "",
@@ -214,13 +198,6 @@ export default function ProductCategoriesPage() {
                 body.append("category_image", formData.image);
             }
 
-            const targetAcademyId = isSuperAdmin
-                ? (formData.academy_id ? Number(formData.academy_id) : "")
-                : (userAcademyId ? Number(userAcademyId) : "");
-            if (targetAcademyId) {
-                body.append("academy_id", String(targetAcademyId));
-            }
-
             const isEdit = Boolean(editingCategory);
             const url = isEdit ? `/api/product-categories/${editingCategory.id}` : "/api/product-categories";
             const method = isEdit ? "PUT" : "POST";
@@ -242,6 +219,20 @@ export default function ProductCategoriesPage() {
             setSaving(false);
         }
     };
+
+    if (user && !isSuperAdmin) {
+        return (
+            <div className="container-fluid py-4">
+                <div className="bg-white rounded-4 shadow-sm border p-5 text-center">
+                    <FolderTree size={44} className="text-danger mb-3" />
+                    <h4 className="fw-bold text-dark">Super Admin Access Only</h4>
+                    <p className="text-muted small mb-0">
+                        Product Categories are managed centrally by Super Admin and published globally across the Web Portal and Flutter App.
+                    </p>
+                </div>
+            </div>
+        );
+    }
 
     return (
         <div className="container-fluid">
@@ -317,20 +308,6 @@ export default function ProductCategoriesPage() {
                             />
                         </div>
 
-                        {isSuperAdmin && (
-                            <select
-                                className="form-select"
-                                value={academyFilter}
-                                onChange={(e) => setAcademyFilter(e.target.value)}
-                                style={{ maxWidth: "200px" }}
-                            >
-                                <option value="">All Academies</option>
-                                {academies.map((ac) => (
-                                    <option key={ac.id} value={ac.id}>{ac.academy_name}</option>
-                                ))}
-                            </select>
-                        )}
-
                         <select
                             className="form-select"
                             value={statusFilter}
@@ -342,11 +319,11 @@ export default function ProductCategoriesPage() {
                             <option value="0">Inactive</option>
                         </select>
 
-                        {(search || academyFilter || statusFilter !== "") && (
+                        {(search || statusFilter !== "") && (
                             <button
                                 type="button"
                                 className="btn btn-outline-secondary d-flex align-items-center gap-1"
-                                onClick={() => { setSearch(""); setAcademyFilter(""); setStatusFilter(""); }}
+                                onClick={() => { setSearch(""); setStatusFilter(""); }}
                             >
                                 <SearchSlash size={16} />
                                 <span>Reset</span>
@@ -385,7 +362,7 @@ export default function ProductCategoriesPage() {
                                     <th style={{ width: "120px" }} className="text-end pe-3">Actions</th>
                                     <th style={{ width: "70px" }}>Image</th>
                                     <th>Category Name</th>
-                                    <th>Academy</th>
+                                    <th>Catalog Scope</th>
                                     <th>Slug</th>
                                     <th>Description</th>
                                     <th className="text-center">Sort Order</th>
@@ -439,9 +416,9 @@ export default function ProductCategoriesPage() {
                                             <span className="text-muted small">ID: #{item.id}</span>
                                         </td>
                                         <td>
-                                            <span className="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1 d-inline-flex align-items-center gap-1">
+                                            <span className="badge bg-success-subtle text-success border border-success-subtle px-2 py-1 d-inline-flex align-items-center gap-1">
                                                 <Building2 size={12} />
-                                                <span>{item.academy_name || "All"}</span>
+                                                <span>Global Catalog</span>
                                             </span>
                                         </td>
                                         <td>
@@ -508,29 +485,12 @@ export default function ProductCategoriesPage() {
                                         </div>
                                     )}
 
-                                    {isSuperAdmin ? (
-                                        <div className="mb-3">
-                                            <label className="form-label small fw-semibold text-secondary">Academy</label>
-                                            <select
-                                                className="form-select"
-                                                value={formData.academy_id}
-                                                onChange={(e) => setFormData({ ...formData, academy_id: e.target.value })}
-                                            >
-                                                <option value="">Global / All Academies</option>
-                                                {academies.map((ac) => (
-                                                    <option key={ac.id} value={ac.id}>{ac.academy_name}</option>
-                                                ))}
-                                            </select>
-                                            <div className="form-text small">Leave as Global or assign specifically to an academy.</div>
+                                    <div className="mb-3">
+                                        <div className="p-2 px-3 rounded-3 bg-success-subtle border border-success-subtle d-flex align-items-center gap-2 small text-success fw-semibold">
+                                            <Building2 size={16} />
+                                            <span>Global Super Admin Catalog — Visible across all academies, Web Portal &amp; Flutter App</span>
                                         </div>
-                                    ) : (
-                                        <div className="mb-3">
-                                            <div className="p-2 px-3 rounded-3 bg-light border d-flex align-items-center gap-2 small text-muted">
-                                                <Building2 size={16} className="text-success" />
-                                                <span>Academy: <strong>{user?.academy_name || "Current Academy"}</strong></span>
-                                            </div>
-                                        </div>
-                                    )}
+                                    </div>
 
                                     <div className="mb-3">
                                         <label className="form-label small fw-semibold text-secondary">Category Name <span className="text-danger ms-1">*</span></label>

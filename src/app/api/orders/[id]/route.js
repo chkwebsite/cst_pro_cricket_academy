@@ -545,11 +545,45 @@ export async function PUT(request, context) {
                 [Number(id)]
             );
             const branchId = existing.fulfillment_branch_id;
+            const nowDate = new Date();
+            const stockMonth = `${nowDate.getFullYear()}-${String(nowDate.getMonth() + 1).padStart(2, "0")}`;
             for (const it of orderItems) {
-                await connection.execute(
-                    "UPDATE cst_product_stock SET quantity = quantity + ? WHERE product_id = ? AND branch_id = ?",
-                    [Number(it.quantity), it.product_id, branchId]
+                const restoreQty = Number(it.quantity);
+                const [prodRows] = await connection.execute(
+                    "SELECT id, stock_quantity, low_stock_alert FROM cst_products WHERE id = ? LIMIT 1 FOR UPDATE",
+                    [it.product_id]
                 );
+                if (prodRows.length > 0) {
+                    const prevQty = Number(prodRows[0].stock_quantity || 0);
+                    const newQty = prevQty + restoreQty;
+                    await connection.execute(
+                        "UPDATE cst_products SET stock_quantity = ? WHERE id = ?",
+                        [newQty, it.product_id]
+                    );
+                    await connection.execute(
+                        "UPDATE cst_product_stock SET quantity = ? WHERE product_id = ?",
+                        [newQty, it.product_id]
+                    );
+                    await connection.execute(
+                        `INSERT INTO cst_product_stock_ledger
+                            (product_id, entry_type, quantity_change, previous_quantity, balance_after, low_stock_alert, stock_month, academy_id, branch_id, order_id, order_no, notes, created_by)
+                         VALUES (?, 'CANCEL_RESTORE', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                        [
+                            it.product_id,
+                            restoreQty,
+                            prevQty,
+                            newQty,
+                            prodRows[0].low_stock_alert ?? 5,
+                            stockMonth,
+                            existing.academy_id || null,
+                            branchId || null,
+                            Number(id),
+                            existing.order_no || null,
+                            `Order #${existing.order_no || id} cancelled — stock restored`,
+                            actor.userId || null,
+                        ]
+                    );
+                }
             }
         } else if (
             nextStatusLower !== "cancelled" &&

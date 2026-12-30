@@ -77,6 +77,8 @@ const iconMap = {
     "product-categories": FolderTree,
     "product-images": Images,
     "product-stock": Layers,
+    "product-stock-ledger": BarChart3,
+    "bar-chart-3": BarChart3,
     "order-payments": CreditCard,
     "umpire-payments": CreditCard,
     "credit-card": CreditCard,
@@ -1272,6 +1274,7 @@ export default function Sidebar({ children }) {
                                 key !== "product-images" &&
                                 key !== "product-categories" &&
                                 key !== "product-stock" &&
+                                key !== "product-stock-ledger" &&
                                 key !== "inventory" &&
                                 key !== "order-payments" &&
                                 key !== "orders" &&
@@ -1279,12 +1282,37 @@ export default function Sidebar({ children }) {
                                 !url.endsWith("/product-images") &&
                                 !url.endsWith("/product-categories") &&
                                 !url.endsWith("/product-stock") &&
+                                !url.endsWith("/product-stock-ledger") &&
                                 !url.endsWith("/inventory") &&
                                 !url.endsWith("/order-payments") &&
                                 !url.endsWith("/orders")
                             );
                         }
                     );
+                } else {
+                    const hasStockLedger = filtered.some(
+                        (m) => normalizeMenuPath(m.menu_url) === "/next_panel/product-stock-ledger"
+                    );
+                    if (!hasStockLedger) {
+                        const pmParent = filtered.find(
+                            (m) =>
+                                m.id === 54 ||
+                                String(m.menu_key || "").toLowerCase() === "product_master" ||
+                                String(m.menu_key || "").toLowerCase() === "store-management"
+                        );
+                        if (pmParent) {
+                            filtered.push({
+                                id: 99978,
+                                parent_id: pmParent.id,
+                                menu_key: "product-stock-ledger",
+                                menu_name: "Stock & Sales Ledger",
+                                menu_title: "Stock & Sales Ledger",
+                                menu_url: "/next_panel/product-stock-ledger",
+                                menu_icon: "bar-chart-3",
+                                menu_order: 4.5,
+                            });
+                        }
+                    }
                 }
 
                 // Ensure My Cart (with live badge count), My Orders, and Pro Shop are accessible for every role

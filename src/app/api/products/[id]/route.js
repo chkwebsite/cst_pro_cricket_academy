@@ -50,7 +50,8 @@ export async function GET(request, context) {
             `SELECT
                 p.id,
                 p.academy_id,
-                COALESCE(ac.academy_name, 'CST Pro Cricket Academy') AS academy_name,
+                p.is_global,
+                'Global Catalog (Super Admin)' AS academy_name,
                 p.category_id,
                 p.product_name,
                 p.slug,
@@ -72,10 +73,11 @@ export async function GET(request, context) {
                     (SELECT pi.image_path FROM cst_product_images pi WHERE pi.product_id = p.id AND pi.status = 1 ORDER BY pi.sort_order ASC, pi.id ASC LIMIT 1),
                     c.category_image
                 ) AS primary_image,
-                COALESCE((SELECT SUM(GREATEST(0, s.quantity - s.reserved_quantity)) FROM cst_product_stock s WHERE s.product_id = p.id), 0) AS total_stock
+                COALESCE(p.stock_quantity, 0) AS stock_quantity,
+                COALESCE(p.reserved_quantity, 0) AS reserved_quantity,
+                COALESCE(p.low_stock_alert, 5) AS low_stock_alert,
+                GREATEST(0, COALESCE(p.stock_quantity, 0) - COALESCE(p.reserved_quantity, 0)) AS total_stock
              FROM cst_products p
-             LEFT JOIN cst_academy ac
-                ON ac.id = p.academy_id
              LEFT JOIN cst_product_categories c
                 ON c.id = p.category_id
              WHERE (p.id = ? OR p.slug = ?) AND p.is_deleted = 0
@@ -97,24 +99,13 @@ export async function GET(request, context) {
             searchParams.get("scope") === "public" ||
             searchParams.get("public") === "true";
 
-        if (isPublicScope) {
-            if (Number(product.status) !== 1) {
-                return NextResponse.json(
-                    { success: false, message: "Product not found." },
-                    { status: 404 }
-                );
-            }
-        } else {
-            const authResult = await getAuthenticatedUser(request);
-            const authUser = authResult?.user?.id ? authResult.user : (authResult?.id ? authResult : null);
-            if (authUser && !authUser.isSuperAdmin) {
-                if (product.academy_id && authUser.academy_id && Number(product.academy_id) !== Number(authUser.academy_id)) {
-                    return NextResponse.json(
-                        { success: false, message: "Forbidden. Product belongs to another academy." },
-                        { status: 403 }
-                    );
-                }
-            }
+        const authResult = isPublicScope ? null : await getAuthenticatedUser(request);
+        const authUser = authResult?.errorResponse ? null : authResult?.user;
+        if ((!authUser || !authUser.isSuperAdmin) && Number(product.status) !== 1) {
+            return NextResponse.json(
+                { success: false, message: "Product not found." },
+                { status: 404 }
+            );
         }
 
         // Fetch all active images for this product
@@ -126,11 +117,11 @@ export async function GET(request, context) {
             [product.id]
         );
 
-        // Fetch stock records by branch for this product
+        // Fetch active pickup branches paired with the product's shared global stock pool
         const [stocks] = await db.execute(
             `SELECT 
-                s.id, 
-                s.branch_id, 
+                COALESCE(s.id, b.id) AS id, 
+                b.id AS branch_id, 
                 b.branch_name, 
                 b.city,
                 b.state,
@@ -138,15 +129,21 @@ export async function GET(request, context) {
                 b.phone AS branch_phone,
                 b.academy_id,
                 COALESCE(a.academy_name, 'CST Pro Cricket Academy') AS academy_name,
-                s.quantity, 
-                s.reserved_quantity, 
-                GREATEST(0, s.quantity - s.reserved_quantity) AS available_quantity
-             FROM cst_product_stock s
-             INNER JOIN cst_branch b ON b.id = s.branch_id
+                ? AS quantity, 
+                ? AS reserved_quantity, 
+                GREATEST(0, ? - ?) AS available_quantity
+             FROM cst_branch b
+             LEFT JOIN cst_product_stock s ON s.branch_id = b.id AND s.product_id = ?
              LEFT JOIN cst_academy a ON a.id = b.academy_id
-             WHERE s.product_id = ? AND b.status = 1 AND b.is_deleted = 0
-             ORDER BY available_quantity DESC, b.branch_name ASC`,
-            [product.id]
+             WHERE b.status = 1 AND b.is_deleted = 0
+             ORDER BY b.branch_name ASC`,
+            [
+                Number(product.stock_quantity || 0),
+                Number(product.reserved_quantity || 0),
+                Number(product.stock_quantity || 0),
+                Number(product.reserved_quantity || 0),
+                product.id,
+            ]
         );
 
         return NextResponse.json({
@@ -167,22 +164,16 @@ export async function GET(request, context) {
     }
 }
 
-// PUT: Update product
+// PUT: Update product (Super Admin Only)
 export async function PUT(request, context) {
     try {
         await ensureEcommerceTables();
-        const authResult = await getAuthenticatedUser(request);
-        const authUser = authResult?.user?.id ? authResult.user : (authResult?.id ? authResult : null);
-        if (!authUser) {
-            return NextResponse.json(
-                { success: false, message: "Unauthorized. Authentication required." },
-                { status: 401 }
-            );
-        }
+        const { user: authUser, errorResponse } = await getAuthenticatedUser(request);
+        if (errorResponse) return errorResponse;
 
-        if (!authUser.isSuperAdmin && !authUser.isAcademyAdmin && !authUser.isBranchAdmin) {
+        if (!authUser?.isSuperAdmin) {
             return NextResponse.json(
-                { success: false, message: "Forbidden. Only administrators can update products." },
+                { success: false, message: "Forbidden. Only Super Admin can update products." },
                 { status: 403 }
             );
         }
@@ -211,20 +202,9 @@ export async function PUT(request, context) {
             );
         }
 
-        const existing = existingRows[0];
-        if (!authUser.isSuperAdmin) {
-            if (existing.academy_id && Number(existing.academy_id) !== Number(authUser.academy_id)) {
-                return NextResponse.json(
-                    { success: false, message: "Forbidden. You can only update products belonging to your academy." },
-                    { status: 403 }
-                );
-            }
-        }
-
         const body = await request.json();
 
         const {
-            academy_id,
             category_id,
             product_name,
             slug,
@@ -276,15 +256,10 @@ export async function PUT(request, context) {
             );
         }
 
-        let academyId;
+        const academyId = null;
         let categoryId;
 
         try {
-            if (!authUser.isSuperAdmin) {
-                academyId = existing.academy_id || authUser.academy_id;
-            } else {
-                academyId = academy_id !== undefined ? parseNullableId(academy_id, "academy_id") : existing.academy_id;
-            }
             categoryId = parseNullableId(category_id, "category_id");
         } catch (error) {
             return NextResponse.json(
@@ -375,6 +350,7 @@ export async function PUT(request, context) {
             `UPDATE cst_products
 SET
 academy_id = ?,
+    is_global = 1,
     category_id = ?,
     product_name = ?,
     slug = ?,
@@ -385,7 +361,8 @@ academy_id = ?,
     tax_percent = ?,
     available_sizes = COALESCE(?, available_sizes),
     available_colors = COALESCE(?, available_colors),
-    status = ?
+    status = ?,
+    updated_by = ?
         WHERE id = ? AND is_deleted = 0`,
             [
                 academyId,
@@ -400,6 +377,7 @@ academy_id = ?,
                 availableSizes,
                 availableColors,
                 productStatus,
+                authUser.id,
                 id,
             ]
         );
@@ -451,21 +429,16 @@ academy_id = ?,
     }
 }
 
-// DELETE: Soft delete product
+// DELETE: Soft delete product (Super Admin Only)
 export async function DELETE(request, context) {
     try {
-        const authResult = await getAuthenticatedUser(request);
-        const authUser = authResult?.user?.id ? authResult.user : (authResult?.id ? authResult : null);
-        if (!authUser) {
-            return NextResponse.json(
-                { success: false, message: "Unauthorized. Authentication required." },
-                { status: 401 }
-            );
-        }
+        await ensureEcommerceTables();
+        const { user: authUser, errorResponse } = await getAuthenticatedUser(request);
+        if (errorResponse) return errorResponse;
 
-        if (!authUser.isSuperAdmin && !authUser.isAcademyAdmin && !authUser.isBranchAdmin) {
+        if (!authUser?.isSuperAdmin) {
             return NextResponse.json(
-                { success: false, message: "Forbidden. Only administrators can delete products." },
+                { success: false, message: "Forbidden. Only Super Admin can delete products." },
                 { status: 403 }
             );
         }
@@ -480,7 +453,7 @@ export async function DELETE(request, context) {
         }
 
         const [existingRows] = await db.execute(
-            `SELECT id, academy_id FROM cst_products WHERE id = ? AND is_deleted = 0 LIMIT 1`,
+            `SELECT id FROM cst_products WHERE id = ? AND is_deleted = 0 LIMIT 1`,
             [id]
         );
 
@@ -491,20 +464,11 @@ export async function DELETE(request, context) {
             );
         }
 
-        if (!authUser.isSuperAdmin) {
-            if (existingRows[0].academy_id && Number(existingRows[0].academy_id) !== Number(authUser.academy_id)) {
-                return NextResponse.json(
-                    { success: false, message: "Forbidden. You can only delete products belonging to your academy." },
-                    { status: 403 }
-                );
-            }
-        }
-
         const [result] = await db.execute(
             `UPDATE cst_products
-             SET is_deleted = 1
+             SET is_deleted = 1, updated_by = ?
              WHERE id = ? AND is_deleted = 0`,
-            [id]
+            [authUser.id, id]
         );
 
         if (result.affectedRows === 0) {

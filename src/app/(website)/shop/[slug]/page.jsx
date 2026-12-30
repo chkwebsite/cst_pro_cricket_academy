@@ -11,10 +11,8 @@ import {
     ChevronRight,
     CreditCard,
     Heart,
-    MapPin,
     Minus,
     Package,
-    Phone,
     Plus,
     RotateCcw,
     Share2,
@@ -200,8 +198,6 @@ export default function ProductDetailPage() {
     const discountPercent = hasDiscount ? Math.round(((regularPrice - salePrice) / regularPrice) * 100) : 0;
     const isOutOfStock = product.total_stock !== undefined && Number(product.total_stock) <= 0;
 
-    const allBranches = Array.isArray(product.stocks) ? product.stocks : [];
-    const inStockBranches = allBranches.filter((b) => Number(b.available_quantity ?? b.quantity ?? 0) > 0);
     const availableSizes = String(product.available_sizes || "")
         .split(",")
         .map((s) => s.trim())
@@ -334,25 +330,6 @@ export default function ProductDetailPage() {
                                 ) : null}
                             </div>
 
-                            {/* Branch Quick Pill */}
-                            {inStockBranches.length > 0 ? (
-                                <div className="mb-2">
-                                    <span className="badge bg-light text-navy border d-inline-flex align-items-center gap-1.5 px-3 py-1.5 rounded-pill small text-wrap text-start">
-                                        <MapPin size={13} className="text-danger flex-shrink-0" />
-                                        <span>
-                                            Available at: <strong className="text-navy">{inStockBranches.map((b) => b.branch_name).join(", ")}</strong>
-                                        </span>
-                                    </span>
-                                </div>
-                            ) : allBranches.length > 0 ? (
-                                <div className="mb-2">
-                                    <span className="badge bg-light text-secondary border d-inline-flex align-items-center gap-1.5 px-3 py-1.5 rounded-pill small text-wrap text-start">
-                                        <MapPin size={13} className="text-muted flex-shrink-0" />
-                                        <span>Academy Branches: {allBranches.map((b) => b.branch_name).join(", ")}</span>
-                                    </span>
-                                </div>
-                            ) : null}
-
                             {/* Title */}
                             <h2 className="fw-bold mb-3 text-dark font-oswald text-uppercase" style={{ letterSpacing: "0.5px" }}>
                                 {product.product_name}
@@ -446,107 +423,28 @@ export default function ProductDetailPage() {
                                 </div>
                             )}
 
-                            {/* Academy Branch Availability Card */}
+                            {/* Delivery & Collection Estimate Card */}
                             <div className="card border-0 rounded-4 p-3.5 mb-4 shadow-sm" style={{ background: "#f8fafc", border: "1px solid #e2e8f0" }}>
-                                <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2.5">
-                                    <div className="d-flex align-items-center gap-2">
-                                        <div
-                                            className="rounded-circle bg-navy text-lime d-flex align-items-center justify-content-center flex-shrink-0"
-                                            style={{ width: "32px", height: "32px" }}
-                                        >
-                                            <MapPin size={16} />
+                                <div className="d-flex align-items-center gap-2.5">
+                                    <div
+                                        className="rounded-circle bg-navy text-lime d-flex align-items-center justify-content-center flex-shrink-0"
+                                        style={{ width: "36px", height: "36px" }}
+                                    >
+                                        <Truck size={17} />
+                                    </div>
+                                    <div className="flex-grow-1">
+                                        <div className="fw-bold text-navy small">
+                                            Estimated Delivery / Collection: 3–5 Working Days
                                         </div>
-                                        <div>
-                                            <h6 className="fw-bold text-navy mb-0 font-oswald text-uppercase" style={{ letterSpacing: "0.5px" }}>
-                                                AVAILABLE ACADEMY BRANCHES
-                                            </h6>
-                                            <div className="extra-small text-muted">
-                                                Branch locations &amp; local stock availability
-                                            </div>
+                                        <div className="extra-small text-muted">
+                                            Excludes Sundays &amp; configured academy holidays • Free pickup at your academy branch
                                         </div>
                                     </div>
-
-                                    {inStockBranches.length > 0 && (
-                                        <span className="badge bg-success-subtle text-success border border-success-subtle px-2.5 py-1 rounded-pill small fw-semibold">
-                                            ✓ In Stock at {inStockBranches.length} Branch{inStockBranches.length > 1 ? "es" : ""}
+                                    {!isOutOfStock && product.total_stock !== undefined && (
+                                        <span className="badge bg-success-subtle text-success border border-success-subtle px-2.5 py-1 rounded-pill small fw-semibold flex-shrink-0">
+                                            {product.total_stock} in stock
                                         </span>
                                     )}
-                                </div>
-
-                                {/* Branch List */}
-                                <div className="d-flex flex-column gap-2 mt-2">
-                                    {allBranches.length > 0 ? (
-                                        allBranches.map((b) => {
-                                            const isBranchInStock = Number(b.available_quantity) > 0;
-                                            return (
-                                                <div
-                                                    key={b.branch_id || b.id}
-                                                    className={`p-3 rounded-3 border bg-white d-flex flex-wrap align-items-center justify-content-between gap-2 transition-all ${
-                                                        isBranchInStock ? "border-success-subtle shadow-xs" : "border-light opacity-75"
-                                                    }`}
-                                                >
-                                                    <div className="d-flex align-items-center gap-2.5 overflow-hidden">
-                                                        <div
-                                                            className={`rounded-circle p-2 d-flex align-items-center justify-content-center flex-shrink-0 ${
-                                                                isBranchInStock ? "bg-light text-navy" : "bg-light text-muted"
-                                                            }`}
-                                                            style={{ width: "36px", height: "36px" }}
-                                                        >
-                                                            <Building2 size={18} className={isBranchInStock ? "text-teal" : "text-muted"} />
-                                                        </div>
-                                                        <div>
-                                                            <div className="fw-bold text-navy small mb-0.5">
-                                                                {b.branch_name}
-                                                            </div>
-                                                            <div className="extra-small text-muted d-flex flex-wrap align-items-center gap-1.5">
-                                                                {b.city && (
-                                                                    <span className="badge bg-light text-secondary border px-1.5 py-0.5" style={{ fontSize: "0.68rem" }}>
-                                                                        {b.city}
-                                                                    </span>
-                                                                )}
-                                                                {b.address && <span>{b.address}</span>}
-                                                                {b.branch_phone && (
-                                                                    <span className="d-inline-flex align-items-center gap-0.5 ms-1">
-                                                                        <Phone size={10} /> {b.branch_phone}
-                                                                    </span>
-                                                                )}
-                                                            </div>
-                                                        </div>
-                                                    </div>
-
-                                                    <div className="text-end flex-shrink-0">
-                                                        {isBranchInStock ? (
-                                                            <div className="d-flex flex-column align-items-end">
-                                                                <span className="badge bg-success text-white px-2.5 py-1 rounded-pill small fw-bold">
-                                                                    Ready for Pickup
-                                                                </span>
-                                                                <span className="extra-small text-success mt-0.5 fw-semibold" style={{ fontSize: "0.72rem" }}>
-                                                                    {b.available_quantity} in stock
-                                                                </span>
-                                                            </div>
-                                                        ) : (
-                                                            <span className="badge bg-light text-muted border px-2.5 py-1 rounded-pill small">
-                                                                Out of Stock
-                                                            </span>
-                                                        )}
-                                                    </div>
-                                                </div>
-                                            );
-                                        })
-                                    ) : (
-                                        <div className="p-3 bg-white rounded-3 border text-center text-muted small">
-                                            <Package size={20} className="mb-1 opacity-50" />
-                                            <div>Stock details for branches are being synced. Ready for Free Academy Branch Pickup.</div>
-                                        </div>
-                                    )}
-                                </div>
-
-                                {/* Branch pickup note */}
-                                <div className="mt-2.5 pt-2 border-top extra-small text-muted d-flex align-items-center gap-1.5">
-                                    <Building2 size={13} className="text-teal flex-shrink-0" />
-                                    <span>
-                                        Estimated Delivery / Collection: <strong>3–5 Working Days</strong> (excluding Sundays &amp; academy holidays).
-                                    </span>
                                 </div>
                             </div>
 

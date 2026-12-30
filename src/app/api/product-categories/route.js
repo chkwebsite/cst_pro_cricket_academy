@@ -4,6 +4,7 @@ import path from "path";
 import fs from "fs/promises";
 import crypto from "crypto";
 import { getAuthenticatedUser } from "@/app/components/lib/tenant-isolation";
+import { ensureEcommerceTables } from "@/app/components/lib/ecommerce-init";
 import { validateUploadedFile } from "@/app/components/lib/upload-validation";
 import { deleteUploadedFile, saveUploadedFile } from "@/app/components/lib/upload-fs";
 
@@ -68,9 +69,10 @@ function isDuplicateError(error) {
     return error.code === "ER_DUP_ENTRY";
 }
 
-// GET: List categories
+// GET: List categories (Global Super Admin Catalog visible across all portals & Flutter app)
 export async function GET(request) {
     try {
+        await ensureEcommerceTables();
         const { searchParams } = new URL(request.url);
         const isPublicScope =
             searchParams.get("scope") === "all" ||
@@ -80,9 +82,8 @@ export async function GET(request) {
         const authResult = isPublicScope ? null : await getAuthenticatedUser(request);
         const authUser = isPublicScope
             ? null
-            : (authResult?.user?.id ? authResult.user : (authResult?.id ? authResult : null));
+            : (authResult?.errorResponse ? null : (authResult?.user?.id ? authResult.user : (authResult?.id ? authResult : null)));
 
-        const academyId = searchParams.get("academy_id");
         const search = searchParams.get("search")?.trim();
         const status = searchParams.get("status");
 
@@ -90,7 +91,8 @@ export async function GET(request) {
 SELECT
     c.id,
     c.academy_id,
-    COALESCE(ac.academy_name, 'All Academies / CST') AS academy_name,
+    c.is_global,
+    'Global Catalog (Super Admin)' AS academy_name,
     c.category_name,
     c.slug,
     c.description,
@@ -101,46 +103,14 @@ SELECT
     c.created_at,
     c.updated_at
 FROM cst_product_categories c
-LEFT JOIN cst_academy ac ON ac.id = c.academy_id
 WHERE c.is_deleted = 0
     `;
 
         const params = [];
 
-        if (authUser) {
-            if (authUser.isSuperAdmin) {
-                if (academyId !== null && academyId !== "" && academyId !== undefined) {
-                    if (academyId === "null") {
-                        sql += " AND c.academy_id IS NULL";
-                    } else {
-                        const parsedId = Number(academyId);
-                        if (!Number.isInteger(parsedId) || parsedId <= 0) {
-                            return NextResponse.json(
-                                { success: false, message: "Invalid academy_id." },
-                                { status: 400 }
-                            );
-                        }
-                        sql += " AND c.academy_id = ?";
-                        params.push(parsedId);
-                    }
-                }
-            } else if (authUser.academy_id) {
-                sql += " AND (c.academy_id = ? OR c.academy_id IS NULL)";
-                params.push(authUser.academy_id);
-            }
-        } else {
+        // Non-super-admins and public storefronts see active global categories only
+        if (!authUser || !authUser.isSuperAdmin) {
             sql += " AND c.status = 1";
-            if (academyId !== null && academyId !== "") {
-                if (academyId === "null") {
-                    sql += " AND c.academy_id IS NULL";
-                } else {
-                    const parsedId = Number(academyId);
-                    if (Number.isInteger(parsedId) && parsedId > 0) {
-                        sql += " AND (c.academy_id = ? OR c.academy_id IS NULL)";
-                        params.push(parsedId);
-                    }
-                }
-            }
         }
 
         if (search) {
@@ -186,32 +156,27 @@ AND (
     }
 }
 
-// POST: Create category
+// POST: Create category (Super Admin Only - Global Catalog)
 export async function POST(request) {
     let uploadedImage = null;
 
     try {
-        const authUser = await getAuthenticatedUser(request);
-        if (!authUser) {
-            return NextResponse.json(
-                { success: false, message: "Unauthorized. Authentication required." },
-                { status: 401 }
-            );
-        }
+        await ensureEcommerceTables();
+        const { user: authUser, errorResponse } = await getAuthenticatedUser(request);
+        if (errorResponse) return errorResponse;
 
-        if (!authUser.isSuperAdmin && !authUser.isAcademyAdmin && !authUser.isBranchAdmin) {
+        if (!authUser?.isSuperAdmin) {
             return NextResponse.json(
-                { success: false, message: "Forbidden. Only administrators can create product categories." },
+                { success: false, message: "Forbidden. Only Super Admin can create product categories." },
                 { status: 403 }
             );
         }
 
         const contentType = request.headers.get("content-type") || "";
-        let academyIdValue, categoryName, slug, description, sortOrderValue, statusValue, image = null;
+        let categoryName, slug, description, sortOrderValue, statusValue, image = null;
 
         if (contentType.includes("multipart/form-data")) {
             const formData = await request.formData();
-            academyIdValue = formData.get("academy_id");
             categoryName = formData.get("category_name")?.trim();
             slug = formData.get("slug")?.trim().toLowerCase();
             description = formData.get("description")?.trim() || null;
@@ -220,7 +185,6 @@ export async function POST(request) {
             image = formData.get("category_image");
         } else {
             const body = await request.json();
-            academyIdValue = body.academy_id;
             categoryName = body.category_name?.trim();
             slug = (body.slug || body.category_name?.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""))?.trim();
             description = body.description?.trim() || null;
@@ -259,25 +223,8 @@ export async function POST(request) {
             );
         }
 
-        let academyId = null;
-
-        if (!authUser.isSuperAdmin) {
-            academyId = authUser.academy_id;
-        } else if (
-            academyIdValue !== null &&
-            academyIdValue !== undefined &&
-            academyIdValue !== "" &&
-            academyIdValue !== "null"
-        ) {
-            academyId = Number(academyIdValue);
-
-            if (!Number.isInteger(academyId) || academyId <= 0) {
-                return NextResponse.json(
-                    { success: false, message: "Invalid academy_id." },
-                    { status: 400 }
-                );
-            }
-        }
+        // Global catalog managed solely by Super Admin
+        const academyId = null;
 
         const sortOrder =
             sortOrderValue === null || sortOrderValue === undefined || sortOrderValue === ""
@@ -311,14 +258,17 @@ export async function POST(request) {
             `INSERT INTO cst_product_categories
     (
         academy_id,
+        is_global,
         category_name,
         slug,
         description,
         category_image,
         sort_order,
-        status
+        status,
+        created_by,
+        updated_by
     )
-VALUES(?, ?, ?, ?, ?, ?, ?)`,
+VALUES(?, 1, ?, ?, ?, ?, ?, ?, ?, ?)`,
             [
                 academyId,
                 categoryName,
@@ -327,6 +277,8 @@ VALUES(?, ?, ?, ?, ?, ?, ?)`,
                 uploadedImage,
                 sortOrder,
                 status,
+                authUser.id,
+                authUser.id,
             ]
         );
 

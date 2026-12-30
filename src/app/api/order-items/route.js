@@ -346,23 +346,44 @@ export async function POST(request) {
             ]
         );
 
-        // Deduct inventory from cst_product_stock when product is sold
+        // Deduct inventory from shared global pool when product is sold
         if (productId !== null && orders[0].fulfillment_branch_id && orders[0].order_status !== "Cancelled") {
             const branchId = orders[0].fulfillment_branch_id;
-            const [stockRows] = await connection.execute(
-                "SELECT id, quantity FROM cst_product_stock WHERE product_id = ? AND branch_id = ? LIMIT 1 FOR UPDATE",
-                [productId, branchId]
+            const [prodRows] = await connection.execute(
+                "SELECT id, stock_quantity, reserved_quantity, low_stock_alert FROM cst_products WHERE id = ? LIMIT 1 FOR UPDATE",
+                [productId]
             );
 
-            if (stockRows.length > 0) {
+            if (prodRows.length > 0) {
+                const prevQty = Number(prodRows[0].stock_quantity || 0);
+                const newQty = Math.max(0, prevQty - qty);
                 await connection.execute(
-                    "UPDATE cst_product_stock SET quantity = GREATEST(0, CAST(quantity AS SIGNED) - ?) WHERE id = ?",
-                    [qty, stockRows[0].id]
+                    "UPDATE cst_products SET stock_quantity = ? WHERE id = ?",
+                    [newQty, productId]
                 );
-            } else {
                 await connection.execute(
-                    "INSERT INTO cst_product_stock (product_id, branch_id, quantity, reserved_quantity, low_stock_alert) VALUES (?, ?, 0, 0, 5)",
-                    [productId, branchId]
+                    "UPDATE cst_product_stock SET quantity = ? WHERE product_id = ?",
+                    [newQty, productId]
+                );
+                const nowDate = new Date();
+                const stockMonth = `${nowDate.getFullYear()}-${String(nowDate.getMonth() + 1).padStart(2, "0")}`;
+                await connection.execute(
+                    `INSERT INTO cst_product_stock_ledger
+                        (product_id, entry_type, quantity_change, previous_quantity, balance_after, low_stock_alert, stock_month, academy_id, branch_id, order_id, order_no, notes)
+                     VALUES (?, 'SALE', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                    [
+                        productId,
+                        -qty,
+                        prevQty,
+                        newQty,
+                        prodRows[0].low_stock_alert ?? 5,
+                        stockMonth,
+                        orders[0].academy_id || null,
+                        branchId,
+                        orders[0].id || null,
+                        orders[0].order_no || null,
+                        `Order item added to #${orders[0].order_no || orders[0].id}`,
+                    ]
                 );
             }
         }

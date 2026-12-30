@@ -785,20 +785,54 @@ export async function POST(request) {
                     ]
                 );
 
-                // Deduct branch stock
-                const [stockRows] = await connection.execute(
-                    "SELECT id, quantity FROM cst_product_stock WHERE product_id = ? AND branch_id = ? LIMIT 1 FOR UPDATE",
-                    [item.product_id, Number(fulfillment_branch_id)]
+                // Deduct from shared global stock pool (and sync cst_product_stock + write SALE ledger)
+                const [prodStockRows] = await connection.execute(
+                    "SELECT id, product_name, stock_quantity, reserved_quantity, low_stock_alert FROM cst_products WHERE id = ? LIMIT 1 FOR UPDATE",
+                    [item.product_id]
                 );
-                if (stockRows.length > 0) {
+                if (prodStockRows.length > 0) {
+                    const prevQty = Number(prodStockRows[0].stock_quantity || 0);
+                    const resQty = Number(prodStockRows[0].reserved_quantity || 0);
+                    const availQty = Math.max(0, prevQty - resQty);
+                    if (availQty < Number(item.quantity)) {
+                        await connection.rollback();
+                        return NextResponse.json(
+                            {
+                                success: false,
+                                message: `Insufficient stock for "${prodStockRows[0].product_name}". Only ${availQty} unit(s) available globally.`,
+                            },
+                            { status: 400 }
+                        );
+                    }
+                    const newQty = Math.max(0, prevQty - Number(item.quantity));
                     await connection.execute(
-                        "UPDATE cst_product_stock SET quantity = GREATEST(0, CAST(quantity AS SIGNED) - ?) WHERE id = ?",
-                        [item.quantity, stockRows[0].id]
+                        "UPDATE cst_products SET stock_quantity = ? WHERE id = ?",
+                        [newQty, item.product_id]
                     );
-                } else {
                     await connection.execute(
-                        "INSERT INTO cst_product_stock (product_id, branch_id, quantity, reserved_quantity, low_stock_alert) VALUES (?, ?, 0, 0, 5)",
-                        [item.product_id, Number(fulfillment_branch_id)]
+                        "UPDATE cst_product_stock SET quantity = ? WHERE product_id = ?",
+                        [newQty, item.product_id]
+                    );
+                    const nowDate = new Date();
+                    const stockMonth = `${nowDate.getFullYear()}-${String(nowDate.getMonth() + 1).padStart(2, "0")}`;
+                    await connection.execute(
+                        `INSERT INTO cst_product_stock_ledger
+                            (product_id, entry_type, quantity_change, previous_quantity, balance_after, low_stock_alert, stock_month, academy_id, branch_id, order_id, order_no, notes, created_by)
+                         VALUES (?, 'SALE', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                        [
+                            item.product_id,
+                            -Number(item.quantity),
+                            prevQty,
+                            newQty,
+                            prodStockRows[0].low_stock_alert ?? 5,
+                            stockMonth,
+                            resolvedAcademyId,
+                            Number(fulfillment_branch_id),
+                            orderId,
+                            order_no,
+                            `Order ${order_no} (${fulfillment_type})`,
+                            customerId || publicId || null,
+                        ]
                     );
                 }
             }

@@ -17,8 +17,8 @@ async function safeAddColumn(connection, tableName, columnName, columnDefSql) {
 }
 
 export async function ensureEcommerceTables() {
-    if (globalThis._ecommerceInitializedV2) return;
-    globalThis._ecommerceInitializedV2 = true;
+    if (globalThis._ecommerceInitializedV4) return;
+    globalThis._ecommerceInitializedV4 = true;
 
     let connection;
     try {
@@ -42,12 +42,16 @@ export async function ensureEcommerceTables() {
               UNIQUE KEY \`uniq_category_slug\` (\`slug\`)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
         `);
+        await safeAddColumn(connection, "cst_product_categories", "is_global", "`is_global` TINYINT(1) NOT NULL DEFAULT 1 AFTER `academy_id`");
+        await safeAddColumn(connection, "cst_product_categories", "created_by", "`created_by` INT DEFAULT NULL AFTER `status`");
+        await safeAddColumn(connection, "cst_product_categories", "updated_by", "`updated_by` INT DEFAULT NULL AFTER `created_by`");
 
         // 2. Products
         await connection.query(`
             CREATE TABLE IF NOT EXISTS \`cst_products\` (
               \`id\` INT NOT NULL AUTO_INCREMENT,
               \`academy_id\` INT DEFAULT NULL,
+              \`is_global\` TINYINT(1) NOT NULL DEFAULT 1,
               \`category_id\` INT DEFAULT NULL,
               \`product_name\` VARCHAR(200) NOT NULL,
               \`slug\` VARCHAR(220) NOT NULL,
@@ -59,6 +63,8 @@ export async function ensureEcommerceTables() {
               \`available_sizes\` VARCHAR(255) DEFAULT NULL,
               \`available_colors\` VARCHAR(255) DEFAULT NULL,
               \`status\` TINYINT NOT NULL DEFAULT 1,
+              \`created_by\` INT DEFAULT NULL,
+              \`updated_by\` INT DEFAULT NULL,
               \`is_deleted\` TINYINT NOT NULL DEFAULT 0,
               \`created_at\` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
               \`updated_at\` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -67,6 +73,26 @@ export async function ensureEcommerceTables() {
               KEY \`idx_category_id\` (\`category_id\`)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
         `);
+        await safeAddColumn(connection, "cst_products", "is_global", "`is_global` TINYINT(1) NOT NULL DEFAULT 1 AFTER `academy_id`");
+        await safeAddColumn(connection, "cst_products", "available_sizes", "`available_sizes` VARCHAR(255) DEFAULT NULL AFTER `tax_percent`");
+        await safeAddColumn(connection, "cst_products", "available_colors", "`available_colors` VARCHAR(255) DEFAULT NULL AFTER `available_sizes`");
+        await safeAddColumn(connection, "cst_products", "stock_quantity", "`stock_quantity` INT NOT NULL DEFAULT 0 AFTER `tax_percent`");
+        await safeAddColumn(connection, "cst_products", "reserved_quantity", "`reserved_quantity` INT NOT NULL DEFAULT 0 AFTER `stock_quantity`");
+        await safeAddColumn(connection, "cst_products", "low_stock_alert", "`low_stock_alert` INT NOT NULL DEFAULT 5 AFTER `reserved_quantity`");
+        await safeAddColumn(connection, "cst_products", "created_by", "`created_by` INT DEFAULT NULL AFTER `status`");
+        await safeAddColumn(connection, "cst_products", "updated_by", "`updated_by` INT DEFAULT NULL AFTER `created_by`");
+
+        // Normalize existing categories and products to global Super Admin catalog
+        try {
+            await connection.query(
+                "UPDATE `cst_product_categories` SET `academy_id` = NULL, `is_global` = 1 WHERE `is_deleted` = 0 AND (`academy_id` IS NOT NULL OR `is_global` = 0)"
+            );
+            await connection.query(
+                "UPDATE `cst_products` SET `academy_id` = NULL, `is_global` = 1 WHERE `is_deleted` = 0 AND (`academy_id` IS NOT NULL OR `is_global` = 0)"
+            );
+        } catch (normErr) {
+            console.warn("Global product catalog normalization warning:", normErr?.message);
+        }
 
         // 3. Images
         await connection.query(`
@@ -312,6 +338,78 @@ export async function ensureEcommerceTables() {
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
         `);
 
+        // 11b. Shared Global Stock Ledger (monthly restocks & academy-wise sales tracking)
+        await connection.query(`
+            CREATE TABLE IF NOT EXISTS \`cst_product_stock_ledger\` (
+              \`id\` INT NOT NULL AUTO_INCREMENT,
+              \`product_id\` INT NOT NULL,
+              \`entry_type\` ENUM('INITIAL','ADD_STOCK','ADJUSTMENT','SALE','CANCEL_RESTORE') NOT NULL,
+              \`quantity_change\` INT NOT NULL,
+              \`previous_quantity\` INT NOT NULL DEFAULT 0,
+              \`balance_after\` INT NOT NULL DEFAULT 0,
+              \`low_stock_alert\` INT DEFAULT NULL,
+              \`stock_month\` VARCHAR(7) NOT NULL,
+              \`academy_id\` INT DEFAULT NULL,
+              \`branch_id\` INT DEFAULT NULL,
+              \`order_id\` INT DEFAULT NULL,
+              \`order_no\` VARCHAR(60) DEFAULT NULL,
+              \`notes\` VARCHAR(255) DEFAULT NULL,
+              \`created_by\` INT DEFAULT NULL,
+              \`created_at\` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              PRIMARY KEY (\`id\`),
+              KEY \`idx_ledger_product_month\` (\`product_id\`, \`stock_month\`),
+              KEY \`idx_ledger_academy\` (\`academy_id\`),
+              KEY \`idx_ledger_branch\` (\`branch_id\`),
+              KEY \`idx_ledger_order\` (\`order_id\`),
+              KEY \`idx_ledger_created_at\` (\`created_at\`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+        `);
+
+        // Backfill shared stock_quantity from cst_product_stock (MAX instead of SUM across branches) and seed initial ledger
+        try {
+            await connection.query(`
+                UPDATE cst_products p
+                SET
+                  p.stock_quantity = COALESCE(
+                    (SELECT MAX(s.quantity) FROM cst_product_stock s WHERE s.product_id = p.id),
+                    p.stock_quantity,
+                    0
+                  ),
+                  p.low_stock_alert = COALESCE(
+                    (SELECT MAX(s.low_stock_alert) FROM cst_product_stock s WHERE s.product_id = p.id),
+                    p.low_stock_alert,
+                    5
+                  )
+                WHERE p.is_deleted = 0
+                  AND p.stock_quantity = 0
+                  AND EXISTS (SELECT 1 FROM cst_product_stock s WHERE s.product_id = p.id AND s.quantity > 0)
+            `);
+            await connection.query(`
+                INSERT INTO cst_product_stock_ledger (
+                  product_id, entry_type, quantity_change, previous_quantity, balance_after,
+                  low_stock_alert, stock_month, notes, created_by
+                )
+                SELECT
+                  p.id,
+                  'INITIAL',
+                  p.stock_quantity,
+                  0,
+                  p.stock_quantity,
+                  p.low_stock_alert,
+                  DATE_FORMAT(COALESCE(p.updated_at, NOW()), '%Y-%m'),
+                  'Initial shared global stock balance',
+                  p.updated_by
+                FROM cst_products p
+                WHERE p.is_deleted = 0
+                  AND p.stock_quantity > 0
+                  AND NOT EXISTS (
+                    SELECT 1 FROM cst_product_stock_ledger l WHERE l.product_id = p.id
+                  )
+            `);
+        } catch (stockSyncErr) {
+            console.warn("Shared stock ledger backfill warning:", stockSyncErr?.message);
+        }
+
         // 12. Ensure Menus in cst_menu
         try {
             const [existingProductMaster] = await connection.query(
@@ -338,8 +436,9 @@ export async function ensureEcommerceTables() {
                     { key: "products", name: "Products", title: "Products", icon: "package", url: "/next_panel/products", order: 2 },
                     { key: "product-images", name: "Product Images", title: "Product Images", icon: "images", url: "/next_panel/product-images", order: 3 },
                     { key: "product-stock", name: "Inventory / Stock", title: "Inventory", icon: "layers", url: "/next_panel/product-stock", order: 4 },
-                    { key: "orders", name: "Orders", title: "Orders", icon: "shopping-cart", url: "/next_panel/orders", order: 5 },
-                    { key: "order-payments", name: "Order Payments", title: "Order Payments", icon: "credit-card", url: "/next_panel/order-payments", order: 6 },
+                    { key: "product-stock-ledger", name: "Stock & Sales Ledger", title: "Stock & Sales Ledger", icon: "bar-chart-3", url: "/next_panel/product-stock-ledger", order: 5 },
+                    { key: "orders", name: "Orders", title: "Orders", icon: "shopping-cart", url: "/next_panel/orders", order: 6 },
+                    { key: "order-payments", name: "Order Payments", title: "Order Payments", icon: "credit-card", url: "/next_panel/order-payments", order: 7 },
                 ];
 
                 for (const child of children) {
@@ -372,7 +471,7 @@ export async function ensureEcommerceTables() {
         }
 
     } catch (err) {
-        globalThis._ecommerceInitializedV2 = false;
+        globalThis._ecommerceInitializedV4 = false;
         console.error("ensureEcommerceTables error:", err);
     } finally {
         if (connection) connection.release();

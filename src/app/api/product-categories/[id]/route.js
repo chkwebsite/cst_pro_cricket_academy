@@ -4,6 +4,7 @@ import path from "path";
 import fs from "fs/promises";
 import crypto from "crypto";
 import { getAuthenticatedUser } from "@/app/components/lib/tenant-isolation";
+import { ensureEcommerceTables } from "@/app/components/lib/ecommerce-init";
 import { validateUploadedFile } from "@/app/components/lib/upload-validation";
 import { deleteUploadedFile, saveUploadedFile } from "@/app/components/lib/upload-fs";
 
@@ -78,9 +79,10 @@ async function getId(context) {
     return id;
 }
 
-// GET: Single category
+// GET: Single category (Global Super Admin Catalog)
 export async function GET(request, context) {
     try {
+        await ensureEcommerceTables();
         const id = await getId(context);
 
         if (!id) {
@@ -92,8 +94,9 @@ export async function GET(request, context) {
 
         const [rows] = await db.execute(
             `SELECT
-id,
+    id,
     academy_id,
+    is_global,
     category_name,
     slug,
     description,
@@ -117,14 +120,13 @@ id,
         }
 
         const category = rows[0];
-        const authUser = await getAuthenticatedUser(request);
-        if (authUser && !authUser.isSuperAdmin) {
-            if (category.academy_id && authUser.academy_id && Number(category.academy_id) !== Number(authUser.academy_id)) {
-                return NextResponse.json(
-                    { success: false, message: "Forbidden. Category belongs to another academy." },
-                    { status: 403 }
-                );
-            }
+        const authResult = await getAuthenticatedUser(request);
+        const authUser = authResult?.errorResponse ? null : authResult?.user;
+        if ((!authUser || !authUser.isSuperAdmin) && Number(category.status) !== 1) {
+            return NextResponse.json(
+                { success: false, message: "Category not found." },
+                { status: 404 }
+            );
         }
 
         return NextResponse.json({
@@ -141,22 +143,18 @@ id,
     }
 }
 
-// PUT: Update category
+// PUT: Update category (Super Admin Only)
 export async function PUT(request, context) {
     let uploadedImage = null;
 
     try {
-        const authUser = await getAuthenticatedUser(request);
-        if (!authUser) {
-            return NextResponse.json(
-                { success: false, message: "Unauthorized. Authentication required." },
-                { status: 401 }
-            );
-        }
+        await ensureEcommerceTables();
+        const { user: authUser, errorResponse } = await getAuthenticatedUser(request);
+        if (errorResponse) return errorResponse;
 
-        if (!authUser.isSuperAdmin && !authUser.isAcademyAdmin && !authUser.isBranchAdmin) {
+        if (!authUser?.isSuperAdmin) {
             return NextResponse.json(
-                { success: false, message: "Forbidden. Only administrators can update categories." },
+                { success: false, message: "Forbidden. Only Super Admin can update product categories." },
                 { status: 403 }
             );
         }
@@ -186,20 +184,11 @@ export async function PUT(request, context) {
         }
 
         const existing = existingRows[0];
-        if (!authUser.isSuperAdmin) {
-            if (existing.academy_id && Number(existing.academy_id) !== Number(authUser.academy_id)) {
-                return NextResponse.json(
-                    { success: false, message: "Forbidden. You can only update categories belonging to your academy." },
-                    { status: 403 }
-                );
-            }
-        }
         const contentType = request.headers.get("content-type") || "";
-        let academyIdValue, categoryName, slug, description, sortOrderValue, statusValue, image = null;
+        let categoryName, slug, description, sortOrderValue, statusValue, image = null;
 
         if (contentType.includes("multipart/form-data")) {
             const formData = await request.formData();
-            academyIdValue = formData.get("academy_id");
             categoryName = formData.get("category_name")?.trim();
             slug = formData.get("slug")?.trim().toLowerCase();
             description = formData.get("description")?.trim() || null;
@@ -208,7 +197,6 @@ export async function PUT(request, context) {
             image = formData.get("category_image");
         } else {
             const body = await request.json();
-            academyIdValue = body.academy_id;
             categoryName = body.category_name?.trim();
             slug = (body.slug || body.category_name?.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""))?.trim();
             description = body.description?.trim() || null;
@@ -246,23 +234,7 @@ export async function PUT(request, context) {
             );
         }
 
-        let academyId = null;
-
-        if (
-            academyIdValue !== null &&
-            academyIdValue !== undefined &&
-            academyIdValue !== "" &&
-            academyIdValue !== "null"
-        ) {
-            academyId = Number(academyIdValue);
-
-            if (!Number.isInteger(academyId) || academyId <= 0) {
-                return NextResponse.json(
-                    { success: false, message: "Invalid academy_id." },
-                    { status: 400 }
-                );
-            }
-        }
+        const academyId = null;
 
         const sortOrder =
             sortOrderValue === null || sortOrderValue === undefined || sortOrderValue === ""
@@ -299,12 +271,14 @@ export async function PUT(request, context) {
             `UPDATE cst_product_categories
 SET
 academy_id = ?,
+    is_global = 1,
     category_name = ?,
     slug = ?,
     description = ?,
     category_image = ?,
     sort_order = ?,
-    status = ?
+    status = ?,
+    updated_by = ?
         WHERE id = ? AND is_deleted = 0`,
             [
                 academyId,
@@ -314,6 +288,7 @@ academy_id = ?,
                 categoryImage,
                 sortOrder,
                 status,
+                authUser.id,
                 id,
             ]
         );
@@ -372,20 +347,16 @@ academy_id = ?,
     }
 }
 
-// DELETE: Soft delete category
+// DELETE: Soft delete category (Super Admin Only)
 export async function DELETE(request, context) {
     try {
-        const authUser = await getAuthenticatedUser(request);
-        if (!authUser) {
-            return NextResponse.json(
-                { success: false, message: "Unauthorized. Authentication required." },
-                { status: 401 }
-            );
-        }
+        await ensureEcommerceTables();
+        const { user: authUser, errorResponse } = await getAuthenticatedUser(request);
+        if (errorResponse) return errorResponse;
 
-        if (!authUser.isSuperAdmin && !authUser.isAcademyAdmin && !authUser.isBranchAdmin) {
+        if (!authUser?.isSuperAdmin) {
             return NextResponse.json(
-                { success: false, message: "Forbidden. Only administrators can delete categories." },
+                { success: false, message: "Forbidden. Only Super Admin can delete product categories." },
                 { status: 403 }
             );
         }
@@ -400,7 +371,7 @@ export async function DELETE(request, context) {
         }
 
         const [existingRows] = await db.execute(
-            `SELECT id, academy_id FROM cst_product_categories WHERE id = ? AND is_deleted = 0 LIMIT 1`,
+            `SELECT id FROM cst_product_categories WHERE id = ? AND is_deleted = 0 LIMIT 1`,
             [id]
         );
 
@@ -411,20 +382,11 @@ export async function DELETE(request, context) {
             );
         }
 
-        if (!authUser.isSuperAdmin) {
-            if (existingRows[0].academy_id && Number(existingRows[0].academy_id) !== Number(authUser.academy_id)) {
-                return NextResponse.json(
-                    { success: false, message: "Forbidden. You can only delete categories belonging to your academy." },
-                    { status: 403 }
-                );
-            }
-        }
-
         const [result] = await db.execute(
             `UPDATE cst_product_categories
-             SET is_deleted = 1
+             SET is_deleted = 1, updated_by = ?
              WHERE id = ? AND is_deleted = 0`,
-            [id]
+            [authUser.id, id]
         );
 
         if (result.affectedRows === 0) {

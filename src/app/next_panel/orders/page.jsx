@@ -1317,7 +1317,7 @@ export default function OrdersPage() {
                 <div
                     className="modal fade show d-block"
                     tabIndex="-1"
-                    style={{ background: "rgba(0,0,0,0.55)", zIndex: 1070 }}
+                    style={{ background: "rgba(0,0,0,0.55)", zIndex: 2070 }}
                     onClick={() => !rejecting && setRejectModalOrder(null)}
                 >
                     <div className="modal-dialog modal-dialog-centered" onClick={(e) => e.stopPropagation()}>

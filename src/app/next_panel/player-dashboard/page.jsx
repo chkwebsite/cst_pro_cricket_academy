@@ -35,6 +35,7 @@ import {
     User,
     UserCheck,
     Users,
+    X,
     Zap,
 } from "lucide-react";
 import PageLoader, { usePageLoading } from "../components/PageLoader";
@@ -64,6 +65,7 @@ export default function PlayerDashboardPage() {
     const [data, setData] = useState(null);
     const [activeTab, setActiveTab] = useState("overview"); // "overview" | "matches" | "fees" | "performance"
     const [expandedMatchId, setExpandedMatchId] = useState(null);
+    const [showTeamsModal, setShowTeamsModal] = useState(false);
 
     const toggleExpandMatch = (id) => {
         setExpandedMatchId((prev) => (prev === id ? null : id));
@@ -413,7 +415,20 @@ export default function PlayerDashboardPage() {
                 </div>
 
                 <div className="col-6 col-lg-3">
-                    <div className="card border-0 shadow-sm rounded-4 p-3 bg-white h-100">
+                    <div
+                        className="card border-0 shadow-sm rounded-4 p-3 bg-white h-100"
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => setShowTeamsModal(true)}
+                        onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                                e.preventDefault();
+                                setShowTeamsModal(true);
+                            }
+                        }}
+                        style={{ cursor: "pointer", transition: "transform 0.16s ease, box-shadow 0.16s ease" }}
+                        title="Click to view enrolled teams list"
+                    >
                         <div className="d-flex align-items-center justify-content-between mb-2">
                             <span className="text-muted small fw-semibold">Enrolled Teams</span>
                             <div className="badge bg-success-subtle text-success p-2 rounded-3">
@@ -421,7 +436,12 @@ export default function PlayerDashboardPage() {
                             </div>
                         </div>
                         <div className="fs-3 fw-bold text-dark font-oswald">{teams.length}</div>
-                        <span className="text-muted" style={{ fontSize: "var(--fs-xs)" }}>Squad Memberships</span>
+                        <div className="d-flex align-items-center justify-content-between gap-2 mt-1">
+                            <span className="text-muted" style={{ fontSize: "var(--fs-xs)" }}>Squad Memberships</span>
+                            <span className="small text-success fw-semibold d-inline-flex align-items-center gap-1" style={{ fontSize: "var(--fs-xs)" }}>
+                                View List <ExternalLink size={11} />
+                            </span>
+                        </div>
                     </div>
                 </div>
 
@@ -558,56 +578,147 @@ export default function PlayerDashboardPage() {
                                             Training courses, scheduled batches, and active duration.
                                         </p>
                                     </div>
-                                    <span className="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-1.5">
+                                    <span className="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-2 fw-semibold">
                                         {programs.length} Program{programs.length === 1 ? "" : "s"}
                                     </span>
                                 </div>
 
                                 {programs.length === 0 ? (
-                                    <div className="text-center py-4 bg-light rounded-4 text-muted small">
+                                    <div className="text-center py-5 bg-light rounded-4 text-muted small">
                                         <Layers size={32} className="opacity-50 mb-2" />
                                         <p className="mb-0">No active coaching program enrollments found.</p>
                                     </div>
                                 ) : (
                                     <div className="row g-3">
-                                        {programs.map((prog) => (
-                                            <div key={prog.id} className="col-12 col-md-6 col-xl-4">
-                                                <div className="card h-100 border rounded-4 p-3.5 shadow-sm hover-shadow transition">
-                                                    <div className="d-flex align-items-start justify-content-between mb-2">
-                                                        <div className="badge bg-primary-subtle text-primary fw-bold px-2 py-1" style={{ fontSize: "var(--fs-xs)" }}>
-                                                            {prog.branch_name || "Main Campus"}
-                                                        </div>
-                                                        <span className={`badge ${prog.status === 1 ? "bg-success" : "bg-secondary"} text-white`} style={{ fontSize: "var(--fs-xs)" }}>
-                                                            {prog.status === 1 ? "Active" : "Inactive"}
-                                                        </span>
-                                                    </div>
-
-                                                    <h6 className="fw-bold text-dark mb-2">{prog.program_name}</h6>
-
-                                                    <div className="small text-muted mb-3 d-flex flex-column gap-1">
-                                                        <div className="d-flex align-items-center gap-2">
-                                                            <Calendar size={13} className="text-secondary" />
-                                                            <span>
-                                                                <strong>Start:</strong> {prog.start_date ? new Date(prog.start_date).toLocaleDateString("en-IN") : "Immediate"}
+                                        {programs.map((prog) => {
+                                            const isActiveProg = Number(prog.status) === 1;
+                                            return (
+                                                <div key={prog.id} className="col-12 col-md-6 col-xxl-4">
+                                                    <div
+                                                        className="card h-100 rounded-4 overflow-hidden shadow-sm d-flex flex-column bg-white"
+                                                        style={{ border: "1px solid #e2e8f0" }}
+                                                    >
+                                                        {/* Top Gradient Header: Eyebrow + Status Pill (never clips Active) */}
+                                                        <div
+                                                            className="d-flex align-items-center justify-content-between gap-2 text-white"
+                                                            style={{
+                                                                padding: "14px 18px",
+                                                                background: "linear-gradient(135deg, #071E26 0%, #063D43 100%)",
+                                                            }}
+                                                        >
+                                                            <div
+                                                                className="d-flex align-items-center gap-2"
+                                                                style={{ minWidth: 0, flex: "1 1 auto" }}
+                                                            >
+                                                                <div
+                                                                    className="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+                                                                    style={{
+                                                                        width: "30px",
+                                                                        height: "30px",
+                                                                        background: "rgba(0, 168, 143, 0.24)",
+                                                                        color: "#5ee6d0",
+                                                                    }}
+                                                                >
+                                                                    <Layers size={15} />
+                                                                </div>
+                                                                <span
+                                                                    className="text-uppercase fw-bold text-white text-truncate"
+                                                                    style={{ fontSize: "0.72rem", letterSpacing: "0.07em" }}
+                                                                >
+                                                                    Coaching Program
+                                                                </span>
+                                                            </div>
+                                                            <span
+                                                                className={`badge rounded-pill px-3 py-1 flex-shrink-0 text-nowrap fw-semibold d-inline-flex align-items-center gap-1 ${
+                                                                    isActiveProg ? "bg-success text-white" : "bg-secondary text-white"
+                                                                }`}
+                                                                style={{ fontSize: "0.72rem" }}
+                                                            >
+                                                                <CheckCircle2 size={12} />
+                                                                <span>{isActiveProg ? "Active" : "Inactive"}</span>
                                                             </span>
                                                         </div>
-                                                        <div className="d-flex align-items-center gap-2">
-                                                            <Calendar size={13} className="text-secondary" />
-                                                            <span>
-                                                                <strong>End:</strong> {prog.end_date ? new Date(prog.end_date).toLocaleDateString("en-IN") : "Ongoing"}
-                                                            </span>
-                                                        </div>
-                                                    </div>
 
-                                                    <div className="mt-auto pt-2 border-top d-flex align-items-center justify-content-between small">
-                                                        <span className="text-muted">Program Fee</span>
-                                                        <span className="fw-bold text-primary fs-6">
-                                                            ₹{Number(prog.program_fee || 0).toLocaleString("en-IN")}
-                                                        </span>
+                                                        {/* Spacious Body */}
+                                                        <div className="p-4 d-flex flex-column flex-grow-1">
+                                                            <h5 className="fw-bold text-dark mb-2" style={{ fontSize: "1.06rem", lineHeight: 1.35 }}>
+                                                                {prog.program_name || "Training Program"}
+                                                            </h5>
+
+                                                            {/* Full Branch / Campus Address Badge (wraps cleanly) */}
+                                                            <div
+                                                                className="d-inline-flex align-items-start gap-2 rounded-3 px-3 py-2 mb-3 small"
+                                                                style={{
+                                                                    background: "#f8fafc",
+                                                                    border: "1px solid #e2e8f0",
+                                                                    color: "#334155",
+                                                                }}
+                                                            >
+                                                                <MapPin size={15} className="text-success flex-shrink-0 mt-1" />
+                                                                <span className="fw-medium" style={{ lineHeight: 1.4 }}>
+                                                                    {prog.branch_name || "Main Campus"}
+                                                                </span>
+                                                            </div>
+
+                                                            {/* Schedule / Date Box */}
+                                                            <div className="rounded-3 bg-light border p-3 mb-3">
+                                                                <div className="row g-2 small">
+                                                                    <div className="col-6">
+                                                                        <div className="d-flex align-items-center gap-1 text-muted mb-1" style={{ fontSize: "0.72rem" }}>
+                                                                            <Calendar size={13} className="text-primary flex-shrink-0" />
+                                                                            <span>Start Date</span>
+                                                                        </div>
+                                                                        <div className="fw-bold text-dark">
+                                                                            {prog.start_date
+                                                                                ? new Date(prog.start_date).toLocaleDateString("en-IN", {
+                                                                                      day: "2-digit",
+                                                                                      month: "short",
+                                                                                      year: "numeric",
+                                                                                  })
+                                                                                : "Immediate"}
+                                                                        </div>
+                                                                    </div>
+                                                                    <div className="col-6 border-start ps-3">
+                                                                        <div className="d-flex align-items-center gap-1 text-muted mb-1" style={{ fontSize: "0.72rem" }}>
+                                                                            <Clock size={13} className="text-success flex-shrink-0" />
+                                                                            <span>End Date</span>
+                                                                        </div>
+                                                                        <div className="fw-bold text-dark">
+                                                                            {prog.end_date
+                                                                                ? new Date(prog.end_date).toLocaleDateString("en-IN", {
+                                                                                      day: "2-digit",
+                                                                                      month: "short",
+                                                                                      year: "numeric",
+                                                                                  })
+                                                                                : "Ongoing"}
+                                                                        </div>
+                                                                    </div>
+                                                                </div>
+                                                            </div>
+
+                                                            {/* Footer Fee Summary */}
+                                                            <div className="mt-auto pt-3 border-top d-flex align-items-center justify-content-between gap-2">
+                                                                <div>
+                                                                    <div className="text-muted small fw-semibold">Program Fee</div>
+                                                                    <div className="text-muted" style={{ fontSize: "0.72rem" }}>
+                                                                        Enrolled Coaching Plan
+                                                                    </div>
+                                                                </div>
+                                                                <span
+                                                                    className="fs-5 fw-bold px-3 py-1 rounded-pill flex-shrink-0"
+                                                                    style={{
+                                                                        color: "#063D43",
+                                                                        background: "rgba(0, 168, 143, 0.12)",
+                                                                    }}
+                                                                >
+                                                                    ₹{Number(prog.program_fee || 0).toLocaleString("en-IN")}
+                                                                </span>
+                                                            </div>
+                                                        </div>
                                                     </div>
                                                 </div>
-                                            </div>
-                                        ))}
+                                            );
+                                        })}
                                     </div>
                                 )}
                             </div>
@@ -623,7 +734,7 @@ export default function PlayerDashboardPage() {
                                             Official club squads and tournament teams you belong to.
                                         </p>
                                     </div>
-                                    <span className="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-3 py-1.5">
+                                    <span className="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-3 py-2 fw-semibold">
                                         {teams.length} Team{teams.length === 1 ? "" : "s"}
                                     </span>
                                 </div>
@@ -637,11 +748,14 @@ export default function PlayerDashboardPage() {
                                     <div className="row g-3">
                                         {teams.map((t, idx) => (
                                             <div key={idx} className="col-12 col-md-6 col-xl-4">
-                                                <div className="card h-100 border rounded-4 p-3.5 shadow-sm d-flex flex-column justify-content-between">
+                                                <div
+                                                    className="card h-100 rounded-4 p-4 shadow-sm d-flex flex-column justify-content-between bg-white"
+                                                    style={{ border: "1px solid #e2e8f0" }}
+                                                >
                                                     <div>
-                                                        <div className="d-flex align-items-center justify-content-between mb-2">
+                                                        <div className="d-flex align-items-center justify-content-between mb-2 flex-wrap gap-1">
                                                             <span className="badge bg-light text-muted border" style={{ fontSize: "var(--fs-xs)" }}>
-                                                                {t.category}
+                                                                {Array.isArray(t.categories) && t.categories.length > 0 ? t.categories.join(" • ") : t.category}
                                                             </span>
                                                             {t.jersey_no && (
                                                                 <span className="badge bg-dark text-white font-oswald px-2 py-1">
@@ -652,14 +766,21 @@ export default function PlayerDashboardPage() {
 
                                                         <div className="d-flex align-items-center gap-3 mb-2">
                                                             <div
-                                                                className="rounded-circle bg-navy text-white d-flex align-items-center justify-content-center fw-bold shadow-sm"
+                                                                className="rounded-circle bg-navy text-white d-flex align-items-center justify-content-center fw-bold shadow-sm flex-shrink-0"
                                                                 style={{ width: "42px", height: "42px", fontSize: "1.1rem" }}
                                                             >
-                                                                {t.team_code || t.team_name?.[0] || "T"}
+                                                                {(t.team_code || t.team_name?.[0] || "T").slice(0, 2).toUpperCase()}
                                                             </div>
-                                                            <div>
-                                                                <h6 className="fw-bold text-dark mb-0">{t.team_name}</h6>
-                                                                <span className="text-muted small">{t.tournament_name || t.branch_name || "CST Academy"}</span>
+                                                            <div className="min-w-0">
+                                                                <h6 className="fw-bold text-dark mb-0 text-truncate">{t.team_name}</h6>
+                                                                <span className="text-muted small d-block text-truncate">
+                                                                    {t.tournament_name || t.branch_name || t.academy_name || "CST Academy"}
+                                                                </span>
+                                                                {(t.team_type || t.age_group) && (
+                                                                    <span className="text-muted" style={{ fontSize: "var(--fs-xs)" }}>
+                                                                        {[t.team_type, t.age_group].filter(Boolean).join(" • ")}
+                                                                    </span>
+                                                                )}
                                                             </div>
                                                         </div>
                                                     </div>
@@ -1560,6 +1681,126 @@ export default function PlayerDashboardPage() {
                     )}
                 </div>
             </div>
+
+            {/* Enrolled Teams List Popup Modal */}
+            {showTeamsModal && (
+                <div
+                    className="position-fixed top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center p-3"
+                    style={{ background: "rgba(7, 30, 38, 0.62)", backdropFilter: "blur(3px)", zIndex: 1080 }}
+                    onClick={() => setShowTeamsModal(false)}
+                >
+                    <div
+                        className="card border-0 shadow-lg rounded-4 bg-white w-100 overflow-hidden"
+                        style={{ maxWidth: "740px", maxHeight: "88vh" }}
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <div
+                            className="p-3 p-md-4 text-white d-flex align-items-center justify-content-between gap-3"
+                            style={{ background: "linear-gradient(135deg, #071E26 0%, #063D43 65%, #00A88F 100%)" }}
+                        >
+                            <div className="d-flex align-items-center gap-3">
+                                <div
+                                    className="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+                                    style={{ width: "44px", height: "44px", background: "rgba(255,255,255,0.14)" }}
+                                >
+                                    <Users size={22} />
+                                </div>
+                                <div>
+                                    <h5 className="fw-bold mb-0 font-oswald text-uppercase">
+                                        Enrolled Teams ({teams.length})
+                                    </h5>
+                                    <div className="small opacity-75">
+                                        Official Academy, Tournament &amp; Match Squads for {displayName}
+                                    </div>
+                                </div>
+                            </div>
+                            <button
+                                type="button"
+                                className="btn btn-sm btn-light rounded-circle p-1.5 border-0"
+                                onClick={() => setShowTeamsModal(false)}
+                                aria-label="Close enrolled teams modal"
+                            >
+                                <X size={18} />
+                            </button>
+                        </div>
+
+                        <div className="p-3 p-md-4 overflow-y-auto" style={{ maxHeight: "62vh" }}>
+                            {teams.length === 0 ? (
+                                <div className="text-center py-5 text-muted">
+                                    <Users size={40} className="opacity-50 mb-2" />
+                                    <h6 className="fw-bold text-dark mb-1">No Enrolled Teams Found</h6>
+                                    <p className="small mb-0">
+                                        This player is not currently assigned to any academy, tournament, or match squad.
+                                    </p>
+                                </div>
+                            ) : (
+                                <div className="row g-3">
+                                    {teams.map((t, idx) => (
+                                        <div key={t.team_id || idx} className="col-12 col-md-6">
+                                            <div className="card h-100 border rounded-4 p-3 shadow-sm bg-light-subtle">
+                                                <div className="d-flex align-items-center justify-content-between gap-2 mb-2">
+                                                    <span className="badge bg-success-subtle text-success border border-success-subtle">
+                                                        {Array.isArray(t.categories) && t.categories.length > 0 ? t.categories.join(" • ") : (t.category || "Academy Team")}
+                                                    </span>
+                                                    {t.jersey_no && (
+                                                        <span className="badge bg-dark text-white font-oswald px-2 py-1">
+                                                            Jersey #{t.jersey_no}
+                                                        </span>
+                                                    )}
+                                                </div>
+
+                                                <div className="d-flex align-items-center gap-3 mb-2">
+                                                    <div
+                                                        className="rounded-circle text-white d-flex align-items-center justify-content-center fw-bold flex-shrink-0"
+                                                        style={{ width: "42px", height: "42px", background: "#071E26" }}
+                                                    >
+                                                        {(t.team_code || t.team_name?.[0] || "T").slice(0, 2).toUpperCase()}
+                                                    </div>
+                                                    <div className="min-w-0">
+                                                        <div className="fw-bold text-dark text-truncate">{t.team_name}</div>
+                                                        <div className="small text-muted text-truncate">
+                                                            {t.tournament_name || t.branch_name || t.academy_name || "CST Academy"}
+                                                        </div>
+                                                    </div>
+                                                </div>
+
+                                                <div className="small text-muted border-top pt-2 mt-auto d-flex flex-wrap align-items-center justify-content-between gap-2">
+                                                    <span>
+                                                        {[t.team_type, t.age_group, t.team_code].filter(Boolean).join(" • ") || "Official Squad"}
+                                                    </span>
+                                                    <span className="badge bg-primary-subtle text-primary fw-bold">
+                                                        {t.player_role || "Squad Member"}
+                                                    </span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+
+                        <div className="p-3 bg-light border-top d-flex flex-wrap justify-content-between align-items-center gap-2">
+                            <button
+                                type="button"
+                                className="btn btn-outline-primary btn-sm rounded-pill px-3 fw-semibold"
+                                onClick={() => {
+                                    setActiveTab("overview");
+                                    setShowTeamsModal(false);
+                                }}
+                            >
+                                View in Programs &amp; Teams Tab
+                            </button>
+                            <button
+                                type="button"
+                                className="btn btn-dark btn-sm rounded-pill px-4 fw-semibold"
+                                onClick={() => setShowTeamsModal(false)}
+                            >
+                                Close
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
             </>
             )}
         </div>
